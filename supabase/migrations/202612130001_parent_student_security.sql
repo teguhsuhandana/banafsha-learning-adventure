@@ -37,6 +37,40 @@ create table if not exists public.skills (
   created_at timestamptz not null default now()
 );
 
+-- Starter competency catalogue used by the current BANAFSHA generator.
+insert into public.skills (skill_id, subject, domain, name, grade_level) values
+  ('MTH-01', 'Matematika', 'Bilangan', 'Membilang dan menulis bilangan sampai 50', 2),
+  ('MTH-02', 'Matematika', 'Bilangan', 'Nilai tempat puluhan dan satuan', 2),
+  ('MTH-03', 'Matematika', 'Bilangan', 'Membandingkan dan mengurutkan bilangan', 2),
+  ('MTH-04', 'Matematika', 'Operasi hitung', 'Penjumlahan sampai 20', 2),
+  ('MTH-05', 'Matematika', 'Pengayaan', 'Penjumlahan bersusun sampai 100', 2),
+  ('MTH-06', 'Matematika', 'Operasi hitung', 'Pengurangan sampai 20', 2),
+  ('MTH-07', 'Matematika', 'Pengayaan', 'Pengurangan bersusun sampai 100', 2),
+  ('MTH-08', 'Matematika', 'Pola dan posisi', 'Posisi dan pola berulang', 2),
+  ('MTH-09', 'Matematika', 'Pecahan', 'Setengah dan seperempat', 2),
+  ('MTH-10', 'Matematika', 'Pengukuran', 'Berat, jam, dan lama waktu', 2),
+  ('MTH-11', 'Matematika', 'Geometri', 'Bangun datar dan bangun ruang', 2),
+  ('MTH-12', 'Matematika', 'Data dan soal cerita', 'Soal cerita dan piktogram', 2),
+  ('MTH-13', 'Matematika', 'Pengayaan', 'Perkalian 1, 2, dan 3', 2),
+  ('ENG-U1-01', 'English', 'Unit 1', 'Kosakata anggota keluarga', 2),
+  ('ENG-U1-02', 'English', 'Unit 1', 'Salam dan memperkenalkan diri', 2),
+  ('ENG-U2-01', 'English', 'Unit 2', 'Benda-benda di kelas', 2),
+  ('ENG-U3-01', 'English', 'Unit 3', 'Warna dan angka', 2),
+  ('ENG-PH-01', 'English', 'Phonics', 'Bunyi dan pelafalan dasar', 2),
+  ('IND-1', 'Bahasa Indonesia', 'Bab 1', 'Mengenal perasaan', 2),
+  ('IND-2', 'Bahasa Indonesia', 'Bab 2', 'Menjaga kesehatan', 2),
+  ('IND-3', 'Bahasa Indonesia', 'Bab 3', 'Berhati-hati di mana saja', 2),
+  ('IND-4', 'Bahasa Indonesia', 'Bab 4', 'Keluargaku unik', 2),
+  ('IND-5', 'Bahasa Indonesia', 'Bab 5', 'Berteman dalam keragaman', 2),
+  ('IND-6', 'Bahasa Indonesia', 'Bab 6', 'Bijak memakai uang', 2),
+  ('IND-7', 'Bahasa Indonesia', 'Bab 7', 'Sayang lingkungan', 2),
+  ('IND-8', 'Bahasa Indonesia', 'Bab 8', 'Hobi yang jadi prestasi', 2),
+  ('PPK-1', 'Pendidikan Pancasila', 'Bab 1', 'Aku patuh aturan', 2),
+  ('PPK-2', 'Pendidikan Pancasila', 'Bab 2', 'Aku berperilaku Pancasila', 2),
+  ('PPK-3', 'Pendidikan Pancasila', 'Bab 3', 'Aku dan teman', 2),
+  ('PPK-4', 'Pendidikan Pancasila', 'Bab 4', 'Aku peduli lingkungan', 2)
+on conflict (skill_id) do nothing;
+
 create table if not exists public.questions (
   id text primary key,
   skill_id text,
