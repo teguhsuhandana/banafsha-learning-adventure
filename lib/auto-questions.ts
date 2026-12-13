@@ -109,7 +109,7 @@ function three(correct: string, distractors: string[]): string[] | null {
 function make(kind: string): AutoQuestion | null {
   switch (kind) {
     case "place": {
-      const n = int(11, 99);
+      const n = int(11, 50);
       const t = Math.floor(n / 10);
       const u = n % 10;
       const v = pick([0, 1, 2]);
