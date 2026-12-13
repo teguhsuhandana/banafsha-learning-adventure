@@ -429,7 +429,7 @@ function QuizContent() {
             <p className="text-xs font-black uppercase tracking-[.2em] text-amber-800">Hadiah petualanganmu</p>
             <p className="mt-2 text-4xl" aria-label={missionReward(score, questions.length).stars + ' bintang'}>{'⭐'.repeat(missionReward(score, questions.length).stars)}{'☆'.repeat(3 - missionReward(score, questions.length).stars)}</p>
             <p className="mt-2 text-3xl font-black text-indigo-900">+{missionReward(score, questions.length).xp} XP</p>
-            <p className="mt-1 text-sm text-amber-900">Ketepatan {missionReward(score, questions.length).pct}% · {missionReward(score, questions.length).stars >= 2 ? 'Gerbang berikutnya makin dekat!' : 'Terus berlatih, setiap usaha berarti!'}</p>
+            <p className="mt-1 text-sm text-amber-900">Ketepatan {missionReward(score, questions.length).pct}% · {missionReward(score, questions.length).stars >= 2 ? 'Hebat! Kamu semakin mahir!' : 'Terus berlatih, setiap usaha berarti!'}</p>
           </div>
         </div>
         <div className="border rounded-3xl p-6 bg-card mt-8 shadow-sm">
