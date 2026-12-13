@@ -1,65 +1,74 @@
-/**
- * The seam between the auth screens and your auth provider.
- *
- * The screens only call these functions. The demo versions below accept any
- * well-formed input after a short wait, so every screen can be tried. To go
- * live, replace each body with your provider's call (Auth.js `signIn`, Clerk,
- * Better Auth, or your own API) and keep the same return shape: resolve on
- * success, throw an Error whose message the screen shows on failure.
- */
+import { supabase, isSupabaseConfigured } from "@/lib/supabase"
 
 export interface AuthResult {
-  /** True when the account uses two-step sign-in and must enter a code next. */
   needsCode: boolean
 }
 
-/** Demo codes are any six digits except this one, which shows the error state. */
-export const DEMO_WRONG_CODE = "000000"
+function ensureConfigured() {
+  if (!isSupabaseConfigured) {
+    throw new Error("Konfigurasi Supabase belum diisi. Atur NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.")
+  }
+}
 
-function wait(ms = 600) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+function getRedirectUrl(path: string) {
+  if (typeof window === "undefined") {
+    throw new Error("Permintaan autentikasi harus dilakukan dari browser.")
+  }
+  return new URL(path, window.location.origin).toString()
 }
 
 export const authClient = {
   async signIn(email: string, password: string): Promise<AuthResult> {
-    await wait()
-    if (password.length < 8) {
-      throw new Error("That email and password do not match.")
-    }
-    return { needsCode: true }
+    ensureConfigured()
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    })
+    if (error) throw new Error(error.message)
+    return { needsCode: false }
   },
 
-  /** Single sign-on. Redirect to the provider here; the demo signs straight in. */
   async signInWith(provider: "google" | "apple"): Promise<AuthResult> {
-    await wait(700)
-    void provider
+    ensureConfigured()
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: getRedirectUrl("/auth/callback") },
+    })
+    if (error) throw new Error(error.message)
     return { needsCode: false }
   },
 
   async signUp(input: { name: string; email: string; password: string; workspace: string }): Promise<void> {
-    await wait()
-    if (input.email.endsWith("@taken.example")) {
-      throw new Error("There is already an account with that email. Sign in instead.")
-    }
+    ensureConfigured()
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: {
+        data: { full_name: input.name.trim() },
+        emailRedirectTo: getRedirectUrl("/auth/callback"),
+      },
+    })
+    if (error) throw new Error(error.message)
+    if (data.session) return
+    // Supabase returns no session when email confirmation is enabled.
+    // The caller can show the generic success state; confirmation completes sign-in.
   },
 
   async requestPasswordReset(email: string): Promise<void> {
-    await wait()
-    void email
+    ensureConfigured()
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: getRedirectUrl("/auth/reset-password"),
+    })
+    if (error) throw new Error(error.message)
   },
 
-  async verifyCode(code: string): Promise<void> {
-    await wait(400)
-    if (code === DEMO_WRONG_CODE) {
-      throw new Error("That code is not right, or it has expired. Try the newest one.")
-    }
+  async verifyCode(_code: string): Promise<void> {
+    throw new Error("Verifikasi kode manual tidak digunakan. Buka tautan verifikasi yang dikirim ke email.")
   },
 
-  async resetPassword(code: string, password: string): Promise<void> {
-    await wait()
-    if (code === DEMO_WRONG_CODE) {
-      throw new Error("That code is not right, or it has expired.")
-    }
-    void password
+  async resetPassword(_code: string, password: string): Promise<void> {
+    ensureConfigured()
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new Error(error.message)
   },
 }
