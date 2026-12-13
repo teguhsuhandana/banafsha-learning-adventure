@@ -9,7 +9,7 @@ export type MateriInfo = {
 };
 
 export const MATERI: Record<string, MateriInfo> = {
-  "MTH-01": { scopeIds: ["MAT-B1"], autos: ["count"] },
+  "MTH-01": { scopeIds: ["MAT-B1"], autos: ["count", "number50"] },
   "MTH-02": { scopeIds: ["MAT-B1"], autos: ["place"], tip: "Nilai tempat dibatasi pada bilangan sampai 50 sesuai katalog keterampilan." },
   "MTH-03": { scopeIds: ["MAT-B1"], autos: ["compare", "order"] },
   "MTH-04": { scopeIds: ["MAT-B2"], autos: ["add20"] },
