@@ -8,7 +8,7 @@ type World = "math" | "english";
 const missions = {
   math: [
     { icon: "🔢", title: "Hutan Angka", detail: "Berlatih menghitung dan mengenal angka.", level: "Pemula", href: "/skills" },
-    { icon: "➕", title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics" },
+    { icon: "➕", title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics/quiz?subject=Matematika&count=10&student=Banafsha&level=buku&mode=pintar" },
     { icon: "🧩", title: "Gua Teka-Teki", detail: "Asah pola, bentuk, dan logika.", level: "Petualangan", href: "/skills" },
   ],
   english: [
