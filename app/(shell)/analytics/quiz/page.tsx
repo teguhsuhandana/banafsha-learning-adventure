@@ -10,6 +10,7 @@ import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptiv
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
+import { SCOPES, SYSTEM_V3, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
 
 
 function missionReward(correct: number, total: number) {
@@ -105,8 +106,73 @@ function QuizContent() {
               pool = dedupeByPrompt([...pool, ...inserted.filter(isGoodQuestion)]);
             }
           }
-        } else if (pool.length === 0) {
-          setLoadError("Keterampilan ini belum memiliki pola soal otomatis. Materi perlu disiapkan sebelum misi bisa dimainkan.");
+        }
+
+        // Keterampilan yang tidak punya pola deterministik memakai generator AI dengan batas materi katalog.
+        if (pool.length < limitCount) {
+          const skill = (await supabase.from("skills").select("name, grade_level").eq("skill_id", skillFilter).maybeSingle()).data;
+          const infoScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
+          if (!skill || infoScopes.length === 0) {
+            setLoadError("Keterampilan ini belum memiliki cakupan materi yang bisa dipakai untuk membuat soal.");
+          } else {
+            try {
+              const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+              if (sessionError || !sessionData.session) throw new Error("Sesi login tidak ditemukan. Silakan masuk kembali.");
+              const countNeeded = limitCount - pool.length;
+              const prompt = buildGenerationPrompt({
+                subject: subjectFilter,
+                scopes: infoScopes,
+                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ".",
+                difficulty: "Campuran",
+                count: countNeeded,
+                avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).join("\n"),
+                optionCount: 4,
+              });
+              const response = await fetch("/api/generate-soal", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: "Bearer " + sessionData.session.access_token,
+                },
+                body: JSON.stringify({ prompt, system: SYSTEM_V3, temperature: 0.5 }),
+              });
+              const responseData = await response.json();
+              if (!response.ok) throw new Error(responseData.error || "Generator AI tidak tersedia.");
+              const match = String(responseData.text || "").match(/\[[\s\S]*\]/);
+              if (!match) throw new Error("Format soal dari AI tidak valid.");
+              const aiRows = JSON.parse(match[0]);
+              const maxNumber = infoScopes.map((scope) => scope.maxNumber).filter((n) => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
+              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
+                if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
+                if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
+                const candidate = { prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || "") };
+                if (!isGoodQuestion(candidate)) return false;
+                if (subjectFilter === "Matematika" && checkMath(candidate.prompt, candidate.answer, maxNumber) !== "ok") return false;
+                return true;
+              }).slice(0, countNeeded);
+              if (accepted.length === 0) throw new Error("AI belum menghasilkan soal yang lolos pemeriksaan mutu untuk keterampilan ini.");
+              const stamp = Date.now();
+              const payload = accepted.map((q: any, index: number) => ({
+                id: "AI-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
+                skill_id: skillFilter,
+                subject: subjectFilter,
+                q_type: "MCQ",
+                difficulty: mapDifficulty(q.difficulty, "Campuran"),
+                prompt: q.prompt,
+                options_json: q.options,
+                answer: q.answer,
+                explain: q.explanation || "Mari kita periksa kembali langkah-langkahnya.",
+              }));
+              const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
+              if (insertError) throw new Error("Soal AI gagal disimpan: " + insertError.message);
+              if (inserted) {
+                all.push(...inserted);
+                pool = dedupeByPrompt([...pool, ...inserted.filter(isGoodQuestion)]);
+              }
+            } catch (error) {
+              setLoadError(error instanceof Error ? error.message : "Soal untuk misi ini belum berhasil disiapkan.");
+            }
+          }
         }
       }
 
