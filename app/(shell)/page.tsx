@@ -155,7 +155,7 @@ export default function DashboardPage() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                href="/analytics"
+                href="/adventure"
                 className="inline-flex items-center gap-2 rounded-2xl bg-amber-300 px-5 py-3 font-extrabold text-indigo-950 shadow-lg transition hover:-translate-y-1 hover:bg-amber-200"
               >
                 ⚔️ Mulai Petualangan <span aria-hidden>→</span>
