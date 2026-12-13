@@ -84,7 +84,7 @@ export default function HistoryPage() {
         {noTable ? (
           <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian jawaban belum dapat dibaca dari database. Pesan kesalahan di atas menunjukkan penyebab teknisnya; jangan anggap ini berarti belum ada aktivitas belajar.</p>
         ) : shown.length === 0 ? (
-          <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Belum ada data. Rincian materi muncul setelah mengerjakan Latihan Interaktif. Riwayat lama hanya punya skor per mapel.</p>
+          <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Belum ada rincian jawaban per soal. Setelah misi selesai dan penyimpanan berhasil, peta penguasaan keterampilan akan muncul di sini.</p>
         ) : (
           <MasteryMap rows={shown} skillNames={skillNames} />
         )}
