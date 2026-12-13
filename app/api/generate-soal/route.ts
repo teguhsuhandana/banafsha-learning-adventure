@@ -41,7 +41,14 @@ export async function POST(req: Request) {
 
     const contentLength = Number(req.headers.get("content-length") ?? 0);
     if (contentLength > 70_000) return NextResponse.json({ error: "Materi terlalu panjang. Ringkas materi lalu coba lagi." }, { status: 413 });
-    const raw = await req.json();
+    const rawBody = await req.text();
+    if (rawBody.length > 70_000) return NextResponse.json({ error: "Materi terlalu panjang. Ringkas materi lalu coba lagi." }, { status: 413 });
+    let raw: unknown;
+    try {
+      raw = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Format permintaan tidak valid." }, { status: 400 });
+    }
     const parsed = requestSchema.safeParse(raw);
     if (!parsed.success) return NextResponse.json({ error: "Isi permintaan tidak valid atau terlalu panjang." }, { status: 400 });
     const { prompt, system, temperature } = parsed.data;
