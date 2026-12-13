@@ -19,7 +19,7 @@ export const SCOPES: Scope[] = [
   { id: "MAT-B7", subject: "Matematika", label: "Bab 7: Bilangan sampai 100", maxNumber: 100,
     text: "Membilang, membaca, menulis sampai 100; puluhan dan satuan; estimasi; membandingkan dan mengurutkan bilangan." },
   { id: "MAT-B8", subject: "Matematika", label: "Data sederhana dan piktogram",
-    text: "Membaca data sederhana yang ditulis dalam daftar teks atau kalimat, membandingkan jumlah, menentukan paling banyak dan paling sedikit, serta memahami bahwa satu simbol mewakili sejumlah benda. Jangan meminta anak membaca tabel atau diagram visual; semua data harus tertulis jelas di dalam soal." },
+    text: "Membaca data sederhana dalam daftar teks atau piktogram sederhana; membandingkan jumlah; menentukan paling banyak dan paling sedikit; memahami bahwa satu simbol mewakili satu atau beberapa benda. Jika memakai piktogram, label dan simbol harus jelas; soal teks harus memuat semua data yang dibutuhkan." },
   { id: "ENG-PH", subject: "English", label: "Phonics dasar",
     text: "Mengenali bunyi awal huruf sederhana pada kosakata yang sudah dipelajari: mother, father, sister, brother, desk, pencil, red, blue, yellow, green. Gunakan pola pertanyaan singkat seperti kata yang diawali bunyi /m/ atau huruf pertama dari kata. Jangan menguji simbol fonetik yang rumit." },
   { id: "ENG-K2-1", subject: "English", label: "Greetings & My Self",
