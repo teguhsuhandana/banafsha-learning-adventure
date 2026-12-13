@@ -13,7 +13,7 @@ import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRo
 function missionReward(correct: number, total: number) {
   const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
   const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0;
-  const xp = correct * 10 + (total > 0 ? 20 : 0) + (stars === 3 ? 20 : stars === 2 ? 10 : 0);
+  const xp = correct * 10 + (stars === 3 ? 20 : stars === 2 ? 10 : 0);
   return { pct, stars, xp };
 }
 
