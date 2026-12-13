@@ -10,16 +10,28 @@ export default function AuthCallbackPage() {
 
   useEffect(() => {
     let active = true
-    const finish = async () => {
-      const { data, error } = await supabase.auth.getSession()
-      if (!active) return
-      if (error || !data.session) {
-        setMessage("Tautan tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau minta tautan baru.")
-        return
+
+    async function finish() {
+      try {
+        const url = new URL(window.location.href)
+        const code = url.searchParams.get("code")
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code)
+          if (error) throw error
+        }
+
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        if (!data.session) throw new Error("Tautan tidak valid atau sudah kedaluwarsa.")
+
+        if (!active) return
+        router.replace("/")
+        router.refresh()
+      } catch {
+        if (active) setMessage("Tautan tidak valid atau sudah kedaluwarsa. Silakan masuk kembali atau minta tautan baru.")
       }
-      router.replace("/")
-      router.refresh()
     }
+
     void finish()
     return () => { active = false }
   }, [router])
