@@ -41,6 +41,8 @@ function QuizContent() {
   const [lives, setLives] = useState(3);
   const [timeLeft, setTimeLeft] = useState(30);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const startedAtRef = useRef(Date.now());
+  const saveInFlightRef = useRef(false);
   const attemptSavedRef = useRef(false);
   const resultsSavedRef = useRef(false);
   const mistakesSavedRef = useRef(false);
@@ -153,7 +155,8 @@ function QuizContent() {
   useEffect(() => {
     let cancelled = false;
     async function saveResult() {
-      if (!(isFinished || isGameOver) || questions.length === 0 || saveStatus === "saved") return;
+      if (!(isFinished || isGameOver) || questions.length === 0 || saveStatus === "saved" || saveInFlightRef.current) return;
+      saveInFlightRef.current = true;
       setSaveStatus("saving");
       setSaveError("");
       try {
@@ -165,7 +168,7 @@ function QuizContent() {
             total_questions: total,
             correct_count: score,
             score_pct: Math.round((score / total) * 100) || 0,
-            duration_sec: 0,
+            duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
           });
           if (error) throw new Error("Gagal menyimpan sesi latihan: " + error.message);
           attemptSavedRef.current = true;
@@ -201,6 +204,8 @@ function QuizContent() {
           setSaveError(error instanceof Error ? error.message : "Penyimpanan gagal. Silakan coba lagi.");
           setSaveStatus("error");
         }
+      } finally {
+        saveInFlightRef.current = false;
       }
     }
     saveResult();
