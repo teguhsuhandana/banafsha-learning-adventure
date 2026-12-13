@@ -405,10 +405,10 @@ function QuizContent() {
         <h1 className="text-4xl font-bold text-foreground">Petualangan Berhenti Dulu!</h1>
         <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p>{saveNotice}<div className="mx-auto max-w-sm rounded-2xl bg-amber-50 p-4 text-amber-950"><p className="text-3xl font-black">+{missionReward(score, totalDikerjakan).xp} XP</p><p className="text-sm">Kamu tetap mendapat XP dari setiap jawaban benar. Coba lagi saat siap!</p></div>
         <div className="flex justify-center gap-4 mt-8">
-          <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
-            Kembali ke Menu
+          <button disabled={saveStatus !== "saved"} onClick={() => router.push('/adventure')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition disabled:cursor-not-allowed disabled:opacity-50">
+            Kembali ke Petualangan
           </button>
-          <button onClick={() => window.location.reload()} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90 transition">
+          <button disabled={saveStatus !== "saved"} onClick={() => window.location.reload()} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90 transition disabled:cursor-not-allowed disabled:opacity-50">
             Coba Lagi 🔄
           </button>
         </div>
@@ -447,8 +447,8 @@ function QuizContent() {
           </div>
         </div>
         <div className="flex justify-center gap-4 mt-8">
-          <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
-            Kembali ke Menu
+          <button disabled={saveStatus !== "saved"} onClick={() => router.push('/adventure')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition disabled:cursor-not-allowed disabled:opacity-50">
+            Kembali ke Petualangan
           </button>
         </div>
       </div>
