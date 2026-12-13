@@ -5,8 +5,6 @@ import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 type World = "math" | "english";
-type UnlockState = { answered: number; accuracy: number; nextQuestionCount: number; loading: boolean };
-
 const missions = {
   math: [
     { icon: "🔢", title: "Hutan Angka", detail: "Pilih keterampilan dari katalog, lalu langsung mulai latihan.", level: "Pilih keterampilan", href: "/skills?subject=Matematika" },
@@ -23,7 +21,6 @@ const missions = {
 export default function AdventurePage() {
   const [world, setWorld] = useState<World>("math");
   const [gameStats, setGameStats] = useState({ xp: 0, stars: 0, missions: 0 });
-  const [unlockState, setUnlockState] = useState<UnlockState>({ answered: 0, accuracy: 0, nextQuestionCount: 0, loading: true });
   useEffect(() => {
     let active = true;
     async function loadProgress() {
@@ -48,18 +45,6 @@ export default function AdventurePage() {
       setGameStats({ xp, stars, missions: rows.length });
     }
     loadProgress();
-    async function loadMasteryGate() {
-      const [result, nextBank] = await Promise.all([
-        supabase.from("question_results").select("is_correct, created_at").eq("student_name", "Banafsha").eq("subject", "Matematika").eq("skill_id", "MTH-04").order("created_at", { ascending: false }).limit(10),
-        supabase.from("questions").select("id", { count: "exact", head: true }).eq("subject", "Matematika").eq("skill_id", "MTH-06"),
-      ]);
-      if (!active) return;
-      const rows = result.data || [];
-      const answered = rows.length;
-      const accuracy = answered ? Math.round(rows.filter((row) => row.is_correct).length / answered * 100) : 0;
-      setUnlockState({ answered, accuracy, nextQuestionCount: nextBank.count || 0, loading: false });
-    }
-    loadMasteryGate();
     return () => { active = false; };
   }, []);
   const playerLevel = Math.floor(gameStats.xp / 100) + 1;
@@ -121,31 +106,19 @@ export default function AdventurePage() {
       <section className="mission-map rounded-[2rem] border border-indigo-100 bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">Peta perjalananmu</p><h2 className="mt-1 text-2xl font-black text-slate-900">{world === "math" ? "🗺️ Rute Pulau Matematika" : "🌳 Rute Hutan Bahasa Inggris"}</h2><p className="mt-1 text-sm text-slate-500">Pilih satu tempat untuk melihat materi dan latihan yang tersedia.</p></div>
-          <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-black text-amber-800">3 TEMPAT MENUNGGU</span>
+          <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-black text-amber-800">3 TEMPAT PETUALANGAN</span>
         </div>
         <div className="mission-path mt-7 grid gap-4 md:grid-cols-3">
           {missions[world].map((mission, index) => {
-            const isNextMathMission = false;
-            const hasMastery = unlockState.answered >= 5 && unlockState.accuracy >= 70;
-            const hasNextBank = unlockState.nextQuestionCount > 0;
-            const isLocked = isNextMathMission && (unlockState.loading || !hasMastery || !hasNextBank);
-            const gateText = unlockState.loading
-              ? "Memeriksa kemajuan..."
-              : !hasMastery
-                ? `Butuh 5 jawaban Jembatan Penjumlahan dan ketepatan minimal 70%. Saat ini ${unlockState.answered}/5 · ${unlockState.accuracy}%.`
-                : !hasNextBank
-                  ? "Materi tantangan berikutnya sedang disiapkan."
-                  : "Terbuka! Kamu siap mencoba tantangan berikutnya.";
+            const isLocked = false;
             return (
             <article key={mission.title} className={`mission-card relative rounded-3xl border p-5 ${isLocked ? "border-slate-200 bg-slate-100/80" : "border-slate-200 bg-gradient-to-b from-white to-indigo-50/70"}`}>
               <div className="flex items-center justify-between"><span className="mission-number">{index + 1}</span><span className="text-4xl">{isLocked ? "🔒" : mission.icon}</span></div>
-              <p className="mt-5 text-[11px] font-black uppercase tracking-widest text-indigo-600">{isNextMathMission ? (isLocked ? "TERKUNCI · BUTUH PENGUASAAN" : "MISI TERBUKA") : mission.level}</p>
+              <p className="mt-5 text-[11px] font-black uppercase tracking-widest text-indigo-600">{mission.level}</p>
               <h3 className="mt-1 text-lg font-black text-slate-900">{mission.title}</h3>
               <p className="mt-2 min-h-10 text-sm leading-5 text-slate-600">{mission.detail}</p>
-              {isNextMathMission && <div className="mt-3 rounded-xl bg-white/80 p-3 text-xs leading-5 text-slate-600"><p className="font-bold text-slate-800">{gateText}</p>{!unlockState.loading && <p className="mt-1">Penguasaan materi: {unlockState.accuracy}% · Soal lanjutan tersedia: {unlockState.nextQuestionCount}</p>}</div>}
-              {isLocked
-                ? <button type="button" disabled className="mt-5 inline-flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-300 px-4 py-3 text-sm font-extrabold text-slate-600">🔒 Selesaikan misi sebelumnya</button>
-                : <Link href={mission.href} className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-700">{mission.title === "Jembatan Penjumlahan" ? "▶ Mainkan misi ini" : "Jelajahi tempat ini →"}</Link>}
+              
+              <Link href={mission.href} className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-700">{mission.title === "Jembatan Penjumlahan" ? "▶ Mainkan misi ini" : "Jelajahi tempat ini →"}</Link>
             </article>
             );
           })}
