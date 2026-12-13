@@ -110,10 +110,9 @@ export default function AdventurePage() {
         </div>
         <div className="mission-path mt-7 grid gap-4 md:grid-cols-3">
           {missions[world].map((mission, index) => {
-            const isLocked = false;
             return (
-            <article key={mission.title} className={`mission-card relative rounded-3xl border p-5 ${isLocked ? "border-slate-200 bg-slate-100/80" : "border-slate-200 bg-gradient-to-b from-white to-indigo-50/70"}`}>
-              <div className="flex items-center justify-between"><span className="mission-number">{index + 1}</span><span className="text-4xl">{isLocked ? "🔒" : mission.icon}</span></div>
+            <article key={mission.title} className="mission-card relative rounded-3xl border border-slate-200 bg-gradient-to-b from-white to-indigo-50/70 p-5">
+              <div className="flex items-center justify-between"><span className="mission-number">{index + 1}</span><span className="text-4xl">{mission.icon}</span></div>
               <p className="mt-5 text-[11px] font-black uppercase tracking-widest text-indigo-600">{mission.level}</p>
               <h3 className="mt-1 text-lg font-black text-slate-900">{mission.title}</h3>
               <p className="mt-2 min-h-10 text-sm leading-5 text-slate-600">{mission.detail}</p>
