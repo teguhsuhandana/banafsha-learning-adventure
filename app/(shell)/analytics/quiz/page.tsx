@@ -47,6 +47,9 @@ function QuizContent() {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const startedAtRef = useRef(Date.now());
   const saveInFlightRef = useRef(false);
+  const attemptIdRef = useRef<string | null>(null);
+  const questionResultIdsRef = useRef<string[] | null>(null);
+  const mistakeIdsRef = useRef<string[] | null>(null);
   const attemptSavedRef = useRef(false);
   const resultsSavedRef = useRef(false);
   const mistakesSavedRef = useRef(false);
@@ -278,39 +281,46 @@ function QuizContent() {
       try {
         const total = totalDikerjakan || questions.length;
         if (!attemptSavedRef.current) {
-          const { error } = await supabase.from("quiz_attempts").insert({
+          attemptIdRef.current ||= crypto.randomUUID();
+          const { error } = await supabase.from("quiz_attempts").upsert({
+            id: attemptIdRef.current,
             student_name: studentName,
             subject: subjectFilter,
             total_questions: total,
             correct_count: score,
             score_pct: Math.round((score / total) * 100) || 0,
             duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
-          });
+          }, { onConflict: "id", ignoreDuplicates: true });
           if (error) throw new Error("Gagal menyimpan sesi latihan: " + error.message);
           attemptSavedRef.current = true;
         }
         if (!resultsSavedRef.current && history.length > 0) {
-          const { error } = await supabase.from("question_results").insert(
-            history.map((h) => ({
+          questionResultIdsRef.current ||= history.map(() => crypto.randomUUID());
+          const { error } = await supabase.from("question_results").upsert(
+            history.map((h, index) => ({
+              id: questionResultIdsRef.current![index],
               student_name: studentName,
               subject: subjectFilter,
               skill_id: h.skillId,
               question_id: h.questionId,
               is_correct: h.isCorrect,
             })),
+            { onConflict: "id", ignoreDuplicates: true },
           );
           if (error) throw new Error("Gagal menyimpan rincian jawaban: " + error.message);
           resultsSavedRef.current = true;
         }
         const wrongAnswers = history.filter((h) => !h.isCorrect);
         if (!mistakesSavedRef.current && wrongAnswers.length > 0) {
-          const { error } = await supabase.from("mistakes").insert(wrongAnswers.map((h) => ({
+          mistakeIdsRef.current ||= wrongAnswers.map(() => crypto.randomUUID());
+          const { error } = await supabase.from("mistakes").upsert(wrongAnswers.map((h, index) => ({
+            id: mistakeIdsRef.current![index],
             student_name: studentName,
             subject: subjectFilter,
             question_prompt: h.prompt,
             wrong_answer: h.userAnswer,
             correct_answer: h.correctAnswer,
-          })));
+          })), { onConflict: "id", ignoreDuplicates: true });
           if (error) throw new Error("Gagal menyimpan catatan kesalahan: " + error.message);
           mistakesSavedRef.current = true;
         }
