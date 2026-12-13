@@ -32,6 +32,7 @@ function QuizContent() {
   const [lives, setLives] = useState(3);
   const [timeLeft, setTimeLeft] = useState(30);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const resultSavedRef = useRef(false);
 
   useEffect(() => {
     async function fetchQuestions() {
@@ -137,7 +138,8 @@ function QuizContent() {
 
   useEffect(() => {
     async function saveResult() {
-      if ((isFinished || isGameOver) && questions.length > 0) {
+      if ((isFinished || isGameOver) && questions.length > 0 && !resultSavedRef.current) {
+        resultSavedRef.current = true;
         await supabase.from("quiz_attempts").insert({
           student_name: studentName,
           subject: subjectFilter,
@@ -171,7 +173,7 @@ function QuizContent() {
       }
     }
     saveResult();
-  }, [isFinished, isGameOver]);
+  }, [isFinished, isGameOver, questions.length, studentName, subjectFilter, totalDikerjakan, score, history]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
