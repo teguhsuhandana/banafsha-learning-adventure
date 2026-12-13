@@ -2,59 +2,92 @@
 
 Dokumen ini khusus untuk proyek Supabase BARU BANAFSHA Learning 2.0. Jangan memakai proyek Supabase aplikasi lama.
 
-## Informasi proyek
+## 1. Informasi proyek
 
 - Project URL: https://ogimjpvdwfnmwxwtrvbr.supabase.co
 - Project dashboard: https://supabase.com/dashboard/project/ogimjpvdwfnmwxwtrvbr
 - Environment variable URL: NEXT_PUBLIC_SUPABASE_URL
 - Environment variable key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 
-## A. Ambil Publishable Key
+## 2. Ambil Publishable Key
 
-1. Buka Project Settings > API Keys pada dashboard proyek.
-2. Salin nilai di bagian Publishable Key (awalan biasanya sb_publishable_).
-3. Jangan salin Secret Key atau service_role key.
-4. Jangan kirim key rahasia ke chat atau menaruhnya di file yang di-commit ke GitHub.
+1. Buka Project Settings > API Keys.
+2. Salin nilai pada bagian Publishable Key (biasanya diawali sb_publishable_).
+3. Jangan gunakan Secret Key atau service_role key.
+4. Jangan kirim key ke chat atau menyimpannya di file yang di-commit ke GitHub.
 
-## B. Atur alamat autentikasi Supabase
+## 3. Atur alamat autentikasi
 
 Buka Authentication > URL Configuration.
 
-- Site URL: alamat domain aplikasi BANAFSHA yang sudah aktif.
-- Redirect URLs: tambahkan http://localhost:3000/auth/callback untuk pengujian lokal.
-- Setelah domain Vercel tersedia, tambahkan https://NAMA-PROYEK.vercel.app/auth/callback.
-- Untuk reset password, tambahkan juga https://NAMA-PROYEK.vercel.app/auth/reset-password dan http://localhost:3000/auth/reset-password.
+Sebelum Vercel aktif, tambahkan URL pengujian lokal ini ke Redirect URLs:
+- http://localhost:3000/auth/callback
+- http://localhost:3000/auth/reset-password
 
-Jangan menebak domain Vercel. Gunakan alamat persis yang tampil pada Project Settings Vercel.
+Setelah alamat Vercel tersedia:
+- Isi Site URL dengan alamat utama aplikasi Vercel.
+- Tambahkan https://ALAMAT-VERCEL-ANDA/auth/callback ke Redirect URLs.
+- Tambahkan https://ALAMAT-VERCEL-ANDA/auth/reset-password ke Redirect URLs.
 
-## C. Environment variable lokal
+Ganti ALAMAT-VERCEL-ANDA dengan domain Vercel yang benar-benar tampil di akun Anda. Jangan menebak domain.
 
-Di folder utama proyek, buat file bernama .env.local (jangan unggah file ini ke GitHub), lalu isi:
+Di Authentication > Providers > Email, aktifkan konfirmasi email agar pendaftaran memakai tautan verifikasi.
+
+## 4. Buat file konfigurasi lokal
+
+Di folder utama proyek, buat file bernama .env.local. File ini hanya ada di komputer Anda dan tidak boleh diunggah ke GitHub.
+
+Isi:
 
 NEXT_PUBLIC_SUPABASE_URL=https://ogimjpvdwfnmwxwtrvbr.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=ISI_PUBLISHABLE_KEY_DI_SINI
 GEMINI_API_KEY=ISI_GEMINI_API_KEY_DI_SINI
 
-Ganti teks ISI_... dengan nilai milik sendiri. Jangan menambahkan tanda kutip. Jangan pernah memasukkan database password, Secret Key, atau service_role key ke variabel NEXT_PUBLIC.
+Ganti teks ISI_... dengan nilai pribadi dari masing-masing layanan. Jangan tambahkan tanda kutip.
 
-## D. Environment variable Vercel
+Jangan pernah memasukkan database password, Secret Key, atau service_role key ke variabel NEXT_PUBLIC.
 
-Di Vercel:
-1. Buka project BANAFSHA Learning 2.0.
-2. Pilih Settings > Environment Variables.
-3. Tambahkan tiga nama variabel yang sama seperti bagian C.
-4. Isi URL dengan Project URL di atas, dan isi key/API key secara langsung dari sumber masing-masing.
+## 5. Siapkan database baru
+
+File migrasi utama:
+supabase/migrations/202612130001_parent_student_security.sql
+
+Migrasi ini sudah diselaraskan dengan tabel yang dipakai layar BANAFSHA saat ini:
+- akun orang tua dan profil siswa;
+- katalog materi (30 indikator awal kelas 2);
+- bank soal dan media soal;
+- riwayat latihan dan hasil per soal;
+- kesalahan, penandaan soal, dan catatan belajar;
+- pembatasan akses per akun orang tua melalui Row Level Security (RLS).
+
+Cara menjalankan setelah kode di branch phase-0-security siap diuji:
+1. Buka Supabase > SQL Editor.
+2. Klik New query.
+3. Buka file migrasi di GitHub dan salin seluruh isinya.
+4. Tempel ke SQL Editor.
+5. Periksa bahwa dashboard yang terbuka adalah proyek ogimjpvdwfnmwxwtrvbr.
+6. Klik Run satu kali.
+7. Pastikan hasilnya sukses tanpa pesan error.
+
+Jangan jalankan file lama docs/langkah-supabase-aman.sql atau docs/langkah-supabase-tahap11.sql. File lama memakai kebijakan akses yang terlalu terbuka dan bukan untuk proyek baru.
+
+Catatan: migrasi menyiapkan struktur tabel dan 30 indikator awal, tetapi bank soal masih kosong. Soal dapat dibuat setelah akun masuk dan API Gemini dikonfigurasi. Migrasi belum dijalankan atau diuji pada database live.
+
+## 6. Masukkan variabel ke Vercel
+
+Setelah proyek Vercel baru dibuat dan terhubung ke repo banafsha-learning-adventure:
+
+1. Buka Vercel project > Settings > Environment Variables.
+2. Tambahkan NEXT_PUBLIC_SUPABASE_URL dengan nilai https://ogimjpvdwfnmwxwtrvbr.supabase.co.
+3. Tambahkan NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY dengan Publishable Key dari Supabase.
+4. Tambahkan GEMINI_API_KEY dengan API key dari Google AI Studio.
 5. Aktifkan untuk Production, Preview, dan Development sesuai kebutuhan.
-6. Simpan, lalu lakukan Redeploy agar variabel terbaca oleh aplikasi.
+6. Simpan lalu lakukan Redeploy.
 
-## E. Status migrasi database
+Masukkan nilai rahasia langsung di dashboard Vercel. Jangan mengirimkannya ke chat atau commit ke GitHub.
 
-File SQL di supabase/migrations adalah rancangan awal pemisahan data orang tua dan siswa. Jangan jalankan SQL lama dari docs/langkah-supabase-aman.sql atau docs/langkah-supabase-tahap11.sql pada proyek baru: kebijakan lama memberi akses anon terlalu luas dan tidak sesuai model keamanan orang tua/siswa.
+## 7. Cara menjaga rahasia
 
-PENTING: jangan jalankan migration awal sebelum integrasi penyimpanan aktivitas belajar selesai diselaraskan dengan tabel dan kolom yang benar-benar dipakai aplikasi. Saat ini lib/data.ts masih memakai adapter contoh dalam memori (users/accounts/tasks); data itu hilang saat halaman dimuat ulang. Migration awal belum membuat seluruh tabel bank soal, indikator, hasil latihan, dan riwayat yang dibutuhkan modul belajar. Migration harus diperluas dan diuji sebelum digunakan.
-
-## F. Cara menjaga rahasia
-
-- Aman untuk browser: Project URL dan Publishable Key.
-- Rahasia server saja: GEMINI_API_KEY.
+- Boleh dipakai di browser: Project URL dan Publishable Key.
+- Rahasia server: GEMINI_API_KEY.
 - Rahasia database: password database, Secret Key, dan service_role key. Jangan taruh di NEXT_PUBLIC, jangan commit ke GitHub, dan jangan kirim lewat chat.
