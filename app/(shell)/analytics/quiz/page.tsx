@@ -8,6 +8,8 @@ import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/compo
 import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
+import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
+import { MATERI } from "@/lib/materi-map";
 
 
 function missionReward(correct: number, total: number) {
@@ -36,6 +38,7 @@ function QuizContent() {
   const [isFinished, setIsFinished] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [history, setHistory] = useState<any[]>([]);
   
   const [lives, setLives] = useState(3);
@@ -52,6 +55,8 @@ function QuizContent() {
 
   useEffect(() => {
     async function fetchQuestions() {
+      setLoading(true);
+      setLoadError("");
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
       const all: any[] = [];
       for (let from = 0; from < 20000; from += 1000) {
@@ -68,6 +73,42 @@ function QuizContent() {
       // Buang soal rusak dan soal kembar; kalau semuanya rusak, pakai apa adanya.
       let pool = dedupeByPrompt(all.filter(isGoodQuestion));
       if (pool.length === 0) pool = dedupeByPrompt(all);
+
+      // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
+      // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
+      if (skillFilter && pool.length < limitCount) {
+        const info = MATERI[skillFilter];
+        const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
+        if (kinds.length > 0) {
+          const existing = new Set(all.map((q) => questionKey(q)));
+          const generated = makeMixed(kinds, limitCount - pool.length, existing, skillFilter);
+          if (generated.length > 0) {
+            const stamp = Date.now();
+            const payload = generated.map((q, index) => ({
+              id: "AUTO-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
+              skill_id: skillFilter,
+              subject: subjectFilter,
+              q_type: "MCQ",
+              difficulty: q.difficulty,
+              prompt: q.prompt,
+              options_json: q.options,
+              answer: q.answer,
+              explain: q.explain,
+              ...(q.audio ? { audio: q.audio } : {}),
+              ...(q.visual ? { visual: q.visual } : {}),
+            }));
+            const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
+            if (insertError) {
+              setLoadError("Soal otomatis belum bisa disimpan: " + insertError.message);
+            } else if (inserted) {
+              all.push(...inserted);
+              pool = dedupeByPrompt([...pool, ...inserted.filter(isGoodQuestion)]);
+            }
+          }
+        } else if (pool.length === 0) {
+          setLoadError("Keterampilan ini belum memiliki pola soal otomatis. Materi perlu disiapkan sebelum misi bisa dimainkan.");
+        }
+      }
 
       // Matematika: secara bawaan hanya soal sesuai buku Kelas II (tambah/kurang sampai 20).
       if (subjectFilter === "Matematika" && level !== "semua") {
@@ -129,6 +170,7 @@ function QuizContent() {
       });
       setQuestions(prepared);
       setTimeLeft(prepared[0]?.audio ? 45 : 30);
+      if (prepared.length === 0 && !loadError) setLoadError("Belum ada soal yang valid untuk keterampilan ini.");
       setLoading(false);
     }
     fetchQuestions();
@@ -217,8 +259,8 @@ function QuizContent() {
   if (questions.length === 0) {
     return (
       <div className="p-8 text-center mt-10 space-y-4">
-        <p className="text-muted-foreground">Belum ada soal untuk mapel ini.</p>
-        <button onClick={() => router.push('/analytics')} className="bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
+        <p className="text-muted-foreground">{loadError || "Belum ada soal untuk mapel ini."}</p>
+        <button onClick={() => router.push('/adventure')} className="bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
           Kembali ke Menu
         </button>
       </div>
