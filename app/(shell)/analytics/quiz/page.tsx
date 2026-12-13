@@ -137,7 +137,7 @@ function QuizContent() {
                 extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ".",
                 difficulty: "Campuran",
                 count: countNeeded,
-                avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).join("\n"),
+                avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).slice(-100).join("\n").slice(0, 6000),
                 optionCount: 4,
               });
               const response = await fetch("/api/generate-soal", {
