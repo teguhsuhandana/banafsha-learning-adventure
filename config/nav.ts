@@ -18,6 +18,7 @@ export const NAV: NavGroup[] = [
     items: [
       { title: "Dashboard", href: "/", icon: LayoutDashboardIcon, shortcut: "o" },
       { title: "Latihan Interaktif", href: "/analytics", icon: BarChart3Icon, shortcut: "a" },
+      { title: "Adventure Hub", href: "/adventure", icon: SparklesIcon, shortcut: "d" },
     ],
   },
   {
