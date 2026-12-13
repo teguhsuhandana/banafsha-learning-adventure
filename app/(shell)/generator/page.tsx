@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
 import { isGoodQuestion, normalizeText, questionKey, templateKey } from "@/lib/question-pool";
@@ -44,6 +45,9 @@ function parseArray(text: string): any[] {
 }
 
 export default function GeneratorPage() {
+  const searchParams = useSearchParams();
+  const requestedSubject = searchParams.get("subject");
+  const requestedSkill = searchParams.get("skill");
   const [skills, setSkills] = useState<any[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
   const [subject, setSubject] = useState("");
@@ -63,9 +67,9 @@ export default function GeneratorPage() {
       const { data } = await supabase.from("skills").select("*").order("skill_id", { ascending: true });
       if (data && data.length > 0) {
         setSkills(data);
-        setSubject(data[0].subject);
-        const first = data.find((s: any) => s.subject === data[0].subject);
-        setSkillCode(first ? first.skill_id : "");
+        const chosen = data.find((s: any) => s.skill_id === requestedSkill) || data.find((s: any) => s.subject === requestedSubject) || data[0];
+        setSubject(chosen.subject);
+        setSkillCode(chosen.skill_id);
       }
       setLoadingSkills(false);
     }
