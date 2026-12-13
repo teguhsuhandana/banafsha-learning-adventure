@@ -9,14 +9,14 @@ type UnlockState = { answered: number; accuracy: number; nextQuestionCount: numb
 
 const missions = {
   math: [
-    { icon: "🔢", title: "Hutan Angka", detail: "Berlatih menghitung dan mengenal angka.", level: "Pemula", href: "/skills" },
+    { icon: "🔢", title: "Hutan Angka", detail: "Pilih keterampilan dari katalog, lalu langsung mulai latihan.", level: "Pilih keterampilan", href: "/skills?subject=Matematika" },
     { icon: "➕", title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics/quiz?subject=Matematika&skill=MTH-04&count=10&student=Banafsha&level=buku&mode=pintar" },
-    { icon: "🧩", title: "Gua Teka-Teki", detail: "Asah pola, bentuk, dan logika.", level: "Petualangan", href: "/skills" },
+    { icon: "🧩", title: "Gua Teka-Teki", detail: "Pilih keterampilan pola, bentuk, dan logika dari katalog.", level: "Pilih keterampilan", href: "/skills?subject=Matematika" },
   ],
   english: [
-    { icon: "🔤", title: "Kebun Kosakata", detail: "Kenali kata-kata sederhana dalam bahasa Inggris.", level: "Pemula", href: "/skills" },
-    { icon: "🎧", title: "Danau Mendengar", detail: "Dengarkan dan kenali bunyi kata.", level: "Misi pertama", href: "/skills" },
-    { icon: "💬", title: "Desa Percakapan", detail: "Berlatih ungkapan sehari-hari.", level: "Petualangan", href: "/skills" },
+    { icon: "🔤", title: "Kebun Kosakata", detail: "Pilih kosakata dari katalog dan mulai bermain.", level: "Pilih keterampilan", href: "/skills?subject=English" },
+    { icon: "🎧", title: "Danau Mendengar", detail: "Pilih keterampilan mendengar dari katalog.", level: "Pilih keterampilan", href: "/skills?subject=English" },
+    { icon: "💬", title: "Desa Percakapan", detail: "Pilih keterampilan percakapan dari katalog.", level: "Pilih keterampilan", href: "/skills?subject=English" },
   ],
 };
 
@@ -125,7 +125,7 @@ export default function AdventurePage() {
         </div>
         <div className="mission-path mt-7 grid gap-4 md:grid-cols-3">
           {missions[world].map((mission, index) => {
-            const isNextMathMission = world === "math" && mission.title === "Gua Teka-Teki";
+            const isNextMathMission = false;
             const hasMastery = unlockState.answered >= 5 && unlockState.accuracy >= 70;
             const hasNextBank = unlockState.nextQuestionCount > 0;
             const isLocked = isNextMathMission && (unlockState.loading || !hasMastery || !hasNextBank);
