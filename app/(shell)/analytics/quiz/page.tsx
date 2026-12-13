@@ -81,7 +81,17 @@ function QuizContent() {
         const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
         if (kinds.length > 0) {
           const existing = new Set(all.map((q) => questionKey(q)));
-          const generated = makeMixed(kinds, limitCount - pool.length, existing, skillFilter);
+          const generated = makeMixed(kinds, limitCount - pool.length, existing, skillFilter).filter((q) =>
+            isGoodQuestion({
+              id: "AUTO-CHECK",
+              skill_id: q.skill_id,
+              prompt: q.prompt,
+              options_json: q.options,
+              answer: q.answer,
+              audio: q.audio,
+              visual: q.visual,
+            })
+          );
           if (generated.length > 0) {
             const stamp = Date.now();
             const payload = generated.map((q, index) => ({
