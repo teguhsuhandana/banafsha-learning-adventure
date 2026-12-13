@@ -8,7 +8,7 @@ type World = "math" | "english";
 const missions = {
   math: [
     { icon: "🔢", title: "Hutan Angka", detail: "Berlatih menghitung dan mengenal angka.", level: "Pemula", href: "/skills" },
-    { icon: "➕", title: "Jembatan Penjumlahan", detail: "Selesaikan tantangan tambah sampai 20.", level: "Misi pertama", href: "/tasks" },
+    { icon: "➕", title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics" },
     { icon: "🧩", title: "Gua Teka-Teki", detail: "Asah pola, bentuk, dan logika.", level: "Petualangan", href: "/skills" },
   ],
   english: [
@@ -79,7 +79,7 @@ export default function AdventurePage() {
               <p className="mt-5 text-[11px] font-black uppercase tracking-widest text-indigo-600">{mission.level}</p>
               <h3 className="mt-1 text-lg font-black text-slate-900">{mission.title}</h3>
               <p className="mt-2 min-h-10 text-sm leading-5 text-slate-600">{mission.detail}</p>
-              <Link href={mission.href} className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-700">Jelajahi tempat ini →</Link>
+              <Link href={mission.href} className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-700">{mission.title === "Jembatan Penjumlahan" ? "▶ Mainkan misi ini" : "Jelajahi tempat ini →"}</Link>
             </article>
           ))}
         </div>
