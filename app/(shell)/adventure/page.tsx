@@ -27,6 +27,7 @@ export default function AdventurePage() {
       const { data, error } = await supabase
         .from("quiz_attempts")
         .select("correct_count, total_questions")
+        .eq("student_name", "Banafsha")
         .order("created_at", { ascending: false })
         .limit(2000);
       if (!active || error) return;
