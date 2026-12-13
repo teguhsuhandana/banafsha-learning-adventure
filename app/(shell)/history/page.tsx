@@ -10,6 +10,7 @@ export default function HistoryPage() {
   const [results, setResults] = useState<ResultRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [noTable, setNoTable] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [student, setStudent] = useState("");
   const [history, setHistory] = useState<any[]>([]);
   const [mistakes, setMistakes] = useState<any[]>([]);
@@ -18,20 +19,21 @@ export default function HistoryPage() {
   useEffect(() => {
     async function fetchHistory() {
       // 1. Ambil riwayat nilai
-      const { data: attempts } = await supabase
+      const { data: attempts, error: attemptsError } = await supabase
         .from("quiz_attempts")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(10);
-      
+      if (attemptsError) setLoadError("Riwayat sesi gagal dimuat: " + attemptsError.message);
       if (attempts) setHistory(attempts);
 
       // 2. Ambil riwayat kesalahan (miskonsepsi)
-      const { data: errors } = await supabase
+      const { data: errors, error: mistakesError } = await supabase
         .from("mistakes")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(15); // Ambil 15 kesalahan terakhir
+        .limit(15);
+      if (mistakesError) setLoadError((old) => old || "Catatan kesalahan gagal dimuat: " + mistakesError.message);
         
       if (errors) setMistakes(errors);
       
@@ -43,8 +45,10 @@ export default function HistoryPage() {
         .select("student_name, subject, skill_id, question_id, is_correct, created_at")
         .order("created_at", { ascending: false })
         .limit(5000);
-      if (res.error) setNoTable(true);
-      else setResults((res.data || []) as ResultRow[]);
+      if (res.error) {
+        setNoTable(true);
+        setLoadError((old) => old || "Rincian jawaban gagal dimuat: " + res.error.message);
+      } else setResults((res.data || []) as ResultRow[]);
 
       setLoading(false);
     }
@@ -61,6 +65,7 @@ export default function HistoryPage() {
       <div>
         <h1 className="text-3xl font-bold text-foreground">🏆 Riwayat Belajar</h1>
         <p className="text-muted-foreground mt-1">Pantau skor dan pelajari kembali kesalahan yang pernah dibuat.</p>
+        {loadError && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Ada masalah saat memuat data: {loadError}</p>}
       </div>
 
       <section className="space-y-4">
@@ -77,7 +82,7 @@ export default function HistoryPage() {
         </div>
         <HowToRead />
         {noTable ? (
-          <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Database BANAFSHA Learning 2.0 perlu disiapkan dengan mengikuti docs/PANDUAN-SETUP-SUPABASE-BANAFSHA.md.</p>
+          <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian jawaban belum dapat dibaca dari database. Pesan kesalahan di atas menunjukkan penyebab teknisnya; jangan anggap ini berarti belum ada aktivitas belajar.</p>
         ) : shown.length === 0 ? (
           <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Belum ada data. Rincian materi muncul setelah mengerjakan Latihan Interaktif. Riwayat lama hanya punya skor per mapel.</p>
         ) : (
