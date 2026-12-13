@@ -18,6 +18,7 @@ export type AutoQuestion = {
 export type AutoKind = { id: string; subject: "Matematika" | "English"; label: string };
 
 export const AUTO_KINDS: AutoKind[] = [
+  { id: "number50", subject: "Matematika", label: "Membilang dan menulis bilangan sampai 50" },
   { id: "place", subject: "Matematika", label: "Nilai tempat: puluhan dan satuan" },
   { id: "place3", subject: "Matematika", label: "Nilai tempat: ratusan (pengayaan, sampai 999)" },
   { id: "compare", subject: "Matematika", label: "Membandingkan bilangan (<, >, =)" },
@@ -55,6 +56,14 @@ function near(n: number, min: number, max: number, total: number): number[] {
 }
 
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const ID_ONES = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+function spellIndonesianNumber(n: number): string {
+  if (n < 12) return ID_ONES[n];
+  if (n < 20) return ID_ONES[n - 10] + " belas";
+  const tens = Math.floor(n / 10);
+  const names: Record<number, string> = { 2: "dua puluh", 3: "tiga puluh", 4: "empat puluh", 5: "lima puluh" };
+  return names[tens] + (n % 10 ? " " + ID_ONES[n % 10] : "");
+}
 
 const THINGS: Array<[string, string, string]> = [
   ["🍎", "apel", "apples"], ["⭐", "bintang", "stars"], ["🐟", "ikan", "fish"], ["🎈", "balon", "balloons"],
@@ -108,6 +117,27 @@ function three(correct: string, distractors: string[]): string[] | null {
 
 function make(kind: string): AutoQuestion | null {
   switch (kind) {
+    case "number50": {
+      const mode = pick([0, 1, 2]);
+      if (mode === 0) {
+        const n = int(1, 50);
+        const answer = String(n);
+        return {
+          subject: "Matematika", skill_id: "MTH-01", difficulty: n <= 20 ? "Mudah" : "Sedang",
+          prompt: "Lambang bilangan dari " + spellIndonesianNumber(n) + " adalah...",
+          options: near(n, 1, 50, 3).map(String), answer,
+          explain: spellIndonesianNumber(n) + " ditulis dengan angka " + n + ".",
+        };
+      }
+      const n = mode === 1 ? int(1, 49) : int(2, 50);
+      const answer = String(mode === 1 ? n + 1 : n - 1);
+      return {
+        subject: "Matematika", skill_id: "MTH-01", difficulty: "Mudah",
+        prompt: "Bilangan " + (mode === 1 ? "setelah" : "sebelum") + " " + n + " adalah...",
+        options: near(Number(answer), 1, 50, 3).map(String), answer,
+        explain: "Bilangan " + (mode === 1 ? "setelah" : "sebelum") + " " + n + " adalah " + answer + ".",
+      };
+    }
     case "place": {
       const n = int(11, 50);
       const t = Math.floor(n / 10);
