@@ -28,7 +28,7 @@ type Attempt = {
 };
 
 const QUICK_LINKS = [
-  { href: "/analytics", icon: "⚔️", title: "Mulai Misi", note: "Latihan interaktif", tone: "violet" },
+  { href: "/adventure", icon: "⚔️", title: "Mulai Misi", note: "Pilih dunia dan misi", tone: "violet" },
   { href: "/skills", icon: "🧭", title: "Peta Materi", note: "Jelajahi kemampuan", tone: "blue" },
   { href: "/tasks", icon: "📚", title: "Perpustakaan", note: "Kumpulan soal", tone: "amber" },
   { href: "/print", icon: "🖨️", title: "Cetak Latihan", note: "Belajar di kertas", tone: "green" },
