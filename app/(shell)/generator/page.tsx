@@ -20,9 +20,14 @@ import {
 } from "@/lib/assessment-prompt";
 
 async function askAI(prompt: string, system: string, temperature: number): Promise<string> {
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali sebelum menggunakan AI.");
   const response = await fetch("/api/generate-soal", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + sessionData.session.access_token,
+    },
     body: JSON.stringify({ prompt, system, temperature }),
   });
   const data = await response.json();

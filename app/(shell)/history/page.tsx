@@ -77,7 +77,7 @@ export default function HistoryPage() {
         </div>
         <HowToRead />
         {noTable ? (
-          <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Jalankan dulu perintah Supabase (langkah-supabase-aman.sql).</p>
+          <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Database BANAFSHA Learning 2.0 perlu disiapkan dengan mengikuti docs/PANDUAN-SETUP-SUPABASE-BANAFSHA.md.</p>
         ) : shown.length === 0 ? (
           <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Belum ada data. Rincian materi muncul setelah mengerjakan Latihan Interaktif. Riwayat lama hanya punya skor per mapel.</p>
         ) : (

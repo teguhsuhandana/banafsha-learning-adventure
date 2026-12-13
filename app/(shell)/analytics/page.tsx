@@ -55,16 +55,18 @@ export default function LatihanSetup() {
   }, []);
 
   function handleStart() {
+    const cleanName = studentName.trim();
+    if (!cleanName || cleanName.length > 100) return;
     setLoading(true);
     try {
-      const mine = studentName.trim();
+      const mine = cleanName;
       const saved: string[] = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
       localStorage.setItem("banafsha-names", JSON.stringify([mine, ...saved.filter((n) => n !== mine)].slice(0, 20)));
     } catch {
       // abaikan jika penyimpanan browser tidak tersedia
     }
     // Menuju halaman quiz yang ada Nyawa & Timernya
-    const params = new URLSearchParams({ subject, count: questionCount, student: studentName.trim(), level, mode });
+    const params = new URLSearchParams({ subject, count: questionCount, student: cleanName, level, mode });
     router.push("/analytics/quiz?" + params.toString());
   }
 
@@ -83,6 +85,7 @@ export default function LatihanSetup() {
         <input
           id="nama"
           type="text"
+          maxLength={100}
           value={studentName}
           onChange={(e) => setStudentName(e.target.value)}
           placeholder="Tulis namamu di sini"

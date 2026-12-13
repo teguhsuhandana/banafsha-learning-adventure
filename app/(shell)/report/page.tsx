@@ -168,7 +168,7 @@ export default function ReportPage() {
       </section>
 
       {noTable ? (
-        <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Jalankan dulu perintah Supabase (langkah-supabase-aman.sql).</p>
+        <p className="rounded-3xl bg-amber-100 p-4 text-amber-800">Rincian per materi belum aktif. Database BANAFSHA Learning 2.0 perlu disiapkan dengan mengikuti docs/PANDUAN-SETUP-SUPABASE-BANAFSHA.md.</p>
       ) : masteries.length === 0 ? (
         <p className="rounded-3xl bg-card p-6 text-center text-muted-foreground">Rincian per materi muncul setelah latihan berikutnya.</p>
       ) : (
@@ -228,7 +228,7 @@ export default function ReportPage() {
             onClick={async () => {
               const { error } = await supabase.from("learning_notes").insert({ student_name: name, note: noteText.trim() });
               if (error) {
-                alert("Catatan belum bisa disimpan. Jalankan dulu perintah Supabase tahap 11.");
+                alert("Catatan belum bisa disimpan. Periksa apakah migrasi database BANAFSHA Learning 2.0 sudah dijalankan sesuai panduan setup.");
                 return;
               }
               setNotes([{ student_name: name, note: noteText.trim(), created_at: new Date().toISOString() }, ...notes]);
