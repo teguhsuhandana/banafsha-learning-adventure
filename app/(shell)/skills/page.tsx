@@ -49,9 +49,23 @@ export default function SkillsPage() {
         const filteredData = subjectParam
           ? data.filter((item: any) => item.subject === subjectParam)
           : data;
-        const enriched = await Promise.all(filteredData.map(async (skill: any) => {
-          const { count } = await supabase.from("questions").select("id", { count: "exact", head: true }).eq("skill_id", skill.skill_id);
-          return { ...skill, questionCount: count || 0 };
+        const questionRows: { skill_id: string | null }[] = [];
+        for (let from = 0; from < 50000; from += 1000) {
+          const { data: batch, error: questionError } = await supabase
+            .from("questions")
+            .select("skill_id")
+            .range(from, from + 999);
+          if (questionError || !batch) break;
+          questionRows.push(...batch);
+          if (batch.length < 1000) break;
+        }
+        const counts = new Map<string, number>();
+        questionRows.forEach((row) => {
+          if (row.skill_id) counts.set(row.skill_id, (counts.get(row.skill_id) || 0) + 1);
+        });
+        const enriched = filteredData.map((skill: any) => ({
+          ...skill,
+          questionCount: counts.get(skill.skill_id) || 0,
         }));
         if (active) setSkills(enriched);
       }
