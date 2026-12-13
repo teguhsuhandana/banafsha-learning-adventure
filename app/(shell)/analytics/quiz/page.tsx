@@ -9,6 +9,14 @@ import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 
+
+function missionReward(correct: number, total: number) {
+  const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+  const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0;
+  const xp = correct * 10 + (total > 0 ? 20 : 0) + (stars === 3 ? 20 : stars === 2 ? 10 : 0);
+  return { pct, stars, xp };
+}
+
 function QuizContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -252,8 +260,8 @@ function QuizContent() {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
         <XCircle size={80} className="mx-auto text-red-500" />
-        <h1 className="text-4xl font-bold text-foreground">Yah, Nyawa Habis!</h1>
-        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p>
+        <h1 className="text-4xl font-bold text-foreground">Petualangan Berhenti Dulu!</h1>
+        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p><div className="mx-auto max-w-sm rounded-2xl bg-amber-50 p-4 text-amber-950"><p className="text-3xl font-black">+{missionReward(score, totalDikerjakan).xp} XP</p><p className="text-sm">Kamu tetap mendapat XP dari setiap jawaban benar. Coba lagi saat siap!</p></div>
         <div className="flex justify-center gap-4 mt-8">
           <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
             Kembali ke Menu
@@ -271,9 +279,15 @@ function QuizContent() {
       <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
         <div className="text-center space-y-2">
           <CheckCircle2 size={64} className="mx-auto text-green-500 mb-4" />
-          <h1 className="text-4xl font-bold text-green-600">Latihan Selesai! 🎉</h1>
-          <p className="text-xl">Siswa: <strong>{studentName}</strong></p>
+          <h1 className="text-4xl font-bold text-green-600">Misi Selesai! 🎉</h1>
+          <p className="text-xl">Hebat, {studentName}! Olli bangga dengan usahamu.</p>
           <p className="text-2xl">Skor: <strong>{score}</strong> dari {questions.length}</p>
+          <div className="mx-auto mt-5 max-w-md rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-100 p-5 shadow-sm">
+            <p className="text-xs font-black uppercase tracking-[.2em] text-amber-800">Hadiah petualanganmu</p>
+            <p className="mt-2 text-4xl" aria-label={missionReward(score, questions.length).stars + ' bintang'}>{'⭐'.repeat(missionReward(score, questions.length).stars)}{'☆'.repeat(3 - missionReward(score, questions.length).stars)}</p>
+            <p className="mt-2 text-3xl font-black text-indigo-900">+{missionReward(score, questions.length).xp} XP</p>
+            <p className="mt-1 text-sm text-amber-900">Ketepatan {missionReward(score, questions.length).pct}% · {missionReward(score, questions.length).stars >= 2 ? 'Gerbang berikutnya makin dekat!' : 'Terus berlatih, setiap usaha berarti!'}</p>
+          </div>
         </div>
         <div className="border rounded-3xl p-6 bg-card mt-8 shadow-sm">
           <h2 className="text-xl font-bold mb-4 border-b pb-2">Rekap Jawaban:</h2>
