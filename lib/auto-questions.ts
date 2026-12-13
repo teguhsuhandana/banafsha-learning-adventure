@@ -167,13 +167,13 @@ function make(kind: string): AutoQuestion | null {
     case "compare": {
       const v = pick([0, 1, 2]);
       if (v === 2) {
-        const a = int(10, 99);
-        const b = int(10, 99);
+        const a = int(10, 50);
+        const b = int(10, 50);
         if (a === b) return null;
         const answer = a < b ? "<" : ">";
         return { subject: "Matematika", skill_id: "MTH-03", difficulty: "Mudah", prompt: "Tanda yang tepat untuk " + a + " ... " + b + " adalah", options: shuffle(["<", ">", "="]), answer, explain: a + " " + (a < b ? "lebih kecil dari" : "lebih besar dari") + " " + b + ", jadi tandanya " + answer + "." };
       }
-      const nums = shuffle(Array.from({ length: 90 }, (_, i) => i + 10)).slice(0, 3);
+      const nums = shuffle(Array.from({ length: 41 }, (_, i) => i + 10)).slice(0, 3);
       const target = v === 0 ? Math.max(...nums) : Math.min(...nums);
       return { subject: "Matematika", skill_id: "MTH-03", difficulty: "Mudah", prompt: "Dari bilangan " + nums.join(", ") + ", manakah yang paling " + (v === 0 ? "besar" : "kecil") + "?", options: nums.map(String), answer: String(target), explain: "Bilangan yang paling " + (v === 0 ? "besar" : "kecil") + " adalah " + target + "." };
     }
@@ -399,8 +399,9 @@ function make(kind: string): AutoQuestion | null {
       };
     }
     case "eng_listen_expression": {
-      const p = pick(PAIRS);
-      const wrong = shuffle(PAIRS.filter((x) => x.group !== p.group)).slice(0, 3).map((x) => x.a);
+      const greetings = PAIRS.filter((x) => ["name", "age", "from"].includes(x.group));
+      const p = pick(greetings);
+      const wrong = shuffle(greetings.filter((x) => x.group !== p.group)).slice(0, 3).map((x) => x.a);
       return {
         subject: "English", skill_id: "ENG-U1-02", difficulty: "Sedang",
         prompt: "Dengarkan pertanyaan. Jawaban mana yang tepat?",
