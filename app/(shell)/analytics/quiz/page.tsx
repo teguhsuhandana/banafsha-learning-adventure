@@ -56,6 +56,7 @@ function QuizContent() {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
   const [saveRetry, setSaveRetry] = useState(0);
+  const [answerSaveError, setAnswerSaveError] = useState("");
 
   useEffect(() => {
     async function fetchQuestions() {
@@ -295,7 +296,7 @@ function QuizContent() {
           attemptSavedRef.current = true;
         }
         if (!resultsSavedRef.current && history.length > 0) {
-          questionResultIdsRef.current ||= history.map(() => crypto.randomUUID());
+          questionResultIdsRef.current ||= history.map((h) => h.resultId || crypto.randomUUID());
           const { error } = await supabase.from("question_results").upsert(
             history.map((h, index) => ({
               id: questionResultIdsRef.current![index],
@@ -353,13 +354,14 @@ function QuizContent() {
 
   const currentQ = questions[currentIndex];
 
-  function handleTimeOut() {
+  async function handleTimeOut() {
     if (selectedAnswer !== null) return;
     setSelectedAnswer("WAKTU_HABIS");
     setLives((prev) => prev - 1);
     setTotalDikerjakan((prev) => prev + 1);
     
-    setHistory([...history, {
+    const timedOutResult = {
+      resultId: crypto.randomUUID(),
       prompt: currentQ.prompt,
       userAnswer: "Waktu Habis",
       correctAnswer: currentQ.answer,
@@ -367,14 +369,24 @@ function QuizContent() {
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan."
-    }]);
+    };
+    setHistory([...history, timedOutResult]);
+    const timeoutSave = await supabase.from("question_results").insert({
+      id: timedOutResult.resultId,
+      student_name: studentName,
+      subject: subjectFilter,
+      skill_id: timedOutResult.skillId,
+      question_id: timedOutResult.questionId,
+      is_correct: false,
+    });
+    setAnswerSaveError(timeoutSave.error ? "Jawaban belum tersimpan: " + timeoutSave.error.message : "");
 
     if (lives - 1 <= 0) {
       setTimeout(() => setIsGameOver(true), 1500);
     }
   }
 
-  function handleAnswer(option: string) {
+  async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
     if (timerRef.current) clearInterval(timerRef.current);
     
@@ -389,7 +401,8 @@ function QuizContent() {
       if (lives - 1 <= 0) setTimeout(() => setIsGameOver(true), 1500);
     }
 
-    setHistory([...history, {
+    const answeredResult = {
+      resultId: crypto.randomUUID(),
       prompt: currentQ.prompt,
       userAnswer: option,
       correctAnswer: currentQ.answer,
@@ -397,7 +410,17 @@ function QuizContent() {
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan."
-    }]);
+    };
+    setHistory([...history, answeredResult]);
+    const answerSave = await supabase.from("question_results").insert({
+      id: answeredResult.resultId,
+      student_name: studentName,
+      subject: subjectFilter,
+      skill_id: answeredResult.skillId,
+      question_id: answeredResult.questionId,
+      is_correct: answeredResult.isCorrect,
+    });
+    setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
   }
 
   function nextQuestion() {
@@ -412,6 +435,7 @@ function QuizContent() {
 
   const saveNotice = (
     <div className="mx-auto max-w-xl rounded-2xl border bg-card p-4 text-left">
+      {answerSaveError && <p role="alert" className="mb-2 rounded-lg bg-red-50 p-2 text-sm text-red-800">{answerSaveError}</p>}
       {saveStatus === "saving" && <p className="font-semibold text-amber-700">⏳ Menyimpan hasil belajar...</p>}
       {saveStatus === "saved" && <p className="font-semibold text-green-700">✓ Hasil dan rincian jawaban tersimpan di Riwayat Belajar.</p>}
       {saveStatus === "error" && <div className="space-y-2"><p className="font-semibold text-red-700">Penyimpanan belum berhasil.</p><p className="text-sm text-muted-foreground">{saveError}</p><button type="button" onClick={() => { setSaveStatus("idle"); setSaveRetry((n) => n + 1); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">Coba simpan lagi</button></div>}
