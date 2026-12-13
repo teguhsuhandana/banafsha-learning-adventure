@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 
 type World = "math" | "english";
@@ -20,6 +21,35 @@ const missions = {
 
 export default function AdventurePage() {
   const [world, setWorld] = useState<World>("math");
+  const [gameStats, setGameStats] = useState({ xp: 0, stars: 0, missions: 0 });
+  useEffect(() => {
+    let active = true;
+    async function loadProgress() {
+      const { data, error } = await supabase
+        .from("quiz_attempts")
+        .select("correct_count, total_questions")
+        .order("created_at", { ascending: false })
+        .limit(2000);
+      if (!active || error) return;
+      const rows = data || [];
+      const xp = rows.reduce((sum, row) => {
+        const correct = row.correct_count || 0;
+        const total = row.total_questions || 0;
+        const pct = total > 0 ? (correct / total) * 100 : 0;
+        const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0;
+        return sum + correct * 10 + (stars === 3 ? 20 : stars === 2 ? 10 : 0);
+      }, 0);
+      const stars = rows.reduce((sum, row) => {
+        const pct = row.total_questions > 0 ? (row.correct_count / row.total_questions) * 100 : 0;
+        return sum + (pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0);
+      }, 0);
+      setGameStats({ xp, stars, missions: rows.length });
+    }
+    loadProgress();
+    return () => { active = false; };
+  }, []);
+  const playerLevel = Math.floor(gameStats.xp / 100) + 1;
+  const levelProgress = gameStats.xp % 100;
   const [owlMessage, setOwlMessage] = useState("Hai, penjelajah! Aku Olli. Kita belajar sedikit demi sedikit, ya. Pilih satu misi untuk memulai!");
   const [cheer, setCheer] = useState(false);
 
@@ -53,6 +83,13 @@ export default function AdventurePage() {
             <button onClick={() => { setCheer(true); setOwlMessage("Yeay! Aku percaya kamu bisa! Tarik napas, baca soal pelan-pelan, lalu coba jawab. Aku temani!"); }} className="mt-3 rounded-full bg-white/15 px-4 py-2 text-xs font-extrabold text-white transition hover:bg-white/25">{cheer ? "💜 Semangat terus!" : "👋 Sapa Olli"}</button>
           </div>
         </div>
+      </section>
+
+      <section className="grid gap-3 rounded-[1.75rem] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-violet-50 p-4 shadow-sm sm:grid-cols-3 sm:p-5">
+        <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-violet-100 text-2xl">⚡</span><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">XP petualangan</p><p className="text-2xl font-black text-slate-900">{gameStats.xp.toLocaleString("id-ID")} XP</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-amber-100 text-2xl">⭐</span><div><p className="text-xs font-bold uppercase tracking-wider text-amber-700">Bintang terkumpul</p><p className="text-2xl font-black text-slate-900">{gameStats.stars}</p></div></div>
+        <div className="flex items-center gap-3"><span className="grid size-12 place-items-center rounded-2xl bg-sky-100 text-2xl">🏅</span><div><p className="text-xs font-bold uppercase tracking-wider text-sky-700">Level {playerLevel} · Misi dicoba</p><p className="text-2xl font-black text-slate-900">{gameStats.missions} misi</p></div></div>
+        <div className="sm:col-span-3"><div className="mb-1 flex justify-between text-xs font-bold text-slate-600"><span>Menuju Level {playerLevel + 1}</span><span>{levelProgress}/100 XP</span></div><div className="h-3 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-gradient-to-r from-violet-500 to-indigo-600 transition-all" style={{ width: levelProgress + "%" }} /></div></div>
       </section>
 
       <section id="pilih-dunia" className="space-y-4">
