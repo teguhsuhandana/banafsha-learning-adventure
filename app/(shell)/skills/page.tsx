@@ -22,7 +22,13 @@ export default function SkillsPage() {
         .select("*")
         .order("subject", { ascending: true });
       
-      if (!error && data) setSkills(data);
+      if (!error && data) {
+        const enriched = await Promise.all(data.map(async (skill: any) => {
+          const { count } = await supabase.from("questions").select("id", { count: "exact", head: true }).eq("skill_id", skill.skill_id);
+          return { ...skill, questionCount: count || 0 };
+        }));
+        if (active) setSkills(enriched);
+      }
       setLoading(false);
     }
     fetchSkills();
