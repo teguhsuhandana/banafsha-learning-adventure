@@ -14,6 +14,7 @@ function QuizContent() {
   const searchParams = useSearchParams();
   
   const subjectFilter = searchParams.get("subject") || "Matematika";
+  const skillFilter = searchParams.get("skill");
   const limitCount = parseInt(searchParams.get("count") || "10");
   const studentName = searchParams.get("student") || "Siswa";
   const level = searchParams.get("level") || "buku";
@@ -45,7 +46,7 @@ function QuizContent() {
           .eq("subject", subjectFilter)
           .range(from, from + 999);
         if (error || !data) break;
-        all.push(...data);
+        all.push(...(skillFilter ? data.filter((q: any) => q.skill_id === skillFilter) : data));
         if (data.length < 1000) break;
       }
 
