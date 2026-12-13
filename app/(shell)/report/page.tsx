@@ -19,22 +19,28 @@ export default function ReportPage() {
   const [notes, setNotes] = useState<{ student_name: string; note: string; created_at: string }[]>([]);
   const [noteText, setNoteText] = useState("");
   const [flagged, setFlagged] = useState<{ id: string; prompt: string }[]>([]);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     async function load() {
-      const { data: a } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
+      const { data: a, error: attemptsError } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
+      if (attemptsError) setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message);
       setAttempts((a || []) as Attempt[]);
-      const { data: sk } = await supabase.from("skills").select("skill_id, name");
+      const { data: sk, error: skillsError } = await supabase.from("skills").select("skill_id, name");
+      if (skillsError) setLoadError((old) => old || "Katalog keterampilan gagal dibaca: " + skillsError.message);
       setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
       const res = await supabase
         .from("question_results")
         .select("student_name, subject, skill_id, question_id, is_correct, created_at")
         .order("created_at", { ascending: false })
         .limit(5000);
-      if (res.error) setNoTable(true);
-      else setResults((res.data || []) as ResultRow[]);
+      if (res.error) {
+        setNoTable(true);
+        setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + res.error.message);
+      } else setResults((res.data || []) as ResultRow[]);
       const nt = await supabase.from("learning_notes").select("student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
-      if (!nt.error) setNotes((nt.data || []) as typeof notes);
+      if (nt.error) setLoadError((old) => old || "Catatan orang tua gagal dibaca: " + nt.error.message);
+      else setNotes((nt.data || []) as typeof notes);
       const fl = await supabase.from("question_flags").select("question_id").limit(200);
       const ids = [...new Set((fl.error ? [] : fl.data || []).map((f: { question_id: string }) => f.question_id))].slice(0, 100);
       if (ids.length > 0) {
@@ -107,6 +113,7 @@ export default function ReportPage() {
         </div>
       </div>
       {name && <p className="text-lg font-bold">Nama: {name}</p>}
+      {loadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Database melaporkan masalah: {loadError}</p>}
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
