@@ -124,19 +124,13 @@ export default function SkillsPage() {
                   <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-muted-foreground mt-0.5">
                     {skill.skill_id}
                   </span>
-                  <span className="flex-1">{skill.name}<small className="block text-xs text-muted-foreground">{skill.questionCount || 0} soal siap dimainkan</small></span>
-                  {skill.questionCount > 0 ? (
-                    <Link
-                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white"
-                      href={"/analytics/quiz?subject=" + encodeURIComponent(subject) + "&skill=" + encodeURIComponent(skill.skill_id) + "&count=10&student=Banafsha&level=buku&mode=pintar"}
-                    >
-                      ▶ Mainkan misi
-                    </Link>
-                  ) : (
-                    <span className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                      Soal sedang disiapkan
-                    </span>
-                  )}
+                  <span className="flex-1">{skill.name}<small className="block text-xs text-muted-foreground">{skill.questionCount > 0 ? skill.questionCount + " soal di bank" : "Soal disiapkan otomatis saat misi dimulai"}</small></span>
+                  <Link
+                    className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white"
+                    href={"/analytics/quiz?subject=" + encodeURIComponent(subject) + "&skill=" + encodeURIComponent(skill.skill_id) + "&count=10&student=Banafsha&level=buku&mode=pintar"}
+                  >
+                    ▶ Mulai petualangan
+                  </Link>
                 </li>
               ))}
             </ul>
