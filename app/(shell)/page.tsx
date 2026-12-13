@@ -126,6 +126,17 @@ export default function DashboardPage() {
     bySubject.set(attempt.subject, value);
   });
 
+  const totalXp = allAttempts.reduce((sum, item) => {
+    const correct = item.correct_count || 0;
+    const total = item.total_questions || 0;
+    const pct = total > 0 ? (correct / total) * 100 : 0;
+    const stars = pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0;
+    return sum + correct * 10 + (total > 0 ? 20 : 0) + (stars === 3 ? 20 : stars === 2 ? 10 : 0);
+  }, 0);
+  const totalStars = allAttempts.reduce((sum, item) => {
+    const pct = item.total_questions > 0 ? (item.correct_count / item.total_questions) * 100 : 0;
+    return sum + (pct >= 90 ? 3 : pct >= 70 ? 2 : pct >= 40 ? 1 : 0);
+  }, 0);
   const totalCorrect = allAttempts.reduce((sum, item) => sum + (item.correct_count || 0), 0);
   const totalAnswered = allAttempts.reduce((sum, item) => sum + (item.total_questions || 0), 0);
   const accuracy = percentOf(totalCorrect, totalAnswered);
@@ -184,11 +195,13 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {[
+          { label: "XP Petualangan", value: totalXp, icon: "⚡", color: "text-violet-700 bg-violet-100" },
+          { label: "Bintang Terkumpul", value: totalStars, icon: "⭐", color: "text-amber-700 bg-amber-100" },
           { label: "Gudang Soal", value: stats.questions, icon: "📜", color: "text-sky-700 bg-sky-100" },
           { label: "Materi Dijelajahi", value: stats.skills, icon: "🧩", color: "text-emerald-700 bg-emerald-100" },
-          { label: "Total Jawaban", value: totalAnswered, icon: "⭐", color: "text-amber-700 bg-amber-100" },
+          { label: "Total Jawaban", value: totalAnswered, icon: "✍️", color: "text-blue-700 bg-blue-100" },
         ].map((item) => (
           <div key={item.label} className="adventure-stat flex items-center gap-4 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
             <div className={`flex size-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${item.color}`}>{item.icon}</div>
