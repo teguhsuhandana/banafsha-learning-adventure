@@ -29,6 +29,7 @@ export function SignUpForm() {
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string>()
   const [pending, setPending] = useState(false)
+  const [confirmationEmail, setConfirmationEmail] = useState<string>()
 
   function update(field: keyof Values) {
     return (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,12 +55,26 @@ export function SignUpForm() {
     setPending(true)
     try {
       const name = values.name.trim()
-      await authClient.signUp({ name, email: values.email.trim(), password: values.password, workspace: `${name.split(" ")[0]}'s workspace` })
+      const result = await authClient.signUp({ name, email: values.email.trim(), password: values.password, workspace: name + " workspace" })
+      if (result.needsCode) {
+        setConfirmationEmail(values.email.trim())
+        setPending(false)
+        return
+      }
       router.push("/")
     } catch (error) {
       setFormError(messageOf(error))
       setPending(false)
     }
+  }
+
+  if (confirmationEmail) {
+    return (
+      <div role="status" className="space-y-4 text-center">
+        <AuthHeader title="Periksa email Anda" description={`Tautan konfirmasi telah dikirim ke ${confirmationEmail}. Buka tautan tersebut untuk mengaktifkan akun, lalu masuk.`} />
+        <Button type="button" variant="outline" className="w-full" onClick={() => router.push(authHref("sign-in"))}>Kembali ke halaman masuk</Button>
+      </div>
+    )
   }
 
   return (
