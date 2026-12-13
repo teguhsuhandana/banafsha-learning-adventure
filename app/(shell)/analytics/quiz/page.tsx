@@ -41,7 +41,12 @@ function QuizContent() {
   const [lives, setLives] = useState(3);
   const [timeLeft, setTimeLeft] = useState(30);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const resultSavedRef = useRef(false);
+  const attemptSavedRef = useRef(false);
+  const resultsSavedRef = useRef(false);
+  const mistakesSavedRef = useRef(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveError, setSaveError] = useState("");
+  const [saveRetry, setSaveRetry] = useState(0);
 
   useEffect(() => {
     async function fetchQuestions() {
@@ -125,7 +130,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, limitCount, level, mode]);
+  }, [subjectFilter, skillFilter, limitCount, level, mode]);
 
   useEffect(() => {
     if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
@@ -146,43 +151,61 @@ function QuizContent() {
   }, [currentIndex, selectedAnswer, isFinished, isGameOver, questions.length]);
 
   useEffect(() => {
+    let cancelled = false;
     async function saveResult() {
-      if ((isFinished || isGameOver) && questions.length > 0 && !resultSavedRef.current) {
-        resultSavedRef.current = true;
-        await supabase.from("quiz_attempts").insert({
-          student_name: studentName,
-          subject: subjectFilter,
-          total_questions: totalDikerjakan || questions.length,
-          correct_count: score,
-          score_pct: Math.round((score / (totalDikerjakan || questions.length)) * 100) || 0,
-          duration_sec: 0,
-        });
-        // Hasil per soal (untuk rincian materi di Riwayat Belajar). Diabaikan bila tabelnya belum dibuat.
-        await supabase.from("question_results").insert(
-          history.map((h) => ({
+      if (!(isFinished || isGameOver) || questions.length === 0 || saveStatus === "saved") return;
+      setSaveStatus("saving");
+      setSaveError("");
+      try {
+        const total = totalDikerjakan || questions.length;
+        if (!attemptSavedRef.current) {
+          const { error } = await supabase.from("quiz_attempts").insert({
             student_name: studentName,
             subject: subjectFilter,
-            skill_id: h.skillId,
-            question_id: h.questionId,
-            is_correct: h.isCorrect,
-          })),
-        );
-
-        const wrongAnswers = history.filter(h => !h.isCorrect);
-        if (wrongAnswers.length > 0) {
-          const mistakesPayload = wrongAnswers.map(h => ({
+            total_questions: total,
+            correct_count: score,
+            score_pct: Math.round((score / total) * 100) || 0,
+            duration_sec: 0,
+          });
+          if (error) throw new Error("Gagal menyimpan sesi latihan: " + error.message);
+          attemptSavedRef.current = true;
+        }
+        if (!resultsSavedRef.current && history.length > 0) {
+          const { error } = await supabase.from("question_results").insert(
+            history.map((h) => ({
+              student_name: studentName,
+              subject: subjectFilter,
+              skill_id: h.skillId,
+              question_id: h.questionId,
+              is_correct: h.isCorrect,
+            })),
+          );
+          if (error) throw new Error("Gagal menyimpan rincian jawaban: " + error.message);
+          resultsSavedRef.current = true;
+        }
+        const wrongAnswers = history.filter((h) => !h.isCorrect);
+        if (!mistakesSavedRef.current && wrongAnswers.length > 0) {
+          const { error } = await supabase.from("mistakes").insert(wrongAnswers.map((h) => ({
             student_name: studentName,
             subject: subjectFilter,
             question_prompt: h.prompt,
             wrong_answer: h.userAnswer,
-            correct_answer: h.correctAnswer
-          }));
-          await supabase.from("mistakes").insert(mistakesPayload);
+            correct_answer: h.correctAnswer,
+          })));
+          if (error) throw new Error("Gagal menyimpan catatan kesalahan: " + error.message);
+          mistakesSavedRef.current = true;
+        }
+        if (!cancelled) setSaveStatus("saved");
+      } catch (error) {
+        if (!cancelled) {
+          setSaveError(error instanceof Error ? error.message : "Penyimpanan gagal. Silakan coba lagi.");
+          setSaveStatus("error");
         }
       }
     }
     saveResult();
-  }, [isFinished, isGameOver, questions.length, studentName, subjectFilter, totalDikerjakan, score, history]);
+    return () => { cancelled = true; };
+  }, [isFinished, isGameOver, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
@@ -256,12 +279,20 @@ function QuizContent() {
     }
   }
 
+  const saveNotice = (
+    <div className="mx-auto max-w-xl rounded-2xl border bg-card p-4 text-left">
+      {saveStatus === "saving" && <p className="font-semibold text-amber-700">⏳ Menyimpan hasil belajar...</p>}
+      {saveStatus === "saved" && <p className="font-semibold text-green-700">✓ Hasil dan rincian jawaban tersimpan di Riwayat Belajar.</p>}
+      {saveStatus === "error" && <div className="space-y-2"><p className="font-semibold text-red-700">Penyimpanan belum berhasil.</p><p className="text-sm text-muted-foreground">{saveError}</p><button type="button" onClick={() => { setSaveStatus("idle"); setSaveRetry((n) => n + 1); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">Coba simpan lagi</button></div>}
+    </div>
+  );
+
   if (isGameOver) {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
         <XCircle size={80} className="mx-auto text-red-500" />
         <h1 className="text-4xl font-bold text-foreground">Petualangan Berhenti Dulu!</h1>
-        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p><div className="mx-auto max-w-sm rounded-2xl bg-amber-50 p-4 text-amber-950"><p className="text-3xl font-black">+{missionReward(score, totalDikerjakan).xp} XP</p><p className="text-sm">Kamu tetap mendapat XP dari setiap jawaban benar. Coba lagi saat siap!</p></div>
+        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p>{saveNotice}<div className="mx-auto max-w-sm rounded-2xl bg-amber-50 p-4 text-amber-950"><p className="text-3xl font-black">+{missionReward(score, totalDikerjakan).xp} XP</p><p className="text-sm">Kamu tetap mendapat XP dari setiap jawaban benar. Coba lagi saat siap!</p></div>
         <div className="flex justify-center gap-4 mt-8">
           <button onClick={() => router.push('/analytics')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition">
             Kembali ke Menu
@@ -278,6 +309,7 @@ function QuizContent() {
     return (
       <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
         <div className="text-center space-y-2">
+          {saveNotice}
           <CheckCircle2 size={64} className="mx-auto text-green-500 mb-4" />
           <h1 className="text-4xl font-bold text-green-600">Misi Selesai! 🎉</h1>
           <p className="text-xl">Hebat, {studentName}! Olli bangga dengan usahamu.</p>
