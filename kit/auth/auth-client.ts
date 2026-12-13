@@ -38,7 +38,7 @@ export const authClient = {
     return { needsCode: false }
   },
 
-  async signUp(input: { name: string; email: string; password: string; workspace: string }): Promise<void> {
+  async signUp(input: { name: string; email: string; password: string; workspace: string }): Promise<AuthResult> {
     ensureConfigured()
     const { data, error } = await supabase.auth.signUp({
       email: input.email.trim(),
@@ -49,9 +49,8 @@ export const authClient = {
       },
     })
     if (error) throw new Error(error.message)
-    if (data.session) return
     // Supabase returns no session when email confirmation is enabled.
-    // The caller can show the generic success state; confirmation completes sign-in.
+    return { needsCode: !data.session }
   },
 
   async requestPasswordReset(email: string): Promise<void> {
