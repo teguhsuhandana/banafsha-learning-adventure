@@ -25,6 +25,6 @@ export const MATERI: Record<string, MateriInfo> = {
   "ENG-U1-01": { scopeIds: ["ENG-K2-2"], autos: ["eng_listen_word", "eng_listen_spelling"] },
   "ENG-U1-02": { scopeIds: ["ENG-K2-1"], autos: ["eng_listen_expression"] },
   "ENG-U2-01": { scopeIds: ["ENG-K2-3"], autos: ["eng_listen_word", "eng_listen_spelling"] },
-  "ENG-U3-01": { scopeIds: ["ENG-K2-4"], autos: ["eng_count", "eng_color", "eng_listen_number", "eng_listen_word", "eng_listen_spelling"] },
+  "ENG-U3-01": { scopeIds: ["ENG-K2-4"], autos: ["eng_color", "eng_listen_number", "eng_listen_word", "eng_listen_spelling"] },
   "ENG-PH-01": { scopeIds: ["ENG-PH"], autos: [] },
 };
