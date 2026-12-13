@@ -1,13 +1,14 @@
 -- BANAFSHA Learning 2.0
--- Initial parent/student ownership model for a NEW Supabase project.
--- Apply only to the new, empty BANAFSHA Learning 2.0 database.
--- Never run this against the legacy application's database.
+-- Initial schema for a NEW, empty Supabase project.
+-- Compatible with current BANAFSHA learning screens and isolates every parent's records.
+-- Do not run this against the legacy Supabase project.
 
 create extension if not exists pgcrypto;
 
+-- Parent accounts and child profiles.
 create table if not exists public.parent_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  display_name text not null default 'Parent',
+  display_name text not null default 'Orang Tua',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -16,11 +17,109 @@ create table if not exists public.students (
   id uuid primary key default gen_random_uuid(),
   parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
   full_name text not null check (length(trim(full_name)) between 1 and 100),
-  grade_level smallint not null check (grade_level between 1 and 12),
+  grade_level smallint not null default 2 check (grade_level between 1 and 12),
   avatar_key text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create unique index if not exists students_parent_name_unique
+  on public.students(parent_id, lower(full_name));
+create index if not exists students_parent_id_idx on public.students(parent_id);
+
+-- Shared learning catalogue. Only signed-in parents can read the question bank.
+create table if not exists public.skills (
+  skill_id text primary key,
+  subject text not null,
+  domain text,
+  name text not null,
+  grade_level smallint check (grade_level is null or grade_level between 1 and 12),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.questions (
+  id text primary key,
+  skill_id text,
+  subject text not null,
+  q_type text not null default 'MCQ',
+  difficulty text,
+  prompt text not null,
+  options_json jsonb not null default '[]'::jsonb,
+  answer text not null,
+  explain text,
+  audio text,
+  visual jsonb,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists questions_subject_idx on public.questions(subject);
+create index if not exists questions_skill_id_idx on public.questions(skill_id);
+create index if not exists questions_created_at_idx on public.questions(created_at desc);
+
+-- Learning records keep the current screen's student_name fields for compatibility.
+-- A trigger links each name to a student owned by the signed-in parent.
+create table if not exists public.quiz_attempts (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  student_name text not null,
+  subject text,
+  total_questions integer not null check (total_questions > 0),
+  correct_count integer not null default 0 check (correct_count between 0 and total_questions),
+  score_pct numeric(5,2) not null default 0 check (score_pct between 0 and 100),
+  duration_sec integer not null default 0 check (duration_sec >= 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists quiz_attempts_parent_created_idx on public.quiz_attempts(parent_id, created_at desc);
+create index if not exists quiz_attempts_student_created_idx on public.quiz_attempts(student_id, created_at desc);
+
+create table if not exists public.question_results (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  student_name text not null,
+  subject text not null,
+  skill_id text,
+  question_id text,
+  is_correct boolean not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists question_results_parent_created_idx on public.question_results(parent_id, created_at desc);
+create index if not exists question_results_student_subject_idx on public.question_results(student_id, subject, created_at desc);
+
+create table if not exists public.mistakes (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  student_name text not null,
+  subject text not null,
+  question_prompt text not null,
+  wrong_answer text,
+  correct_answer text,
+  created_at timestamptz not null default now()
+);
+create index if not exists mistakes_parent_created_idx on public.mistakes(parent_id, created_at desc);
+
+create table if not exists public.question_flags (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  student_name text not null,
+  question_id text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists question_flags_parent_created_idx on public.question_flags(parent_id, created_at desc);
+
+create table if not exists public.learning_notes (
+  id uuid primary key default gen_random_uuid(),
+  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
+  student_id uuid not null references public.students(id) on delete cascade,
+  student_name text not null,
+  note text not null check (length(trim(note)) between 1 and 5000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists learning_notes_parent_created_idx on public.learning_notes(parent_id, created_at desc);
 
 create table if not exists public.study_sessions (
   id uuid primary key default gen_random_uuid(),
@@ -33,48 +132,9 @@ create table if not exists public.study_sessions (
   created_at timestamptz not null default now(),
   constraint study_sessions_time_check check (ended_at is null or ended_at >= started_at)
 );
-
-create table if not exists public.quiz_attempts (
-  id uuid primary key default gen_random_uuid(),
-  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
-  student_id uuid not null references public.students(id) on delete cascade,
-  subject text not null,
-  grade_level smallint not null check (grade_level between 1 and 12),
-  score numeric(6,2) check (score is null or score between 0 and 100),
-  total_questions integer not null check (total_questions > 0),
-  correct_answers integer not null default 0 check (correct_answers between 0 and total_questions),
-  started_at timestamptz not null default now(),
-  completed_at timestamptz,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.question_results (
-  id uuid primary key default gen_random_uuid(),
-  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
-  student_id uuid not null references public.students(id) on delete cascade,
-  attempt_id uuid not null references public.quiz_attempts(id) on delete cascade,
-  question_key text not null,
-  is_correct boolean not null,
-  answer_text text,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.learning_notes (
-  id uuid primary key default gen_random_uuid(),
-  parent_id uuid not null references public.parent_profiles(user_id) on delete cascade,
-  student_id uuid not null references public.students(id) on delete cascade,
-  note text not null check (length(trim(note)) between 1 and 5000),
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
-);
-
-create index if not exists students_parent_id_idx on public.students(parent_id);
 create index if not exists study_sessions_student_created_idx on public.study_sessions(student_id, created_at desc);
-create index if not exists quiz_attempts_student_created_idx on public.quiz_attempts(student_id, created_at desc);
-create index if not exists question_results_attempt_idx on public.question_results(attempt_id);
-create index if not exists learning_notes_student_created_idx on public.learning_notes(student_id, created_at desc);
 
--- Create a parent profile automatically when a Supabase Auth account is created.
+-- Create a parent profile after email registration.
 create or replace function public.handle_new_parent_user()
 returns trigger
 language plpgsql
@@ -85,7 +145,7 @@ begin
   insert into public.parent_profiles (user_id, display_name)
   values (
     new.id,
-    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'Parent')
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'Orang Tua')
   )
   on conflict (user_id) do nothing;
   return new;
@@ -97,157 +157,198 @@ create trigger on_auth_user_created_parent_profile
   after insert on auth.users
   for each row execute procedure public.handle_new_parent_user();
 
--- Enable RLS on every table containing parent/student data.
+-- Fill parent_id/student_id on legacy-compatible inserts, without trusting a
+-- student name supplied by a different account. The same parent can reuse a
+-- child name; another parent can never see or attach to that child's record.
+create or replace function public.attach_parent_and_student()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  current_parent uuid;
+  resolved_student uuid;
+  clean_name text;
+begin
+  current_parent := auth.uid();
+  if current_parent is null then
+    raise exception 'Authentication required';
+  end if;
+
+  clean_name := nullif(trim(new.student_name), '');
+  if clean_name is null then
+    raise exception 'Student name is required';
+  end if;
+
+  insert into public.parent_profiles (user_id)
+  values (current_parent)
+  on conflict (user_id) do nothing;
+
+  insert into public.students (parent_id, full_name, grade_level)
+  values (current_parent, clean_name, 2)
+  on conflict (parent_id, lower(full_name))
+  do update set full_name = excluded.full_name
+  returning id into resolved_student;
+
+  new.parent_id := current_parent;
+  new.student_id := resolved_student;
+  new.student_name := clean_name;
+  return new;
+end;
+$$;
+
+drop trigger if exists attach_parent_student_quiz_attempts on public.quiz_attempts;
+create trigger attach_parent_student_quiz_attempts
+  before insert on public.quiz_attempts
+  for each row execute procedure public.attach_parent_and_student();
+
+drop trigger if exists attach_parent_student_question_results on public.question_results;
+create trigger attach_parent_student_question_results
+  before insert on public.question_results
+  for each row execute procedure public.attach_parent_and_student();
+
+drop trigger if exists attach_parent_student_mistakes on public.mistakes;
+create trigger attach_parent_student_mistakes
+  before insert on public.mistakes
+  for each row execute procedure public.attach_parent_and_student();
+
+drop trigger if exists attach_parent_student_question_flags on public.question_flags;
+create trigger attach_parent_student_question_flags
+  before insert on public.question_flags
+  for each row execute procedure public.attach_parent_and_student();
+
+drop trigger if exists attach_parent_student_learning_notes on public.learning_notes;
+create trigger attach_parent_student_learning_notes
+  before insert on public.learning_notes
+  for each row execute procedure public.attach_parent_and_student();
+
+-- Enable row-level security on every table.
 alter table public.parent_profiles enable row level security;
 alter table public.students enable row level security;
-alter table public.study_sessions enable row level security;
+alter table public.skills enable row level security;
+alter table public.questions enable row level security;
 alter table public.quiz_attempts enable row level security;
 alter table public.question_results enable row level security;
+alter table public.mistakes enable row level security;
+alter table public.question_flags enable row level security;
 alter table public.learning_notes enable row level security;
+alter table public.study_sessions enable row level security;
 
--- Parent profile: a signed-in user can only see and update their own profile.
+-- Parent profiles and children: a parent can only access their own records.
 drop policy if exists "parent reads own profile" on public.parent_profiles;
-create policy "parent reads own profile"
-  on public.parent_profiles for select to authenticated
-  using (user_id = (select auth.uid()));
-
+create policy "parent reads own profile" on public.parent_profiles
+  for select to authenticated using (user_id = (select auth.uid()));
 drop policy if exists "parent updates own profile" on public.parent_profiles;
-create policy "parent updates own profile"
-  on public.parent_profiles for update to authenticated
-  using (user_id = (select auth.uid()))
+create policy "parent updates own profile" on public.parent_profiles
+  for update to authenticated using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
--- Student profiles: ownership is anchored to the authenticated parent.
 drop policy if exists "parent manages own students" on public.students;
-create policy "parent manages own students"
-  on public.students for all to authenticated
-  using (parent_id = (select auth.uid()))
+create policy "parent manages own students" on public.students
+  for all to authenticated using (parent_id = (select auth.uid()))
   with check (parent_id = (select auth.uid()));
 
--- Learning records: both parent_id and student ownership must match.
-drop policy if exists "parent reads own study sessions" on public.study_sessions;
-create policy "parent reads own study sessions"
-  on public.study_sessions for select to authenticated
-  using (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = study_sessions.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  );
+-- The catalogue is shared among authenticated families. Anonymous visitors
+-- cannot read it; signed-in users can add questions but cannot edit/delete them.
+drop policy if exists "signed in users read skills" on public.skills;
+create policy "signed in users read skills" on public.skills
+  for select to authenticated using (true);
+drop policy if exists "signed in users read questions" on public.questions;
+create policy "signed in users read questions" on public.questions
+  for select to authenticated using (true);
+drop policy if exists "signed in users add questions" on public.questions;
+create policy "signed in users add questions" on public.questions
+  for insert to authenticated with check (created_by = (select auth.uid()));
 
-drop policy if exists "parent inserts own study sessions" on public.study_sessions;
-create policy "parent inserts own study sessions"
-  on public.study_sessions for insert to authenticated
-  with check (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = study_sessions.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  );
+-- A trigger assigns created_by; this prevents a client from impersonating another user.
+create or replace function public.set_question_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  new.created_by := auth.uid();
+  return new;
+end;
+$$;
+drop trigger if exists set_question_creator_before_insert on public.questions;
+create trigger set_question_creator_before_insert
+  before insert on public.questions
+  for each row execute procedure public.set_question_creator();
 
-drop policy if exists "parent updates own study sessions" on public.study_sessions;
-create policy "parent updates own study sessions"
-  on public.study_sessions for update to authenticated
-  using (parent_id = (select auth.uid()))
-  with check (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = study_sessions.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  );
-
+-- Each family can only read or add its own learning history.
 drop policy if exists "parent reads own quiz attempts" on public.quiz_attempts;
-create policy "parent reads own quiz attempts"
-  on public.quiz_attempts for select to authenticated
-  using (
-    parent_id = (select auth.uid())
-    and exists (
+create policy "parent reads own quiz attempts" on public.quiz_attempts
+  for select to authenticated using (parent_id = (select auth.uid()));
+drop policy if exists "parent adds own quiz attempts" on public.quiz_attempts;
+create policy "parent adds own quiz attempts" on public.quiz_attempts
+  for insert to authenticated with check (
+    parent_id = (select auth.uid()) and exists (
       select 1 from public.students s
-      where s.id = quiz_attempts.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  );
-
-drop policy if exists "parent inserts own quiz attempts" on public.quiz_attempts;
-create policy "parent inserts own quiz attempts"
-  on public.quiz_attempts for insert to authenticated
-  with check (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = quiz_attempts.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  );
-
-drop policy if exists "parent updates own quiz attempts" on public.quiz_attempts;
-create policy "parent updates own quiz attempts"
-  on public.quiz_attempts for update to authenticated
-  using (parent_id = (select auth.uid()))
-  with check (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = quiz_attempts.student_id
-        and s.parent_id = (select auth.uid())
+      where s.id = quiz_attempts.student_id and s.parent_id = (select auth.uid())
     )
   );
 
 drop policy if exists "parent reads own question results" on public.question_results;
-create policy "parent reads own question results"
-  on public.question_results for select to authenticated
-  using (
-    parent_id = (select auth.uid())
-    and exists (
+create policy "parent reads own question results" on public.question_results
+  for select to authenticated using (parent_id = (select auth.uid()));
+drop policy if exists "parent adds own question results" on public.question_results;
+create policy "parent adds own question results" on public.question_results
+  for insert to authenticated with check (
+    parent_id = (select auth.uid()) and exists (
       select 1 from public.students s
-      where s.id = question_results.student_id
-        and s.parent_id = (select auth.uid())
+      where s.id = question_results.student_id and s.parent_id = (select auth.uid())
     )
   );
 
-drop policy if exists "parent inserts own question results" on public.question_results;
-create policy "parent inserts own question results"
-  on public.question_results for insert to authenticated
-  with check (
-    parent_id = (select auth.uid())
-    and exists (
+drop policy if exists "parent reads own mistakes" on public.mistakes;
+create policy "parent reads own mistakes" on public.mistakes
+  for select to authenticated using (parent_id = (select auth.uid()));
+drop policy if exists "parent adds own mistakes" on public.mistakes;
+create policy "parent adds own mistakes" on public.mistakes
+  for insert to authenticated with check (
+    parent_id = (select auth.uid()) and exists (
       select 1 from public.students s
-      where s.id = question_results.student_id
-        and s.parent_id = (select auth.uid())
+      where s.id = mistakes.student_id and s.parent_id = (select auth.uid())
     )
-    and exists (
-      select 1 from public.quiz_attempts q
-      where q.id = question_results.attempt_id
-        and q.student_id = question_results.student_id
-        and q.parent_id = (select auth.uid())
+  );
+
+drop policy if exists "parent reads own question flags" on public.question_flags;
+create policy "parent reads own question flags" on public.question_flags
+  for select to authenticated using (parent_id = (select auth.uid()));
+drop policy if exists "parent adds own question flags" on public.question_flags;
+create policy "parent adds own question flags" on public.question_flags
+  for insert to authenticated with check (
+    parent_id = (select auth.uid()) and exists (
+      select 1 from public.students s
+      where s.id = question_flags.student_id and s.parent_id = (select auth.uid())
     )
   );
 
 drop policy if exists "parent manages own learning notes" on public.learning_notes;
-create policy "parent manages own learning notes"
-  on public.learning_notes for all to authenticated
-  using (
-    parent_id = (select auth.uid())
-    and exists (
-      select 1 from public.students s
-      where s.id = learning_notes.student_id
-        and s.parent_id = (select auth.uid())
-    )
-  )
+create policy "parent manages own learning notes" on public.learning_notes
+  for all to authenticated
+  using (parent_id = (select auth.uid()))
   with check (
-    parent_id = (select auth.uid())
-    and exists (
+    parent_id = (select auth.uid()) and exists (
       select 1 from public.students s
-      where s.id = learning_notes.student_id
-        and s.parent_id = (select auth.uid())
+      where s.id = learning_notes.student_id and s.parent_id = (select auth.uid())
     )
   );
 
--- No anon policies are created. Unauthenticated visitors receive no access
--- to private parent, student, session, quiz, result, or note records.
+drop policy if exists "parent manages own study sessions" on public.study_sessions;
+create policy "parent manages own study sessions" on public.study_sessions
+  for all to authenticated
+  using (parent_id = (select auth.uid()))
+  with check (
+    parent_id = (select auth.uid()) and exists (
+      select 1 from public.students s
+      where s.id = study_sessions.student_id and s.parent_id = (select auth.uid())
+    )
+  );
+
+-- No policy is granted to anon. Public visitors cannot access family data,
+-- the question bank, or the learning catalogue.
