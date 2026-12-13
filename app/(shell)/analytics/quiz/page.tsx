@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
@@ -170,7 +170,6 @@ function QuizContent() {
       });
       setQuestions(prepared);
       setTimeLeft(prepared[0]?.audio ? 45 : 30);
-      if (prepared.length === 0 && !loadError) setLoadError("Belum ada soal yang valid untuk keterampilan ini.");
       setLoading(false);
     }
     fetchQuestions();
