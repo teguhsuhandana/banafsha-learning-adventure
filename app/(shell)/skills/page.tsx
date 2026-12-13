@@ -52,9 +52,9 @@ export default function SkillsPage() {
             </div>
             <ul className="space-y-2">
               {groupedSkills[subject].map((skill: any) => (
-                <li key={skill.skill_id} className="text-sm text-muted-foreground flex items-start gap-2">
+                <li key={skill.skill_id} className="text-sm flex items-start gap-2 rounded-xl border p-3 justify-between">
                   <span className="font-mono text-xs bg-muted px-2 py-1 rounded text-muted-foreground mt-0.5">{skill.skill_id}</span>
-                  <span>{skill.name}</span>
+                  <span className="flex-1">{skill.name}</span><Link className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white" href={"/generator?subject=" + encodeURIComponent(subject) + "&skill=" + encodeURIComponent(skill.skill_id)}>Buat / Mainkan Soal →</Link>
                 </li>
               ))}
             </ul>
