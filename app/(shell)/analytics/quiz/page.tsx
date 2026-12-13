@@ -158,9 +158,9 @@ function QuizContent() {
                 q_type: "MCQ",
                 difficulty: mapDifficulty(q.difficulty, "Campuran"),
                 prompt: q.prompt,
-                options_json: q.options,
-                answer: q.answer,
-                explain: q.explanation || "Mari kita periksa kembali langkah-langkahnya.",
+                options_json: q.options.map((option: unknown) => String(option)),
+                answer: String(q.answer),
+                explain: String(q.explanation || "Mari kita periksa kembali langkah-langkahnya."),
               }));
               const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
               if (insertError) throw new Error("Soal AI gagal disimpan: " + insertError.message);
