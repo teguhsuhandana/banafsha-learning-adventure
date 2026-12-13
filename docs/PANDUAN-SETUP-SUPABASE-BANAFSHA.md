@@ -68,6 +68,7 @@ Cara menjalankan setelah kode di branch phase-0-security siap diuji:
 5. Periksa bahwa dashboard yang terbuka adalah proyek ogimjpvdwfnmwxwtrvbr.
 6. Klik Run satu kali.
 7. Pastikan hasilnya sukses tanpa pesan error.
+8. Setelah itu, buka file `supabase/verify/verify_learning_schema.sql`, salin seluruh isinya ke SQL Editor, lalu klik Run. Pemeriksaan ini hanya membaca data; hasil yang diharapkan adalah 10 tabel dengan RLS aktif dan 30 indikator awal.
 
 Jangan jalankan file lama docs/langkah-supabase-aman.sql atau docs/langkah-supabase-tahap11.sql. File lama memakai kebijakan akses yang terlalu terbuka dan bukan untuk proyek baru.
 
