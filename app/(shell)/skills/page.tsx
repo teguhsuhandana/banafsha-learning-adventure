@@ -16,6 +16,7 @@ export default function SkillsPage() {
 
   useEffect(() => {
     async function fetchSkills() {
+      setSubjectFilter(new URLSearchParams(window.location.search).get("subject"));
       const { data, error } = await supabase
         .from("skills")
         .select("*")
