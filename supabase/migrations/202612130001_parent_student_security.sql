@@ -384,5 +384,22 @@ create policy "parent manages own study sessions" on public.study_sessions
     )
   );
 
+-- Explicit SQL privileges; RLS policies above further restrict which rows are visible.
+grant usage on schema public to authenticated;
+revoke all on public.parent_profiles, public.students, public.skills, public.questions,
+  public.quiz_attempts, public.question_results, public.mistakes,
+  public.question_flags, public.learning_notes, public.study_sessions from anon;
+
+grant select, update on public.parent_profiles to authenticated;
+grant select, insert, update, delete on public.students to authenticated;
+grant select on public.skills to authenticated;
+grant select, insert on public.questions to authenticated;
+grant select, insert on public.quiz_attempts to authenticated;
+grant select, insert on public.question_results to authenticated;
+grant select, insert on public.mistakes to authenticated;
+grant select, insert on public.question_flags to authenticated;
+grant select, insert, update, delete on public.learning_notes to authenticated;
+grant select, insert, update, delete on public.study_sessions to authenticated;
+
 -- No policy is granted to anon. Public visitors cannot access family data,
 -- the question bank, or the learning catalogue.
