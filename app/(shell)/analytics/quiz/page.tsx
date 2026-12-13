@@ -71,9 +71,7 @@ function QuizContent() {
         if (data.length < 1000) break;
       }
 
-      // Buang soal rusak dan soal kembar; kalau semuanya rusak, pakai apa adanya.
-      let pool = dedupeByPrompt(all.filter(isGoodQuestion));
-      if (pool.length === 0) pool = dedupeByPrompt(all);
+      // Hanya soal yang lolos pemeriksaan mutu boleh dimainkan. Soal rusak tidak menjadi fallback.
 
       // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
