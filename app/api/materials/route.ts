@@ -221,9 +221,9 @@ export async function POST(req: Request) {
     }
 
     if (extractedText.length < 80) notes.push("Hasil ekstraksi sangat singkat. Pastikan semua halaman dan isi materi sudah terbaca.");
-    const learningGuide = await summarizeMaterial(apiKey, subject, title, extractedText);
-    if (learningGuide.summary.length < 80 || learningGuide.outline.length === 0) notes.push("Ringkasan/peta isi otomatis belum lengkap; periksa isi hasil ekstraksi secara manual sebelum menyetujui.");
-    const savedFields = {
+    // Persist the source text before calling the summarizer. A later AI failure must
+    // never discard a successful upload or the extracted learning content.
+    const baseFields = {
       subject,
       skill_id: skillId,
       title,
@@ -232,24 +232,55 @@ export async function POST(req: Request) {
       file_size_bytes: bytes.length,
       storage_path: storagePath,
       extracted_text: extractedText,
-      summary: learningGuide.summary,
-      outline: learningGuide.outline,
-      learning_objectives: learningGuide.learning_objectives,
-      key_concepts: learningGuide.key_concepts,
-      definitions: learningGuide.definitions,
-      examples: learningGuide.examples,
+      summary: "",
+      outline: [],
+      learning_objectives: [],
+      key_concepts: [],
+      definitions: [],
+      examples: [],
       extraction_status: "needs_review",
       extraction_notes: notes,
       page_count: pageCount ?? null,
       approved_at: null,
     };
     const saveQuery = existingMaterial
-      ? supabase.from("material_sources").update(savedFields).eq("id", existingMaterial.id)
-      : supabase.from("material_sources").insert({ ...savedFields, owner_id: authData.user.id });
+      ? supabase.from("material_sources").update(baseFields).eq("id", existingMaterial.id)
+      : supabase.from("material_sources").insert({ ...baseFields, owner_id: authData.user.id });
     const { data: saved, error: insertError } = await saveQuery.select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, created_at").single();
-    if (insertError) throw new Error(insertError.message);
+    if (insertError || !saved) throw new Error(insertError?.message || "Materi hasil ekstraksi gagal disimpan.");
+
+    // The private storage object and faithful extracted text are now durable.
     uploadedPath = null;
-    return NextResponse.json({ material: saved }, { status: existingMaterial ? 200 : 201 });
+    let material = saved;
+    let summaryWarning = "";
+    try {
+      const learningGuide = await summarizeMaterial(apiKey, subject, title, extractedText);
+      const guideNotes = [...notes];
+      if (learningGuide.summary.length < 80 || learningGuide.outline.length === 0) {
+        guideNotes.push("Ringkasan/peta isi otomatis belum lengkap; periksa isi hasil ekstraksi secara manual sebelum menyetujui.");
+      }
+      const { data: updated, error: guideError } = await supabase.from("material_sources")
+        .update({
+          summary: learningGuide.summary,
+          outline: learningGuide.outline,
+          learning_objectives: learningGuide.learning_objectives,
+          key_concepts: learningGuide.key_concepts,
+          definitions: learningGuide.definitions,
+          examples: learningGuide.examples,
+          extraction_notes: guideNotes,
+        })
+        .eq("id", saved.id)
+        .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, created_at")
+        .single();
+      if (guideError || !updated) throw new Error(guideError?.message || "Peta materi belum berhasil disimpan.");
+      material = updated;
+    } catch (summaryError) {
+      summaryWarning = summaryError instanceof Error ? summaryError.message : "Ringkasan belum berhasil dibuat.";
+      const guideNotes = [...notes, "Teks asli berhasil disimpan, tetapi ringkasan otomatis belum selesai: " + summaryWarning.slice(0, 180)];
+      await supabase.from("material_sources").update({ extraction_notes: guideNotes }).eq("id", saved.id);
+      material = { ...saved, extraction_notes: guideNotes };
+    }
+    return NextResponse.json({ material, summaryWarning }, { status: existingMaterial ? 200 : 201 });
   } catch (error) {
     if (uploadedPath && supabase) {
       try { await supabase.storage.from("learning-materials").remove([uploadedPath]); } catch { /* best-effort cleanup */ }
