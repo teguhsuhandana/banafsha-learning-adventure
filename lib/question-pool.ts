@@ -115,15 +115,15 @@ export function templateCap(count: number): number {
 /** Kategori bentuk berpikir yang diminta oleh soal; dipakai untuk meratakan variasi satu sesi. */
 export function questionFormKey(prompt: string): string {
   const p = normalizeText(prompt);
-  if (/\\b(berapa|hitung|hasil dari|jumlah dari|selisih)\\b/.test(p)) return "hitung";
-  if (/\\b(cerita|membeli|membagikan|memiliki|tersisa|semula|kemudian)\\b/.test(p)) return "cerita";
-  if (/\\b(urutkan|urutan|sebelum|sesudah|paling besar|paling kecil|lebih besar|lebih kecil)\\b/.test(p)) return "banding-urut";
-  if (/\\b(lanjutkan|pola|berikutnya|selanjutnya)\\b/.test(p)) return "pola";
-  if (/\\b(bilangan yang hilang|angka yang hilang|kotak kosong|lengkapi)\\b/.test(p)) return "nilai-hilang";
-  if (/\\b(jika|mengapa|alasan|cara yang tepat|strategi)\\b/.test(p)) return "penalaran";
-  if (/\\b(jam|pukul|menit|hari|minggu|bulan|meter|sentimeter|kilogram|gram|liter|rupiah|kembalian)\\b/.test(p)) return "ukur-waktu-uang";
-  if (/\\b(bangun|sisi|sudut|segitiga|persegi|lingkaran|kubus|balok|pecahan|setengah|seperempat)\\b/.test(p)) return "geometri-konsep";
-  if (/\\b(pilih|manakah|tentukan|termasuk|kelompokkan|ciri)\\b/.test(p)) return "identifikasi";
+  if (/\b(berapa|hitung|hasil dari|jumlah dari|selisih)\b/.test(p)) return "hitung";
+  if (/\b(cerita|membeli|membagikan|memiliki|tersisa|semula|kemudian)\b/.test(p)) return "cerita";
+  if (/\b(urutkan|urutan|sebelum|sesudah|paling besar|paling kecil|lebih besar|lebih kecil)\b/.test(p)) return "banding-urut";
+  if (/\b(lanjutkan|pola|berikutnya|selanjutnya)\b/.test(p)) return "pola";
+  if (/\b(bilangan yang hilang|angka yang hilang|kotak kosong|lengkapi)\b/.test(p)) return "nilai-hilang";
+  if (/\b(jika|mengapa|alasan|cara yang tepat|strategi)\b/.test(p)) return "penalaran";
+  if (/\b(jam|pukul|menit|hari|minggu|bulan|meter|sentimeter|kilogram|gram|liter|rupiah|kembalian)\b/.test(p)) return "ukur-waktu-uang";
+  if (/\b(bangun|sisi|sudut|segitiga|persegi|lingkaran|kubus|balok|pecahan|setengah|seperempat)\b/.test(p)) return "geometri-konsep";
+  if (/\b(pilih|manakah|tentukan|termasuk|kelompokkan|ciri)\b/.test(p)) return "identifikasi";
   return "pemahaman";
 }
 
