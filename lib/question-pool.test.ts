@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasEnglishQuestionSentence, isGoodQuestion } from "./question-pool";
+import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, questionFormKey } from "./question-pool";
 
 describe("Matematika question language quality gate", () => {
   it("detects common English question sentences", () => {
@@ -36,5 +36,31 @@ describe("Matematika question language quality gate", () => {
     };
     expect(isGoodQuestion(math)).toBe(true);
     expect(isGoodQuestion(english)).toBe(true);
+  });
+});
+
+
+describe("Question variety and similarity quality control", () => {
+  it("classifies different question forms for balanced sessions", () => {
+    expect(questionFormKey("Lanjutkan pola bilangan berikutnya: 2, 4, 6, ...")).toBe("pola");
+    expect(questionFormKey("Rina membeli 3 apel lalu membeli 2 lagi.")).toBe("cerita");
+    expect(questionFormKey("Urutkan bilangan dari yang paling kecil.")).toBe("banding-urut");
+  });
+
+  it("removes near-duplicate prompts with changed numbers or names", () => {
+    const questions = [
+      { id: "q1", prompt: "Ibu membeli 12 apel merah di pasar untuk membuat jus buah." },
+      { id: "q2", prompt: "Ibu membeli 15 apel merah di pasar untuk membuat jus buah." },
+      { id: "q3", prompt: "Lanjutkan pola bilangan berikutnya dengan aturan bertambah dua setiap langkah." },
+    ];
+    expect(dedupeNearDuplicates(questions).map((q) => q.id)).toEqual(["q1", "q3"]);
+  });
+
+  it("keeps short prompts that share common topic words", () => {
+    const questions = [
+      { id: "q1", prompt: "Berapa sisi segitiga?" },
+      { id: "q2", prompt: "Berapa sudut segitiga?" },
+    ];
+    expect(dedupeNearDuplicates(questions)).toHaveLength(2);
   });
 });
