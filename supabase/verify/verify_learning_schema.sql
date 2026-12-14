@@ -41,6 +41,13 @@ select
 from public.questions
 where id like 'QA14-%';
 
+select count(*) as prompts_still_misclassified_by_legacy_media_filter
+from public.questions
+where id like 'QA14-%'
+  and (prompt ilike '%gambar%' or prompt ilike '%perhatikan%' or prompt ilike '%diagram%'
+       or prompt ilike '%tabel%' or prompt ilike '%foto%' or prompt ilike '%dengarkan%'
+       or prompt ilike '%listen to%' or prompt ilike '%look at the picture%');
+
 select subject, count(*) as curated_questions,
        count(distinct skill_id) as skills_covered
 from public.questions
