@@ -232,7 +232,7 @@ export default function GeneratorPage() {
         if (data.length < 1000) break;
       }
       const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("id", { ascending: false }).limit(25);
-      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";\n      const nearDuplicateSet = dedupeNearDuplicates([\n        ...(recent || []).map((r: any, index: number) => ({ id: "recent-" + index, prompt: String(r.prompt || "") })),\n        ...generated.map((q: any, index: number) => ({ id: "candidate-" + index, prompt: String(q.prompt || "") })),\n      ]);\n      const nearDuplicateIds = new Set(nearDuplicateSet.map((q) => q.id));
+      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
 
       const prompt = buildGenerationPrompt({
         subject,
@@ -246,6 +246,12 @@ export default function GeneratorPage() {
       log("⏳ AI sedang membuat soal...");
       const generated = parseArray(await askAI(prompt, scopes.length > 0 ? SYSTEM_V3 : SYSTEM_GENERIC, 0.9));
       log("✅ AI membuat " + generated.length + " soal. ⏳ Pemeriksaan tahap 1...");
+
+      const nearDuplicateSet = dedupeNearDuplicates([
+        ...(recent || []).map((r: any, index: number) => ({ id: "recent-" + index, prompt: String(r.prompt || "") })),
+        ...generated.map((q: any, index: number) => ({ id: "candidate-" + index, prompt: String(q.prompt || "") })),
+      ]);
+      const nearDuplicateIds = new Set(nearDuplicateSet.map((q) => q.id));
 
       const limits = scopes.map((s) => s.maxNumber).filter((n): n is number => typeof n === "number");
       const maxNumber = limits.length > 0 ? Math.max(...limits) : undefined;
