@@ -8,6 +8,7 @@ const CATALOG_SKILL_IDS = [
   "MTH-01", "MTH-02", "MTH-03", "MTH-04", "MTH-05", "MTH-06", "MTH-07",
   "MTH-08", "MTH-09", "MTH-10", "MTH-11", "MTH-12", "MTH-13",
   "ENG-U1-01", "ENG-U1-02", "ENG-U2-01", "ENG-U3-01", "ENG-PH-01",
+  "MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05", "ENG-I01", "ENG-I02", "ENG-I03",
   "IND-1", "IND-2", "IND-3", "IND-4", "IND-5", "IND-6", "IND-7", "IND-8",
   "PPK-1", "PPK-2", "PPK-3", "PPK-4",
 ];
@@ -33,6 +34,9 @@ describe("Catalogue-to-question framework", () => {
     expect(MATERI["MTH-13"].scopeIds).toContain("MAT-I3");
     expect(MATERI["ENG-U1-02"].scopeIds).toContain("ENG-I2");
     expect(MATERI["ENG-PH-01"].scopeIds).toContain("ENG-I3");
+    for (const id of ["MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05", "ENG-I01", "ENG-I02", "ENG-I03"]) {
+      expect(MATERI[id].beyondBook).toBe(true);
+    }
   });
 
   it("uses only registered deterministic question templates", () => {
