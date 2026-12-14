@@ -69,6 +69,7 @@ export default function GeneratorPage() {
   const [newTopic, setNewTopic] = useState("");
   const [topicBusy, setTopicBusy] = useState(false);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
+  const [selectedMaterialSections, setSelectedMaterialSections] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function fetchSkills() {
@@ -547,7 +548,7 @@ export default function GeneratorPage() {
     setMaterialBusy(false);
   };
 
-  const useApprovedMaterial = (material: any) => {
+  const useApprovedMaterial = (material: any, sectionIndex?: number) => {
     if (material.extraction_status !== "approved") return;
     if (material.subject !== subject) {
       alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
@@ -557,18 +558,47 @@ export default function GeneratorPage() {
       alert("Materi ini terikat ke topik lain. Pilih topik yang sesuai terlebih dahulu.");
       return;
     }
+    const outline = Array.isArray(material.outline) ? material.outline : [];
+    const selectedPart = sectionIndex !== undefined ? outline[sectionIndex] : null;
+    const fullText = String(material.extracted_text || "");
+    let sourceBody = fullText;
+    if (selectedPart) {
+      const located = outline.map((part: any, index: number) => ({
+        index,
+        heading: String(part?.heading || "").trim(),
+        level: Math.max(1, Math.min(3, Number(part?.level || 1))),
+        position: String(part?.heading || "").trim()
+          ? fullText.toLocaleLowerCase().indexOf(String(part.heading).trim().toLocaleLowerCase())
+          : -1,
+      })).filter((part: any) => part.position >= 0).sort((a: any, b: any) => a.position - b.position);
+      const start = located.find((part: any) => part.index === sectionIndex)?.position ?? -1;
+      if (start >= 0) {
+        const currentLevel = Math.max(1, Math.min(3, Number(selectedPart.level || 1)));
+        const nextSection = located.find((part: any) => part.position > start && part.level <= currentLevel);
+        sourceBody = fullText.slice(start, nextSection?.position ?? fullText.length).trim();
+      } else {
+        sourceBody = [
+          selectedPart.heading,
+          String(selectedPart.summary || ""),
+          "Bagian teks asli tidak ditemukan secara tepat; gunakan ringkasan bagian ini sebagai batas sumber sementara.",
+        ].join("\n");
+      }
+    }
+    const sectionLabel = selectedPart ? String(selectedPart.heading || "Bagian terpilih") : "Seluruh dokumen";
     const source = [
       "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title,
-      "RINGKASAN MATERI: " + String(material.summary || ""),
-      "PETA ISI: " + JSON.stringify(material.outline || []),
+      "CAKUPAN YANG DIPILIH: " + sectionLabel,
+      selectedPart?.parent_heading ? "BAB INDUK: " + selectedPart.parent_heading : "",
+      "RINGKASAN MATERI: " + String(selectedPart?.summary || material.summary || ""),
       "TUJUAN BELAJAR: " + JSON.stringify(material.learning_objectives || []),
       "KONSEP PENTING: " + JSON.stringify(material.key_concepts || []),
-      "ISI SUMBER LENGKAP:",
-      String(material.extracted_text || ""),
-    ].join("\n");
+      "ISI TEKS SUMBER UNTUK CAKUPAN TERPILIH:",
+      sourceBody,
+    ].filter(Boolean).join("\n");
     setExtraText(source.slice(0, 24000));
     setSelectedMaterialId(material.id);
-    log("📘 Materi " + material.title + " dimasukkan sebagai sumber generator AI.");
+    log("📘 " + material.title + " · " + sectionLabel + " dimasukkan sebagai sumber generator AI." +
+      (source.length > 24000 ? " Bagian sumber dibatasi 24.000 karakter untuk satu permintaan soal." : ""));
   };
 
   const backup = async (table: string, file: string) => {
@@ -776,7 +806,34 @@ export default function GeneratorPage() {
               <p className="mt-1 text-xs text-muted-foreground">{(material.extracted_text || "").length.toLocaleString("id-ID")} karakter isi · {(material.outline || []).length} bagian terdeteksi</p>
               {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
-                {material.extraction_status === "approved" && <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>}
+                {material.extraction_status === "approved" && (material.outline || []).length > 0 ? (
+                  <div className="mt-2 w-full space-y-2 rounded-lg bg-muted p-3">
+                    <label className="block text-xs font-semibold">Pilih bab/subbab untuk dibuatkan soal</label>
+                    <select
+                      value={selectedMaterialSections[material.id] ?? "all"}
+                      onChange={(e) => setSelectedMaterialSections((prev) => ({ ...prev, [material.id]: e.target.value }))}
+                      className="w-full rounded-lg border bg-background p-2 text-sm"
+                    >
+                      <option value="all">Seluruh dokumen (cakupan luas)</option>
+                      {(material.outline || []).map((part: any, index: number) => (
+                        <option key={index} value={String(index)}>
+                          {"— ".repeat(Math.max(0, Math.min(2, Number(part.level || 1) - 1)))}{part.heading}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => {
+                        const chosen = selectedMaterialSections[material.id] ?? "all";
+                        useApprovedMaterial(material, chosen === "all" ? undefined : Number(chosen));
+                      }}
+                      className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
+                    >
+                      Gunakan cakupan terpilih untuk generator
+                    </button>
+                  </div>
+                ) : material.extraction_status === "approved" ? (
+                  <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>
+                ) : null}
                 <button onClick={() => rereadLearningMaterial(material)} disabled={materialBusy} className="rounded-full border px-4 py-2 text-xs font-bold disabled:opacity-50">Baca ulang file asli + ringkas</button>
                 <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); setReviewSummary(material.summary || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Baca & periksa materi"}</button>
               </div>
