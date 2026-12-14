@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { ScoreBars, ScoreLegend, TrendLine } from "@/components/kid/charts";
-import { HowToRead, MasteryMap, MasterySummary, SUBJECT_EMOJI } from "@/components/kid/mastery-panels";
+import { HowToRead, MasteryMap, MasterySummary } from "@/components/kid/mastery-panels";
+import { SubjectIcon } from "@/components/kid/subject-icon";
 import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
 
@@ -139,7 +140,7 @@ export default function ReportPage() {
         <section className="rounded-3xl bg-card p-6 shadow-sm">
           <h2 className="text-xl font-bold">📊 8 latihan terakhir</h2>
           <p className="mb-3 text-sm text-muted-foreground">Persen = soal benar dibagi jumlah soal di latihan itu.</p>
-          <ScoreBars items={last8.map((x) => ({ label: new Date(x.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }), sub: SUBJECT_EMOJI[x.subject ?? ""] ?? "📘", pct: x.score_pct, note: (x.subject ?? "Campuran") + ": " + x.correct_count + " dari " + x.total_questions + " benar" }))} />
+          <ScoreBars items={last8.map((x) => ({ label: new Date(x.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" }), sub: <SubjectIcon subject={x.subject ?? ""} size={26} className="rounded-md" />, pct: x.score_pct, note: (x.subject ?? "Campuran") + ": " + x.correct_count + " dari " + x.total_questions + " benar" }))} />
           <ScoreLegend />
         </section>
       )}
@@ -159,7 +160,7 @@ export default function ReportPage() {
                 const ms = masteries.filter((m) => m.subject === subject);
                 return (
                   <tr key={subject} className="border-b last:border-0">
-                    <td className="py-2 pe-3 font-bold">{SUBJECT_EMOJI[subject] ?? "📘"} {subject}</td>
+                    <td className="py-2 pe-3 font-bold"><span className="inline-flex items-center gap-2"><SubjectIcon subject={subject} size={26} className="rounded-md" />{subject}</span></td>
                     <td className="pe-3">{v.n}</td>
                     <td className="pe-3">{v.c} dari {v.t}</td>
                     <td className="pe-3 font-bold">{percentOf(v.c, v.t)}%</td>
