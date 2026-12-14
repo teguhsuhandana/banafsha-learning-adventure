@@ -2,6 +2,7 @@
 // Aturannya sengaja sederhana supaya bisa dijelaskan kepada orang tua.
 
 export type ResultRow = {
+  student_id?: string;
   student_name: string;
   subject: string;
   skill_id: string | null;
