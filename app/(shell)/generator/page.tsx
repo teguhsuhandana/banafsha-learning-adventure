@@ -516,7 +516,7 @@ export default function GeneratorPage() {
     }
     setMaterialBusy(true);
     const { data, error } = await supabase.from("material_sources")
-      .update({ extracted_text: reviewText.trim().slice(0, 30000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", approved_at: new Date().toISOString() })
+      .update({ extracted_text: reviewText.trim().slice(0, 100000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", approved_at: new Date().toISOString() })
       .eq("id", reviewingMaterial.id)
       .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
       .single();
@@ -789,7 +789,7 @@ export default function GeneratorPage() {
             <div className="space-y-2 rounded-xl border bg-background p-3">
               <h4 className="font-bold text-sm">1. Ringkasan materi untuk dibaca</h4>
               <textarea value={reviewSummary} onChange={(e) => setReviewSummary(e.target.value)} rows={5} maxLength={6000} placeholder="Ringkasan isi materi akan tampil di sini..." className="w-full rounded-xl border bg-card p-3 text-sm" />
-              {(reviewingMaterial.outline || []).length > 0 && <div className="space-y-2"><h5 className="font-semibold text-sm">Peta isi / submateri</h5>{reviewingMaterial.outline.map((part: any, index: number) => <div key={index} className="rounded-lg bg-muted p-2"><p className="text-sm font-semibold">{index + 1}. {part.heading}{part.page_reference ? " · " + part.page_reference : ""}</p><p className="text-sm text-muted-foreground">{part.summary}</p></div>)}</div>}
+              {(reviewingMaterial.outline || []).length > 0 && <div className="space-y-2"><h5 className="font-semibold text-sm">Peta isi / submateri</h5>{reviewingMaterial.outline.map((part: any, index: number) => <div key={index} className="rounded-lg bg-muted p-2" style={{ marginLeft: Math.max(0, Math.min(2, Number(part.level || 1) - 1)) * 14 }}><p className="text-sm font-semibold">{index + 1}. {part.heading}{part.page_reference ? " · " + part.page_reference : ""}</p>{part.parent_heading && <p className="text-xs text-muted-foreground">Bagian dari: {part.parent_heading}</p>}<p className="text-sm text-muted-foreground">{part.summary}</p></div>)}</div>}
               {(reviewingMaterial.learning_objectives || []).length > 0 && <div><h5 className="font-semibold text-sm">Tujuan belajar</h5><ul className="list-disc pl-5 text-sm">{reviewingMaterial.learning_objectives.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul></div>}
               {(reviewingMaterial.key_concepts || []).length > 0 && <div><h5 className="font-semibold text-sm">Konsep penting</h5><p className="text-sm">{reviewingMaterial.key_concepts.join(" · ")}</p></div>}
               {(reviewingMaterial.definitions || []).length > 0 && <div><h5 className="font-semibold text-sm">Istilah dan pengertian</h5><ul className="space-y-1 text-sm">{reviewingMaterial.definitions.map((item: any, index: number) => <li key={index}><b>{item.term}:</b> {item.meaning}</li>)}</ul></div>}
@@ -797,8 +797,8 @@ export default function GeneratorPage() {
             </div>
             <div className="space-y-2 rounded-xl border bg-background p-3">
               <h4 className="font-bold text-sm">2. Isi materi yang berhasil dibaca (teks lengkap)</h4>
-              <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={14} maxLength={30000} className="w-full rounded-xl border bg-card p-3 text-sm" />
-              <p className="text-xs text-muted-foreground">{reviewText.length.toLocaleString("id-ID")} / 30.000 karakter · {reviewingMaterial.page_count ? reviewingMaterial.page_count + " halaman terdeteksi" : "Jumlah halaman belum dipastikan"}</p>
+              <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={14} maxLength={100000} className="w-full rounded-xl border bg-card p-3 text-sm" />
+              <p className="text-xs text-muted-foreground">{reviewText.length.toLocaleString("id-ID")} / 100.000 karakter · {reviewingMaterial.page_count ? reviewingMaterial.page_count + " halaman terdeteksi" : "Jumlah halaman belum dipastikan"}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={approveLearningMaterial} disabled={materialBusy || reviewText.trim().length < 80} className="rounded-full bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Setujui materi</button>
