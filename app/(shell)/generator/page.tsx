@@ -232,7 +232,7 @@ export default function GeneratorPage() {
         if (data.length < 1000) break;
       }
       const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("id", { ascending: false }).limit(25);
-      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
+      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";\n      const nearDuplicateSet = dedupeNearDuplicates([\n        ...(recent || []).map((r: any, index: number) => ({ id: "recent-" + index, prompt: String(r.prompt || "") })),\n        ...generated.map((q: any, index: number) => ({ id: "candidate-" + index, prompt: String(q.prompt || "") })),\n      ]);\n      const nearDuplicateIds = new Set(nearDuplicateSet.map((q) => q.id));
 
       const prompt = buildGenerationPrompt({
         subject,
@@ -254,16 +254,16 @@ export default function GeneratorPage() {
         why[reason] = (why[reason] || 0) + 1;
       };
       const stage1: any[] = [];
-      for (const q of generated) {
+      for (const [questionIndex, q] of generated.entries()) {
         const options = Array.isArray(q.options) ? q.options.map((o: unknown) => String(o).trim()) : [];
         const answer = String(q.answer ?? "").trim();
         const key = normalizeText(String(q.prompt || ""));
         if (q.status !== "READY") reject("status bukan READY");
         else if (q.needs_visual || q.needs_audio) reject("butuh gambar/suara");
-        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");
+        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");\n        else if (String(q.explanation || q.explain || "").trim().length < 12) reject("pembahasan kosong/terlalu pendek");
         else if (normalizeText(String(q.recomputed_answer ?? "")) !== normalizeText(answer)) reject("hitung ulang berbeda");
         else if (subject === "Matematika" && checkMath(String(q.prompt), answer, maxNumber) !== "ok") reject("hitungan/batas angka salah");
-        else if (known.has(key)) reject("kembar dengan soal lama");
+        else if (known.has(key)) reject("kembar dengan soal lama");\n        else if (!nearDuplicateIds.has("candidate-" + questionIndex)) reject("terlalu mirip dengan soal terbaru");
         else {
           known.add(key);
           stage1.push({ ...q, options, answer });
