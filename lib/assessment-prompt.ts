@@ -88,7 +88,7 @@ export const SCOPES: Scope[] = [
   { id: "SBD-3", subject: "Seni & Budaya", label: "Pola, tekstur, dan kolase", text: "Mengenali pola berulang; membandingkan tekstur halus dan kasar; memilih bahan untuk kolase atau karya sederhana; menyusun bentuk dan warna agar sesuai dengan gagasan." },
   { id: "SBD-4", subject: "Seni & Budaya", label: "Bunyi dan irama musik", text: "Mengenali sumber bunyi; membedakan bunyi kuat dan pelan, cepat dan lambat; mengikuti ketukan sederhana; mengenali pola irama melalui tepuk atau benda yang aman." },
   { id: "SBD-5", subject: "Seni & Budaya", label: "Gerak dan ekspresi", text: "Mengenali gerak lokomotor dan nonlokomotor sederhana; menggunakan arah, level, tempo, dan ekspresi; menghargai ruang aman saat bergerak dan menari." },
-  { id: "SBD-6", subject: "Seni & Budaya", label: "Apresiasi karya seni", text: "Mengamati karya seni; menyebutkan unsur yang terlihat atau terdengar; membandingkan dua karya dengan bahasa sopan; mengungkapkan perasaan dan alasan sederhana saat menikmati karya." },
+  { id: "SBD-6", subject: "Seni & Budaya", label: "Apresiasi karya seni", text: "Melakukan apresiasi karya seni dengan mengamati dan menyebutkan unsur yang terlihat atau terdengar; membandingkan dua karya dengan bahasa sopan; mengungkapkan perasaan dan alasan sederhana saat menikmati karya." },
 ];
 export function scopesFor(subject: string): Scope[] {
   return SCOPES.filter((s) => s.subject === subject);
