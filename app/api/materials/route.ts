@@ -39,7 +39,7 @@ function parseExtraction(raw: string): { title?: string; extracted_text: string;
 
 export async function POST(req: Request) {
   let uploadedPath: string | null = null;
-  let supabase: ReturnType<typeof createClient> | null = null;
+  let supabase: any = null;
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
