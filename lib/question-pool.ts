@@ -43,20 +43,20 @@ export function hasEnglishQuestionSentence(text: string): boolean {
   const normalized = normalizeText(text);
   if (!normalized) return false;
   const strongOpeners = [
-    /\\bwhich (?:shape|number|one|of)\\b/,
-    /\\bwhat (?:is|are|number|shape|time)\\b/,
-    /\\bhow many\\b/,
-    /\\bhow much\\b/,
-    /\\bchoose the\\b/,
-    /\\bfind the\\b/,
-    /\\blook at the\\b/,
-    /\\bcomplete the\\b/,
-    /\\bselect the\\b/,
-    /\\bthere are\\b/,
+    /\bwhich (?:shape|number|one|of)\b/,
+    /\bwhat (?:is|are|number|shape|time)\b/,
+    /\bhow many\b/,
+    /\bhow much\b/,
+    /\bchoose the\b/,
+    /\bfind the\b/,
+    /\blook at the\b/,
+    /\bcomplete the\b/,
+    /\bselect the\b/,
+    /\bthere are\b/,
   ];
   if (strongOpeners.some((pattern) => pattern.test(normalized))) return true;
   const englishFunctionWords = new Set([
-    "which", "what", "where", "when", "who", "why", "how", "has", "have", "does", "do",
+    "which", "what", "where", "when", "who", "why", "how", "many", "much", "has", "have", "does", "do",
     "are", "is", "the", "this", "that", "these", "those", "with", "from", "into", "each",
     "every", "there", "their", "they", "them", "your", "you", "and", "or", "but", "because",
     "choose", "find", "correct", "straight", "sides", "corners", "shape", "shapes", "number",
