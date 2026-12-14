@@ -47,6 +47,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Konfigurasi Supabase atau Gemini belum lengkap." }, { status: 503 });
     }
 
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_FILE_BYTES + 512 * 1024) {
+      return NextResponse.json({ error: "Permintaan upload terlalu besar. Batas file 10 MB." }, { status: 413 });
+    }
+
     const authorization = req.headers.get("authorization") ?? "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!token) return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
@@ -59,12 +64,25 @@ export async function POST(req: Request) {
     if (authError || !authData.user) return NextResponse.json({ error: "Sesi login tidak valid." }, { status: 401 });
 
     const now = Date.now();
+    // Best-effort per-instance throttle plus bounded map cleanup for serverless workers.
+    if (uploadTimes.size > 5000) {
+      for (const [userId, timestamps] of uploadTimes) {
+        const active = timestamps.filter((time) => now - time < 10 * 60_000);
+        if (active.length) uploadTimes.set(userId, active);
+        else uploadTimes.delete(userId);
+      }
+    }
     const recent = (uploadTimes.get(authData.user.id) ?? []).filter((time) => now - time < 10 * 60_000);
     if (recent.length >= 5) return NextResponse.json({ error: "Batas upload sementara tercapai. Maksimal 5 file dalam 10 menit." }, { status: 429 });
     recent.push(now);
     uploadTimes.set(authData.user.id, recent);
 
-    const form = await req.formData();
+    let form: FormData;
+    try {
+      form = await req.formData();
+    } catch {
+      return NextResponse.json({ error: "Form upload tidak valid atau file terlalu besar." }, { status: 400 });
+    }
     const file = form.get("file");
     const subject = String(form.get("subject") ?? "").trim();
     const skillId = String(form.get("skill_id") ?? "").trim() || null;
@@ -158,6 +176,9 @@ export async function POST(req: Request) {
           await client.storage.from("learning-materials").remove([uploadedPath]);
         }
       } catch { /* cleanup is best effort */ }
+    }
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return NextResponse.json({ error: "Pembacaan AI terlalu lama. Coba file yang lebih kecil atau lebih jelas." }, { status: 504 });
     }
     const message = error instanceof Error ? error.message : "Terjadi kesalahan saat menyimpan materi.";
     return NextResponse.json({ error: message.slice(0, 300) }, { status: 500 });
