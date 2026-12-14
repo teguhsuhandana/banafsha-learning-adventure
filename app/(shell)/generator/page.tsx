@@ -409,17 +409,38 @@ export default function GeneratorPage() {
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
-      const form = new FormData();
-      form.set("file", materialFile);
-      form.set("subject", subject);
-      if (skillCode) form.set("skill_id", skillCode);
-      const response = await fetch("/api/materials", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + sessionData.session.access_token },
-        body: form,
+      const safeFilename = materialFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180) || "materi";
+      const storagePath = sessionData.session.user.id + "/" + crypto.randomUUID() + "/" + safeFilename;
+      const { error: storageError } = await supabase.storage.from("learning-materials").upload(storagePath, materialFile, {
+        contentType: materialFile.type,
+        upsert: false,
       });
+      if (storageError) throw new Error("Gagal mengunggah file ke penyimpanan pribadi: " + storageError.message);
+      let response: Response;
+      try {
+        response = await fetch("/api/materials", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + sessionData.session.access_token,
+          },
+          body: JSON.stringify({
+            storage_path: storagePath,
+            original_filename: safeFilename,
+            mime_type: materialFile.type,
+            subject,
+            skill_id: skillCode || null,
+          }),
+        });
+      } catch (requestError) {
+        await supabase.storage.from("learning-materials").remove([storagePath]);
+        throw requestError;
+      }
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Materi gagal diproses.");
+      if (!response.ok) {
+        await supabase.storage.from("learning-materials").remove([storagePath]);
+        throw new Error(result.error || "Materi gagal diproses.");
+      }
       const material = result.material;
       setMaterials((prev) => [material, ...prev.filter((item) => item.id !== material.id)]);
       setReviewingMaterial(material);
