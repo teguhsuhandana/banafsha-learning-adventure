@@ -164,7 +164,7 @@ export default function AdventurePage() {
             <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">Dunia mana yang ingin kamu jelajahi?</h2>
             <p className="mt-2 text-sm text-slate-500">Kamu bisa kembali dan berganti dunia kapan saja.</p>
           </div>
-          <span className="rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-extrabold text-indigo-700"><Compass className="mr-1 inline size-4" /> 2 dunia belajar</span>
+          <span className="rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-extrabold text-indigo-700"><Compass className="mr-1 inline size-4" /> 2 dunia tematik · 6 mapel</span>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <button

@@ -59,6 +59,8 @@ Gunakan seluruh migrasi di folder `supabase/migrations` sesuai urutan nama file,
 6. `202612140005_material_learning_summaries.sql`
 7. `202612140006_add_ipas_and_arts_curriculum.sql`
 8. `202612140007_normalize_arts_subject_name.sql`
+9. `202612140008_allow_trusted_curated_question_seeds.sql`
+10. `202612140009_seed_six_subject_question_bank.sql`
 
 Cara menjalankan untuk setup manual:
 1. Buka Supabase > SQL Editor.
@@ -68,11 +70,11 @@ Cara menjalankan untuk setup manual:
 5. Klik Run dan pastikan tidak ada pesan error sebelum lanjut ke file berikutnya.
 6. Setelah semua migrasi selesai, jalankan `supabase/verify/verify_learning_schema.sql`.
 
-Hasil katalog yang diharapkan saat ini adalah 50 keterampilan untuk enam mata pelajaran: Matematika, Bahasa Indonesia, English, IPAS, Pendidikan Pancasila, serta Seni & Budaya. Bank soal akan bertambah saat latihan per keterampilan dibuat; IPAS, Pendidikan Pancasila, dan Seni & Budaya disiapkan melalui generator saat latihan pertama dimulai.
+Hasil katalog yang diharapkan adalah 50 keterampilan untuk enam mata pelajaran dan 600 soal kurasi awal (100 per mapel). Migrasi 009 mengisi bank tersebut secara idempoten; soal baru hasil generator dapat bertambah setelah anak berlatih.
 
 Jangan jalankan file lama `docs/langkah-supabase-aman.sql` atau `docs/langkah-supabase-tahap11.sql`. File lama memakai kebijakan akses yang bukan untuk proyek baru.
 
-Catatan database BANAFSHA aktif: migrasi katalog IPAS/Seni & Budaya nomor 006 dan koreksi nama subjek nomor 007 telah diterapkan serta diverifikasi pada project `ogimjpvdwfnmwxwtrvbr`. Jangan menjalankan ulang migrasi tersebut pada database yang sudah mencatatnya.
+Catatan database BANAFSHA aktif: migrasi katalog IPAS/Seni & Budaya 006, koreksi nama subjek 007, dukungan seed kurasi tepercaya 008, dan bank soal 600 butir 009 telah diterapkan atau diverifikasi pada project `ogimjpvdwfnmwxwtrvbr`. Semua migrasi memakai pola idempoten untuk mencegah duplikasi. Jangan menghapus riwayat latihan saat memperbarui katalog atau bank soal.
 
 ## 6. Masukkan variabel ke Vercel
 
