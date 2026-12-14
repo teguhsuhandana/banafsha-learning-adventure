@@ -125,18 +125,27 @@ export async function POST(req: Request) {
     } catch {
       return NextResponse.json({ error: "Metadata upload tidak valid." }, { status: 400 });
     }
-    const subject = String(body?.subject ?? "").trim();
-    const skillId = String(body?.skill_id ?? "").trim() || null;
-    const storagePath = String(body?.storage_path ?? "");
-    const originalFilename = cleanFilename(String(body?.original_filename ?? ""));
-    const mimeType = String(body?.mime_type ?? "");
+    const existingId = String(body?.material_id ?? "").trim();
+    let existingMaterial: any = null;
+    if (existingId) {
+      const { data, error } = await supabase.from("material_sources").select("*").eq("id", existingId).single();
+      if (error || !data || data.owner_id !== authData.user.id) {
+        return NextResponse.json({ error: "Materi lama tidak ditemukan atau bukan milik akun ini." }, { status: 404 });
+      }
+      existingMaterial = data;
+    }
+    const subject = String(existingMaterial?.subject ?? body?.subject ?? "").trim();
+    const skillId = existingMaterial ? existingMaterial.skill_id : (String(body?.skill_id ?? "").trim() || null);
+    const storagePath = String(existingMaterial?.storage_path ?? body?.storage_path ?? "");
+    const originalFilename = cleanFilename(String(existingMaterial?.original_filename ?? body?.original_filename ?? ""));
+    const mimeType = String(existingMaterial?.mime_type ?? body?.mime_type ?? "");
     if (!subject || subject.length > 80) return NextResponse.json({ error: "Mata pelajaran wajib dipilih." }, { status: 400 });
     if (!ALLOWED_TYPES.has(mimeType)) return NextResponse.json({ error: "Format yang didukung: PDF, JPG, PNG, WEBP, dan TXT." }, { status: 415 });
     const pathParts = storagePath.split("/");
     if (pathParts.length !== 3 || pathParts[0] !== authData.user.id || !/^[0-9a-f-]{36}$/i.test(pathParts[1]) || pathParts[2] !== originalFilename || pathParts[2] === "." || pathParts[2] === "..") {
       return NextResponse.json({ error: "Lokasi file tidak valid atau bukan milik akun ini." }, { status: 403 });
     }
-    uploadedPath = storagePath;
+    if (!existingMaterial) uploadedPath = storagePath;
 
     const now = Date.now();
     if (uploadTimes.size > 5000) {
@@ -148,8 +157,10 @@ export async function POST(req: Request) {
     }
     const recent = (uploadTimes.get(authData.user.id) ?? []).filter((time) => now - time < 10 * 60_000);
     if (recent.length >= 5) {
-      await supabase.storage.from("learning-materials").remove([storagePath]);
-      uploadedPath = null;
+      if (uploadedPath) {
+        await supabase.storage.from("learning-materials").remove([storagePath]);
+        uploadedPath = null;
+      }
       return NextResponse.json({ error: "Batas upload sementara tercapai. Maksimal 5 file dalam 10 menit." }, { status: 429 });
     }
     recent.push(now);
@@ -191,7 +202,7 @@ export async function POST(req: Request) {
             { text: instruction },
             { inline_data: { mime_type: mimeType, data: bytes.toString("base64") } },
           ] }],
-          generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 8192 },
+          generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 16384 },
         }),
         signal: AbortSignal.timeout(90_000),
       });
@@ -210,8 +221,7 @@ export async function POST(req: Request) {
     if (extractedText.length < 80) notes.push("Hasil ekstraksi sangat singkat. Pastikan semua halaman dan isi materi sudah terbaca.");
     const learningGuide = await summarizeMaterial(apiKey, subject, title, extractedText);
     if (learningGuide.summary.length < 80 || learningGuide.outline.length === 0) notes.push("Ringkasan/peta isi otomatis belum lengkap; periksa isi hasil ekstraksi secara manual sebelum menyetujui.");
-    const { data: saved, error: insertError } = await supabase.from("material_sources").insert({
-      owner_id: authData.user.id,
+    const savedFields = {
       subject,
       skill_id: skillId,
       title,
@@ -229,10 +239,15 @@ export async function POST(req: Request) {
       extraction_status: "needs_review",
       extraction_notes: notes,
       page_count: pageCount ?? null,
-    }).select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, created_at").single();
+      approved_at: null,
+    };
+    const saveQuery = existingMaterial
+      ? supabase.from("material_sources").update(savedFields).eq("id", existingMaterial.id)
+      : supabase.from("material_sources").insert({ ...savedFields, owner_id: authData.user.id });
+    const { data: saved, error: insertError } = await saveQuery.select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, created_at").single();
     if (insertError) throw new Error(insertError.message);
     uploadedPath = null;
-    return NextResponse.json({ material: saved }, { status: 201 });
+    return NextResponse.json({ material: saved }, { status: existingMaterial ? 200 : 201 });
   } catch (error) {
     if (uploadedPath && supabase) {
       try { await supabase.storage.from("learning-materials").remove([uploadedPath]); } catch { /* best-effort cleanup */ }
