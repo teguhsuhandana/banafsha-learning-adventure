@@ -1,4 +1,4 @@
-// Ringkasan "Master Prompt V3" untuk generator soal BANAFSHA (Matematika Kelas II, Bahasa Inggris (level kelas 2)).
+// Kerangka asesmen BANAFSHA untuk enam mata pelajaran SD kelas 2 dan pengayaan bertahap.
 // Batas materi diambil dari Master Prompt V3 bagian 2.2 dan 2.3.
 
 export type Scope = { id: string; subject: string; label: string; text: string; maxNumber?: number };
@@ -76,6 +76,19 @@ export const SCOPES: Scope[] = [
     text: "Bermain dan bekerja sama dengan teman, saling menghargai, tolong-menolong, dan menyelesaikan perselisihan dengan baik." },
   { id: "PPK-4", subject: "Pendidikan Pancasila", label: "Bab 4: Aku Peduli Lingkungan",
     text: "Menjaga kebersihan dan kelestarian lingkungan di rumah, sekolah, dan sekitar; contoh perilaku peduli lingkungan." },
+
+  { id: "IPAS-1", subject: "IPAS", label: "Mengamati dan mengelompokkan", text: "Mengamati ciri makhluk hidup dan benda tak hidup; mengelompokkan berdasarkan ciri yang terlihat seperti bergerak, tumbuh, bentuk, bahan, atau kebutuhan. Gunakan objek yang dekat dengan rumah dan sekolah." },
+  { id: "IPAS-2", subject: "IPAS", label: "Kebutuhan makhluk hidup dan tempat hidup", text: "Kebutuhan dasar manusia, hewan, dan tumbuhan; hubungan sederhana antara makhluk hidup dan tempat hidupnya; memilih tindakan merawat hewan dan tumbuhan." },
+  { id: "IPAS-3", subject: "IPAS", label: "Tubuh, pancaindra, dan hidup sehat", text: "Bagian tubuh dan fungsi sederhana; pancaindra untuk mengamati; kebiasaan menjaga kebersihan, makan beragam, bergerak, istirahat, dan menjaga kesehatan." },
+  { id: "IPAS-4", subject: "IPAS", label: "Bahan dan sifat benda", text: "Mengenali bahan benda di sekitar seperti kayu, plastik, kain, kertas, logam, dan kaca; membandingkan sifat sederhana seperti keras, lunak, lentur, menyerap air, dan kedap air; memilih bahan sesuai kegunaan." },
+  { id: "IPAS-5", subject: "IPAS", label: "Cuaca, air, dan lingkungan alam", text: "Mengamati cuaca dan perubahan sederhana; mengenali manfaat air dan daur air secara sangat dasar; mencatat hasil pengamatan dalam kata atau daftar; membuat kesimpulan dari informasi yang tersedia." },
+  { id: "IPAS-6", subject: "IPAS", label: "Merawat lingkungan dan sumber daya", text: "Memilah sampah sederhana; mengurangi penggunaan barang sekali pakai; hemat air dan listrik; menjaga tanaman dan kebersihan; memilih tindakan yang membantu lingkungan." },
+  { id: "SBD-1", subject: "Seni & Budaya", label: "Unsur seni rupa", text: "Mengenali garis lurus, lengkung, zigzag, bentuk geometri, warna dasar dan campuran sederhana, serta tekstur; menjelaskan unsur yang tampak pada karya atau benda sehari-hari." },
+  { id: "SBD-2", subject: "Seni & Budaya", label: "Menggambar dan membuat karya", text: "Memilih alat dan bahan yang aman; mengembangkan ide gambar sederhana; menggunakan garis, bentuk, dan warna untuk menyampaikan gagasan; mengenali urutan membuat karya." },
+  { id: "SBD-3", subject: "Seni & Budaya", label: "Pola, tekstur, dan kolase", text: "Mengenali pola berulang; membandingkan tekstur halus dan kasar; memilih bahan untuk kolase atau karya sederhana; menyusun bentuk dan warna agar sesuai dengan gagasan." },
+  { id: "SBD-4", subject: "Seni & Budaya", label: "Bunyi dan irama musik", text: "Mengenali sumber bunyi; membedakan bunyi kuat dan pelan, cepat dan lambat; mengikuti ketukan sederhana; mengenali pola irama melalui tepuk atau benda yang aman." },
+  { id: "SBD-5", subject: "Seni & Budaya", label: "Gerak dan ekspresi", text: "Mengenali gerak lokomotor dan nonlokomotor sederhana; menggunakan arah, level, tempo, dan ekspresi; menghargai ruang aman saat bergerak dan menari." },
+  { id: "SBD-6", subject: "Seni & Budaya", label: "Apresiasi karya seni", text: "Mengamati karya seni; menyebutkan unsur yang terlihat atau terdengar; membandingkan dua karya dengan bahasa sopan; mengungkapkan perasaan dan alasan sederhana saat menikmati karya." },
 ];
 export function scopesFor(subject: string): Scope[] {
   return SCOPES.filter((s) => s.subject === subject);
@@ -94,6 +107,10 @@ ATURAN:
 7. Hitung ulang jawaban dari awal, tulis di recomputed_answer. Jika hasilnya berbeda dari answer, status REJECTED.
 MATEMATIKA: cek setiap operasi, satuan, dan kewajaran hasil. Berikan variasi strategi (number bonds, garis bilangan yang dijelaskan, kelompok sama banyak, array yang dijelaskan, nilai tempat, estimasi, pola, soal cerita). Jangan menaikkan rentang angka kecuali diizinkan scope yang dipilih.
 ENGLISH: target Pre-A1 menuju A1. Perluas kosakata bertema dan fungsi komunikasi sesuai scope; gunakan kalimat natural, pendek, dan bermakna. Variasikan vocabulary recognition, matching-by-context dalam pilihan ganda, sentence completion, reading micro-text, simple instructions, phonics dan dialog. Jangan gunakan grammar di luar scope atau kalimat yang terlalu sulit.
+IPAS: utamakan mengamati, mengelompokkan, bertanya, mencoba kegiatan sederhana yang aman, mencatat hasil, dan menyimpulkan dari bukti. Jangan memberi tugas percobaan berbahaya.
+PENDIDIKAN PANCASILA: gunakan situasi nyata di rumah, sekolah, dan lingkungan. Ukur pemahaman nilai melalui pilihan tindakan, alasan, dan akibat; jangan hanya hafalan nama sila.
+SENI & BUDAYA: pilihan ganda hanya mengukur pemahaman unsur, proses, dan apresiasi. Sertakan kegiatan praktik membuat karya, pola irama, gerak, atau ekspresi; jangan menyimpulkan kemampuan berkarya dari skor kuis saja.
+BAHASA INDONESIA: variasikan menyimak dan membaca pemahaman, kosakata, susunan kalimat, tanda baca sederhana, menyampaikan gagasan, dan menceritakan kembali. Latihan berbicara perlu dipraktikkan secara lisan.
 ATURAN BAHASA BERDASARKAN MAPEL:
 - HANYA jika mata pelajaran adalah "English": setiap instruksi/pertanyaan utama wajib dalam English sederhana, lalu baris berikutnya bantuan Bahasa Indonesia dalam tanda kurung. Contoh: "Choose the correct picture.\n(Pilih gambar yang benar.)". Untuk kosakata, beri arti kata kunci bila diperlukan, tetapi jangan menerjemahkan pilihan jawaban yang sedang diuji. Untuk bacaan mini, beri arti kata kunci atau bantuan instruksi; jangan otomatis menerjemahkan seluruh bacaan.
 - Jika mata pelajaran adalah "Matematika", "Bahasa Indonesia", atau mapel lain: gunakan Bahasa Indonesia saja. DILARANG menambahkan terjemahan Bahasa Inggris, kalimat Inggris pembuka, atau format bilingual, termasuk pada soal pengayaan internasional Matematika. Istilah matematika Inggris boleh disebut hanya jika memang objek pembelajaran, lalu jelaskan singkat dalam Bahasa Indonesia.
