@@ -58,7 +58,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[] } | null>(null);
   const [materials, setMaterials] = useState<any[]>([]);
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [materialBusy, setMaterialBusy] = useState(false);
@@ -331,6 +331,7 @@ export default function GeneratorPage() {
         const { data, error } = await supabase.from("questions")
           .select("id, subject, skill_id, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, created_by, created_at")
           .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
         if (error) throw error;
         rows.push(...(data || []));
@@ -348,30 +349,43 @@ export default function GeneratorPage() {
         if (!/\d+\s*[+\-×x*]\s*\d+\s*=/.test(prompt)) return false;
         return checkMath(prompt, String(q.answer || "")) === "salah";
       }).length;
-      const exactPromptCounts = new Map<string, number>();
+      const exactDuplicateIds = new Set<string>();
+      const exactPromptRows = new Map<string, string[]>();
       for (const q of rows) {
         const key = normalizeText(String(q.prompt || ""));
-        if (key) exactPromptCounts.set(key, (exactPromptCounts.get(key) || 0) + 1);
+        if (key) exactPromptRows.set(key, [...(exactPromptRows.get(key) || []), String(q.id)]);
       }
-      const exactDuplicates = Array.from(exactPromptCounts.values()).reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+      for (const ids of exactPromptRows.values()) ids.slice(1).forEach((id) => exactDuplicateIds.add(id));
+      const exactDuplicates = exactDuplicateIds.size;
       // Approximate near-duplicate scan in bounded chronological windows to avoid quadratic work on the entire bank.
-      let nearDuplicates = 0;
+      const nearDuplicateIds = new Set<string>();
       const windowSize = 250;
       for (let from = 0; from < rows.length; from += windowSize) {
         const window = rows.slice(Math.max(0, from - 20), Math.min(rows.length, from + windowSize));
-        nearDuplicates += Math.max(0, window.length - dedupeNearDuplicates(window).length);
+        const keptIds = new Set(dedupeNearDuplicates(window).map((q) => String(q.id)));
+        window.forEach((q) => { if (!keptIds.has(String(q.id))) nearDuplicateIds.add(String(q.id)); });
       }
-      const duplicates = Math.max(exactDuplicates, nearDuplicates);
+      const nearDuplicates = nearDuplicateIds.size;
+      const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
+      const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
       const samples = invalidRows.slice(0, 8).map((q) => "[" + q.subject + " / " + q.skill_id + "] " + String(q.prompt || "").slice(0, 130));
-      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, missingExplanation, wrongMath, missingDifficulty, samples, bySubject });
+      const englishSamples = rows.filter((q) => q.subject === "Matematika" && hasEnglishQuestionSentence(String(q.prompt || ""))).slice(0, 5)
+        .map((q) => "[" + q.skill_id + "] " + String(q.prompt || "").slice(0, 150));
+      const wrongMathSamples = rows.filter((q) => {
+        if (q.subject !== "Matematika") return false;
+        const prompt = String(q.prompt || "");
+        return /\d+\s*[+\-×x*]\s*\d+\s*=/.test(prompt) && checkMath(prompt, String(q.answer || "")) === "salah";
+      }).slice(0, 5).map((q) => "[" + q.skill_id + "] " + String(q.prompt || "").slice(0, 150) + " → " + String(q.answer || ""));
+      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, exactDuplicates, nearDuplicates, sourceDerived, missingExplanation, wrongMath, missingDifficulty, samples, englishSamples, wrongMathSamples, bySubject });
       log("✅ Audit selesai untuk seluruh bank: " + rows.length + " soal.");
       log("Struktur layak: " + validRows.length + "; perlu ditinjau: " + invalidRows.length + ".");
       log("Math terdeteksi berbahasa Inggris: " + englishMath + "; hitungan sederhana tidak cocok: " + wrongMath + ".");
       log("Tanpa pembahasan: " + missingExplanation + "; tanpa tingkat kesulitan: " + missingDifficulty + ".");
-      log("Duplikat/mirip yang terdeteksi: " + duplicates + ".");
+      log("Duplikat persis: " + exactDuplicates + "; mirip (perkiraan): " + nearDuplicates + "; gabungan unik: " + duplicates + ".");
+      log("Soal yang bersumber dari materi unggahan: " + sourceDerived + ".");
       if (reachedLimit) log("⚠️ Batas keamanan 200.000 baris tercapai. Data setelah batas ini belum dipindai.");
       log("Audit hitungan hanya memeriksa ekspresi aritmetika sederhana; soal konseptual masih perlu verifikasi isi.");
     } catch (e: any) {
@@ -704,15 +718,28 @@ export default function GeneratorPage() {
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.valid}</b><p>Struktur layak</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.invalid}</b><p>Perlu ditinjau</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.englishMath}</b><p>Math berbahasa Inggris</p></div>
-            <div className="rounded-xl bg-muted p-3"><b>{auditResult.duplicates}</b><p>Mirip/duplikat</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.duplicates}</b><p>Gabungan duplikat/mirip</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.exactDuplicates}</b><p>Duplikat persis</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.nearDuplicates}</b><p>Mirip (perkiraan)</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.sourceDerived}</b><p>Bersumber dari unggahan</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.wrongMath}</b><p>Hitungan Math tidak cocok</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.missingExplanation}</b><p>Tanpa pembahasan</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.missingDifficulty}</b><p>Tanpa tingkat kesulitan</p></div>
           </div>
         )}
         {auditResult?.bySubject.length ? <div className="rounded-xl bg-muted p-3 text-sm"><b>Jumlah soal per mata pelajaran:</b><ul className="mt-2 list-disc pl-5">{auditResult.bySubject.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+        {auditResult?.englishSamples.length ? (
+          <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh soal Matematika yang terdeteksi berbahasa Inggris:</b>
+            <ul className="mt-2 list-disc space-y-1 pl-5">{auditResult.englishSamples.map((sample, i) => <li key={i}>{sample}</li>)}</ul>
+          </div>
+        ) : null}
+        {auditResult?.wrongMathSamples.length ? (
+          <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh hitungan yang perlu diperiksa:</b>
+            <ul className="mt-2 list-disc space-y-1 pl-5">{auditResult.wrongMathSamples.map((sample, i) => <li key={i}>{sample}</li>)}</ul>
+          </div>
+        ) : null}
         {auditResult?.samples.length ? (
-          <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh soal yang perlu ditinjau:</b>
+          <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh soal lain yang perlu ditinjau:</b>
             <ul className="mt-2 list-disc space-y-1 pl-5">{auditResult.samples.map((sample, i) => <li key={i}>{sample}</li>)}</ul>
           </div>
         ) : null}
