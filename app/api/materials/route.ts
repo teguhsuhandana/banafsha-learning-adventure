@@ -73,7 +73,8 @@ export async function POST(req: Request) {
     if (file.size < 1 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "Ukuran file maksimal 10 MB." }, { status: 413 });
     if (!ALLOWED_TYPES.has(file.type)) return NextResponse.json({ error: "Format yang didukung: PDF, JPG, PNG, WEBP, dan TXT." }, { status: 415 });
 
-    const bytes = Buffer.from(await file.arrayBuffer());\n    if (!hasExpectedSignature(file.type, bytes)) return NextResponse.json({ error: "Isi file tidak cocok dengan format yang dipilih atau file rusak." }, { status: 415 });
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (!hasExpectedSignature(file.type, bytes)) return NextResponse.json({ error: "Isi file tidak cocok dengan format yang dipilih atau file rusak." }, { status: 415 });
     let extractedText = "";
     let title = file.name.replace(/\.[^.]+$/, "").slice(0, 200);
     let pageCount: number | undefined;
