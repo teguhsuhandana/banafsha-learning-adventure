@@ -23,6 +23,17 @@ const SUBJECT_EMOJI: Record<string, string> = {
   "Seni & Budaya": "🎨",
 };
 
+const SUBJECT_ICON: Record<string, string> = {
+  Matematika: "/subjects/matematika.svg",
+  English: "/subjects/bahasa-inggris.svg",
+  "Bahasa Inggris": "/subjects/bahasa-inggris.svg",
+  "Bahasa Indonesia": "/subjects/bahasa-indonesia.svg",
+  IPAS: "/subjects/ipas.svg",
+  "Pendidikan Pancasila": "/subjects/pendidikan-pancasila.svg",
+  "Seni & Budaya": "/subjects/seni-budaya.svg",
+  "Seni Budaya": "/subjects/seni-budaya.svg",
+};
+
 export default function SkillsPage() {
   const [skills, setSkills] = useState<any[]>([]);
   const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
@@ -127,8 +138,12 @@ export default function SkillsPage() {
             style={{ borderTopColor: KID_COLORS[idx % KID_COLORS.length] }}
           >
             <div className="flex items-center gap-3 mb-4 border-b pb-3">
-              <div className="text-3xl" aria-hidden="true">
-                {SUBJECT_EMOJI[subject] ?? "📘"}
+              <div className="flex size-14 shrink-0 items-center justify-center">
+                {SUBJECT_ICON[subject] ? (
+                  <img src={SUBJECT_ICON[subject]} alt={"Ikon " + subject} className="size-14 rounded-2xl object-cover" loading="lazy" />
+                ) : (
+                  <span className="text-3xl" aria-hidden="true">{SUBJECT_EMOJI[subject] ?? "📘"}</span>
+                )}
               </div>
               <h2 className="text-xl font-bold text-foreground">{subject}</h2>
             </div>
