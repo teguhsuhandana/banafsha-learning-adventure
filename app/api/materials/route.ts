@@ -57,7 +57,7 @@ async function summarizeMaterial(apiKey: string, subject: string, title: string,
         "PENTING: petakan seluruh bab dan subbab secara berurutan sampai bagian paling akhir sumber. Jangan berhenti pada bab awal. Untuk subbab, isi parent_heading dengan judul bab induk dan level 1 untuk bab, 2 untuk subbab, 3 untuk sub-subbab. Pertahankan kode level/unit seperti 1A, 2B, 6A, 6B jika tercantum.", 
         "Jika isi sumber terlalu pendek/tidak cukup, nyatakan keterbatasannya dalam summary dan buat array secukupnya.",
         "SUMBER_MATERI_BEGIN",
-        sourceText.slice(0, 90000),
+        sourceText.slice(0, 100000),
         "SUMBER_MATERI_END",
       ].join("\n") }] }],
       generationConfig: { temperature: 0.1, responseMimeType: "application/json", maxOutputTokens: 16384 },
@@ -214,7 +214,9 @@ export async function POST(req: Request) {
       });
       if (!response.ok) throw new Error(response.status === 429 ? "Kuota AI pembaca materi sedang penuh. Coba lagi nanti." : "File belum berhasil dibaca AI. Periksa format dan kualitas file.");
       const payload = await response.json();
-      const raw = (payload?.candidates?.[0]?.content?.parts ?? []).map((part: { text?: string }) => part.text ?? "").join("");
+      const candidate = payload?.candidates?.[0];
+      const raw = (candidate?.content?.parts ?? []).map((part: { text?: string }) => part.text ?? "").join("");
+      if (candidate?.finishReason === "MAX_TOKENS") notes.push("Pembacaan AI mencapai batas panjang keluaran. Sebagian isi mungkin belum terbaca; pecah PDF menjadi beberapa bagian/unggah per bab.");
       if (!raw.trim()) throw new Error("Tidak ada teks yang berhasil dibaca dari file.");
       const parsed = parseExtraction(raw);
       extractedText = parsed.extracted_text;
