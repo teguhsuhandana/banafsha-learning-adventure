@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, dedupeNearDuplicates, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
@@ -199,6 +199,9 @@ function QuizContent() {
         const clean = pool.filter((q) => !flagged.has(q.id));
         if (clean.length > 0) pool = clean;
       }
+
+      // QC sesi: buang soal yang nyaris sama (termasuk beda angka/nama) sebelum dipilih.
+      pool = dedupeNearDuplicates(dedupeByPrompt(pool));
 
       // Ingat soal yang sudah pernah muncul di perangkat ini.
       const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
