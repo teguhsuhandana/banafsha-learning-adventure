@@ -11,6 +11,8 @@ const CATALOG_SKILL_IDS = [
   "MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05", "ENG-I01", "ENG-I02", "ENG-I03",
   "IND-1", "IND-2", "IND-3", "IND-4", "IND-5", "IND-6", "IND-7", "IND-8",
   "PPK-1", "PPK-2", "PPK-3", "PPK-4",
+  "IPAS-01", "IPAS-02", "IPAS-03", "IPAS-04", "IPAS-05", "IPAS-06",
+  "SBD-01", "SBD-02", "SBD-03", "SBD-04", "SBD-05", "SBD-06",
 ];
 
 describe("Catalogue-to-question framework", () => {
@@ -30,10 +32,15 @@ describe("Catalogue-to-question framework", () => {
     for (const id of ["MAT-I1", "MAT-I2", "MAT-I3", "MAT-I4", "MAT-I5", "ENG-I1", "ENG-I2", "ENG-I3"]) {
       expect(ids.has(id)).toBe(true);
     }
-    expect(MATERI["MTH-01"].scopeIds).toContain("MAT-I1");
-    expect(MATERI["MTH-13"].scopeIds).toContain("MAT-I3");
-    expect(MATERI["ENG-U1-02"].scopeIds).toContain("ENG-I2");
-    expect(MATERI["ENG-PH-01"].scopeIds).toContain("ENG-I3");
+    expect(MATERI["MTH-01"].scopeIds).toEqual(["MAT-B1"]);
+    expect(MATERI["MTH-04"].scopeIds).toEqual(["MAT-B2"]);
+    expect(MATERI["MTH-I01"].scopeIds).toEqual(["MAT-I1"]);
+    expect(MATERI["MTH-13"].scopeIds).toEqual(["MAT-X1"]);
+    expect(MATERI["ENG-U1-02"].scopeIds).toEqual(["ENG-K2-1"]);
+    expect(MATERI["ENG-I02"].scopeIds).toEqual(["ENG-I2"]);
+    expect(MATERI["ENG-PH-01"].scopeIds).toEqual(["ENG-PH"]);
+    expect(MATERI["IPAS-01"].scopeIds).toEqual(["IPAS-1"]);
+    expect(MATERI["SBD-06"].scopeIds).toEqual(["SBD-6"]);
     for (const id of ["MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05", "ENG-I01", "ENG-I02", "ENG-I03"]) {
       expect(MATERI[id].beyondBook).toBe(true);
     }
