@@ -12,5 +12,5 @@ export const SITE: ShellConfig = {
     { id: "production", name: BRAND.name, description: "Learning Centre", logo: BRAND.mark },
   ],
   workspaceLabels: { group: "Workspaces", add: "Add workspace" },
-  user: { name: "Banafsha", email: "banafsha@sekolah.id" },
+  user: { name: "Orang Tua", email: "" },
 }
