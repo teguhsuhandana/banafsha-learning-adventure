@@ -153,7 +153,7 @@ export default function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {history.length === 0 ? (
+                {shownHistory.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="p-4 text-center text-muted-foreground">Belum ada riwayat.</td>
                   </tr>
@@ -183,7 +183,7 @@ export default function HistoryPage() {
           </div>
           
           <div className="space-y-3">
-            {mistakes.length === 0 ? (
+            {shownMistakes.length === 0 ? (
               <div className="bg-green-50 border border-green-200 text-green-700 p-6 rounded-3xl flex items-center gap-3">
                 <CheckCircle2 size={32} />
                 <p className="font-medium">Luar biasa! Belum ada kesalahan yang tercatat. Pertahankan!</p>
