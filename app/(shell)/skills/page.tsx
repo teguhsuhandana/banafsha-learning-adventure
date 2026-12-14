@@ -24,14 +24,14 @@ const SUBJECT_EMOJI: Record<string, string> = {
 };
 
 const SUBJECT_ICON: Record<string, string> = {
-  Matematika: "/subjects/matematika.svg",
-  English: "/subjects/bahasa-inggris.svg",
-  "Bahasa Inggris": "/subjects/bahasa-inggris.svg",
-  "Bahasa Indonesia": "/subjects/bahasa-indonesia.svg",
-  IPAS: "/subjects/ipas.svg",
-  "Pendidikan Pancasila": "/subjects/pendidikan-pancasila.svg",
-  "Seni & Budaya": "/subjects/seni-budaya.svg",
-  "Seni Budaya": "/subjects/seni-budaya.svg",
+  Matematika: "/subjects/matematika.jpg",
+  English: "/subjects/bahasa-inggris.jpg",
+  "Bahasa Inggris": "/subjects/bahasa-inggris.jpg",
+  "Bahasa Indonesia": "/subjects/bahasa-indonesia.jpg",
+  IPAS: "/subjects/ipas.jpg",
+  "Pendidikan Pancasila": "/subjects/pendidikan-pancasila.jpg",
+  "Seni & Budaya": "/subjects/seni-budaya.jpg",
+  "Seni Budaya": "/subjects/seni-budaya.jpg",
 };
 
 export default function SkillsPage() {
