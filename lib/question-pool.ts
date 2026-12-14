@@ -36,7 +36,17 @@ export function parseOptions(raw: unknown): string[] {
 
 /** Soal yang merujuk gambar, diagram, tabel, atau suara tidak bisa dijawab di aplikasi ini. */
 export function needsVisualOrAudio(prompt: string): boolean {
-  return /\[diagram\]|gambar|perhatikan|diagram|tabel|foto|dengarkan|listen to|look at the (picture|image)/i.test(prompt);
+  // Reject only explicit references to external media that the quiz renderer
+  // cannot provide. Ordinary art/reading/listening vocabulary is valid content.
+  const externalMediaPatterns = [
+    /\[diagram\]/i,
+    /\b(?:perhatikan|lihat|melihat|amati)\s+(?:gambar|diagram|tabel|foto)\b/i,
+    /\b(?:gambar|diagram|tabel|foto)\s+(?:berikut|di bawah|di atas|ini)\b/i,
+    /\b(?:dengarkan|simak)\s+(?:audio|rekaman|bunyi|lagu berikut)\b/i,
+    /\blisten to (?:the )?(?:audio|recording|track|sound)\b/i,
+    /\blook at the (?:picture|image|diagram|table)\b/i,
+  ];
+  return externalMediaPatterns.some((pattern) => pattern.test(prompt));
 }
 
 

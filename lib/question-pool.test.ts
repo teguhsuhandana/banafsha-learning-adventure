@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, questionFormKey } from "./question-pool";
+import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, needsVisualOrAudio, questionFormKey } from "./question-pool";
 
 describe("Matematika question language quality gate", () => {
   it("detects common English question sentences", () => {
@@ -78,5 +78,33 @@ describe("Question variety and similarity quality control", () => {
       { id: "q2", prompt: "Berapa sudut segitiga?" },
     ];
     expect(dedupeNearDuplicates(questions)).toHaveLength(2);
+  });
+});
+
+
+describe("external media reference quality gate", () => {
+  it("rejects questions that explicitly require unavailable pictures, tables, or audio", () => {
+    expect(needsVisualOrAudio("Perhatikan gambar berikut untuk menjawab soal.")).toBe(true);
+    expect(needsVisualOrAudio("Lihat tabel di bawah ini, lalu pilih jawaban.")).toBe(true);
+    expect(needsVisualOrAudio("Dengarkan audio berikut dan jawab pertanyaannya.")).toBe(true);
+    expect(needsVisualOrAudio("Look at the picture and choose the correct shape.")).toBe(true);
+  });
+
+  it("keeps ordinary art, classroom, and listening vocabulary eligible", () => {
+    expect(needsVisualOrAudio("Jika ingin meningkatkan kemampuan membuat ilustrasi, kita dapat …")).toBe(false);
+    expect(needsVisualOrAudio("Langkah pertama sebelum membuat karya visual adalah …")).toBe(false);
+    expect(needsVisualOrAudio("Saat menyimak lagu, kita dapat menyebut suasana yang terasa seperti …")).toBe(false);
+    expect(needsVisualOrAudio("Cucu menyimak cerita nenek dengan baik.")).toBe(false);
+  });
+
+  it("allows ordinary drawing and art appreciation questions through the playable quality gate", () => {
+    const arts = {
+      id: "arts-drawing-1",
+      subject: "Seni & Budaya",
+      prompt: "Jika ingin meningkatkan kemampuan membuat ilustrasi, kita dapat …",
+      options_json: ["berlatih dan mencoba teknik baru", "merusak alat", "meninggalkan karya"],
+      answer: "berlatih dan mencoba teknik baru",
+    };
+    expect(isGoodQuestion(arts)).toBe(true);
   });
 });
