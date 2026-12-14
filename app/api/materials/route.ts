@@ -66,7 +66,9 @@ export async function POST(req: Request) {
 
     let body: any;
     try {
-      body = await req.json();
+      const rawBody = await req.text();
+      if (rawBody.length > 32 * 1024) return NextResponse.json({ error: "Metadata upload terlalu besar." }, { status: 413 });
+      body = JSON.parse(rawBody);
     } catch {
       return NextResponse.json({ error: "Metadata upload tidak valid." }, { status: 400 });
     }
@@ -78,7 +80,7 @@ export async function POST(req: Request) {
     if (!subject || subject.length > 80) return NextResponse.json({ error: "Mata pelajaran wajib dipilih." }, { status: 400 });
     if (!ALLOWED_TYPES.has(mimeType)) return NextResponse.json({ error: "Format yang didukung: PDF, JPG, PNG, WEBP, dan TXT." }, { status: 415 });
     const pathParts = storagePath.split("/");
-    if (pathParts.length !== 3 || pathParts[0] !== authData.user.id || !/^[0-9a-f-]{36}$/i.test(pathParts[1]) || pathParts[2] !== originalFilename || pathParts[2].includes("..")) {
+    if (pathParts.length !== 3 || pathParts[0] !== authData.user.id || !/^[0-9a-f-]{36}$/i.test(pathParts[1]) || pathParts[2] !== originalFilename || pathParts[2] === "." || pathParts[2] === "..") {
       return NextResponse.json({ error: "Lokasi file tidak valid atau bukan milik akun ini." }, { status: 403 });
     }
     uploadedPath = storagePath;
