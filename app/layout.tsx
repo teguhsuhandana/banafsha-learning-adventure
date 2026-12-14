@@ -24,6 +24,7 @@ const isDemo = process.env.DEMO_BUILD === "1"
 export const metadata: Metadata = {
   title: { default: "BANAFSHA", template: "%s · BANAFSHA" },
   description: "BANAFSHA Learning Centre: tempat belajar yang seru dan berwarna untuk anak.",
+  icons: { icon: [{ url: "/banafsha-owl.webp", type: "image/webp", sizes: "any" }], apple: [{ url: "/banafsha-owl.webp", type: "image/webp" }] },
   robots: isDemo ? { index: false, follow: true } : undefined,
 }
 
