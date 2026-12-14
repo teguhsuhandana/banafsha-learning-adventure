@@ -7,12 +7,12 @@ insert into public.skills (skill_id, subject, domain, name, grade_level) values
   ('IPAS-04','IPAS','Benda dan bahan','Bahan di sekitar dan sifat-sifatnya',2),
   ('IPAS-05','IPAS','Bumi dan alam','Cuaca, air, dan lingkungan alam',2),
   ('IPAS-06','IPAS','Lingkungan','Merawat lingkungan dan menggunakan sumber daya',2),
-  ('SBD-01','Seni rupa','Seni rupa','Unsur seni rupa: garis, bentuk, warna, dan tekstur',2),
-  ('SBD-02','Seni rupa','Seni rupa','Menggambar dan membuat karya sederhana',2),
-  ('SBD-03','Seni rupa','Seni rupa dan kriya','Pola, tekstur, dan kolase',2),
-  ('SBD-04','Seni musik','Seni musik','Bunyi dan irama musik',2),
-  ('SBD-05','Seni gerak','Seni gerak','Gerak dan ekspresi',2),
-  ('SBD-06','Seni apresiasi','Apresiasi seni','Mengamati dan menghargai karya seni',2)
+  ('SBD-01','Seni & Budaya','Seni rupa','Unsur seni rupa: garis, bentuk, warna, dan tekstur',2),
+  ('SBD-02','Seni & Budaya','Seni rupa','Menggambar dan membuat karya sederhana',2),
+  ('SBD-03','Seni & Budaya','Seni rupa dan kriya','Pola, tekstur, dan kolase',2),
+  ('SBD-04','Seni & Budaya','Seni musik','Bunyi dan irama musik',2),
+  ('SBD-05','Seni & Budaya','Seni gerak','Gerak dan ekspresi',2),
+  ('SBD-06','Seni & Budaya','Apresiasi seni','Mengamati dan menghargai karya seni',2)
 on conflict (skill_id) do update set
   subject = excluded.subject,
   domain = excluded.domain,
