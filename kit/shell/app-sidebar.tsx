@@ -1,5 +1,7 @@
 "use client"
 
+import { BANAFSHAMark } from "@/components/chronicle/logo"
+
 import {
   Sidebar,
   SidebarContent,
@@ -30,7 +32,7 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
     <Sidebar variant={variant} collapsible={collapsible} side={direction === "rtl" ? "right" : "left"}>
       <SidebarHeader>
         <div className="flex items-center gap-3 px-2 py-1">
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary text-2xl" aria-hidden="true">🦉</span>
+          <BANAFSHAMark className="size-11 shrink-0 rounded-xl object-cover" />
           <div className="leading-tight">
             <p className="text-xl font-bold">BANAFSHA</p>
             <p className="text-sm text-muted-foreground">Belajar Seru</p>
