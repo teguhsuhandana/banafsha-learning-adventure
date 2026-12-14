@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { SubjectIcon } from "@/components/kid/subject-icon";
+import { resolveActiveStudent } from "@/lib/active-student";
 import {
   ArrowDown,
   ArrowRight,
@@ -28,7 +29,7 @@ type World = "math" | "english";
 const missions = {
   math: [
     { icon: Calculator, title: "Hutan Angka", detail: "Pilih keterampilan dari katalog, lalu langsung mulai latihan.", level: "PILIH KETERAMPILAN", href: "/skills?subject=Matematika" },
-    { icon: Plus, title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics/quiz?subject=Matematika&skill=MTH-04&count=10&student=Banafsha&level=buku&mode=pintar" },
+    { icon: Plus, title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics/quiz?subject=Matematika&skill=MTH-04&count=10&level=inti&mode=pintar" },
     { icon: Puzzle, title: "Gua Teka-Teki", detail: "Pilih keterampilan pola, bentuk, dan logika dari katalog.", level: "PILIH KETERAMPILAN", href: "/skills?subject=Matematika" },
   ],
   english: [
@@ -43,16 +44,20 @@ export default function AdventurePage() {
   const [gameStats, setGameStats] = useState({ xp: 0, stars: 0, missions: 0 });
   const [owlMessage, setOwlMessage] = useState("Hai, penjelajah! Aku Olli. Kita belajar sedikit demi sedikit, ya. Pilih satu misi untuk memulai!");
   const [cheer, setCheer] = useState(false);
+  const [activeStudentId, setActiveStudentId] = useState("");
+  const [activeStudentName, setActiveStudentName] = useState("");
 
   useEffect(() => {
     let active = true;
     async function loadProgress() {
-      let activeStudent = "Banafsha";
-      try { activeStudent = localStorage.getItem("banafsha-active-student") || "Banafsha"; } catch { /* use the default profile */ }
+      const activeStudent = await resolveActiveStudent(supabase);
+      if (!activeStudent) return;
+      setActiveStudentId(activeStudent.id);
+      setActiveStudentName(activeStudent.full_name);
       const { data, error } = await supabase
         .from("quiz_attempts")
         .select("correct_count, total_questions")
-        .eq("student_name", activeStudent)
+        .eq("student_id", activeStudent.id)
         .order("created_at", { ascending: false })
         .limit(2000);
       if (!active || error) return;
@@ -97,7 +102,7 @@ export default function AdventurePage() {
             <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-black tracking-[.18em] text-indigo-50 shadow-inner">
               <Compass className="size-4" /> BANAFSHA LEARNING ADVENTURE
             </span>
-            <p className="mt-6 text-sm font-bold text-sky-100">SELAMAT DATANG, PENJELAJAH!</p>
+            <p className="mt-6 text-sm font-bold text-sky-100">SELAMAT DATANG, {activeStudentName || "PENJELAJAH"}!</p>
             <h1 className="mt-2 text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
               Belajar jadi <span className="text-amber-300">petualangan</span> yang seru.
             </h1>
@@ -220,7 +225,7 @@ export default function AdventurePage() {
                 <p className="mt-5 text-[10px] font-black uppercase tracking-[.18em] text-indigo-600">{mission.level}</p>
                 <h3 className="mt-1 text-lg font-black text-slate-900">{mission.title}</h3>
                 <p className="mt-2 min-h-12 flex-1 text-sm leading-5 text-slate-600">{mission.detail}</p>
-                <Link href={mission.href} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-indigo-600/15 transition hover:-translate-y-0.5 hover:bg-indigo-700">
+                <Link href={mission.href + (mission.href.includes("?") ? "&" : "?") + "studentId=" + encodeURIComponent(activeStudentId)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white shadow-md shadow-indigo-600/15 transition hover:-translate-y-0.5 hover:bg-indigo-700">
                   {mission.title === "Jembatan Penjumlahan" ? "Mainkan misi ini" : "Jelajahi tempat ini"}
                   <ArrowRight className="size-4" />
                 </Link>
