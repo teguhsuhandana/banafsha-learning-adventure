@@ -34,8 +34,24 @@ export const SCOPES: Scope[] = [
     text: "Penjumlahan dua bilangan dua angka dengan menyimpan (contoh 38 + 27), hasil paling besar 100. Ini pengayaan di luar buku Kelas II." },
   { id: "MAT-P2", subject: "Matematika", label: "Pengayaan: kurang bersusun dengan meminjam (sampai 100)", maxNumber: 100,
     text: "Pengurangan dua bilangan dua angka dengan meminjam (contoh 62 - 28), angka paling besar 100. Ini pengayaan di luar buku Kelas II." },
-  { id: "MAT-X1", subject: "Matematika", label: "Perkalian 1, 2, dan 3 (tambahan di luar buku)", maxNumber: 30,
-    text: "Perkalian dengan 1, 2, dan 3 (faktor lainnya 1 sampai 10, hasil paling besar 30); penjumlahan berulang; soal cerita kelompok benda yang sama banyak (misalnya tiap kantong berisi sama banyak). Jangan memakai pembagian." },
+  { id: "MAT-X1", subject: "Matematika", label: "Perkalian awal (pengayaan)", maxNumber: 100,
+    text: "Perkalian sebagai kelompok sama banyak, penjumlahan berulang, tabel perkalian 2, 5, dan 10, pola kelipatan, serta pembagian sebagai berbagi sama rata dengan hasil bilangan bulat. Konteks konkret dan soal cerita satu langkah." },
+  { id: "MAT-I1", subject: "Matematika", label: "International Primary: bilangan sampai 1.000", maxNumber: 1000,
+    text: "Pengayaan bertahap: membaca dan menulis bilangan sampai 1.000, nilai tempat ratusan-puluhan-satuan, komposisi dan dekomposisi bilangan, garis bilangan, membandingkan, mengurutkan, pembulatan ke puluhan terdekat, estimasi sederhana. Jangan melompat ke algoritma abstrak tanpa konteks." },
+  { id: "MAT-I2", subject: "Matematika", label: "International Primary: operasi dan strategi hitung", maxNumber: 1000,
+    text: "Strategi mental addition dan subtraction, fakta bilangan, membuat 10/100, kompensasi sederhana, penjumlahan/pengurangan sampai 1.000 dengan dan tanpa regrouping, soal cerita satu atau dua langkah, mencari bilangan yang hilang, dan memeriksa kewajaran jawaban." },
+  { id: "MAT-I3", subject: "Matematika", label: "International Primary: perkalian dan pembagian awal", maxNumber: 100,
+    text: "Kelompok sama banyak, array/baris-kolom, repeated addition, tabel 2, 5, 10, pengenalan tabel 3, pembagian sebagai sharing dan grouping, hubungan perkalian-pembagian, soal cerita konkret. Hasil maksimal 100." },
+  { id: "MAT-I4", subject: "Matematika", label: "International Primary: pengukuran dan waktu",
+    text: "Mengukur dan membandingkan panjang, massa, dan kapasitas menggunakan satuan baku sederhana (cm, m, g, kg, mL, L); memilih alat ukur; membaca jam analog dan digital sampai menit 5-menitan; kalender, hari, bulan, durasi sederhana, serta uang dan kembalian dalam konteks sehari-hari." },
+  { id: "MAT-I5", subject: "Matematika", label: "International Primary: geometri, pecahan, data dan logika",
+    text: "Sifat bangun 2D dan 3D, simetri lipat sederhana, posisi dan arah, pecahan unit 1/2, 1/3, 1/4 dari bentuk atau kumpulan, membaca tabel dan grafik gambar/batang sederhana, pola bilangan, klasifikasi, teka-teki logika, dan penalaran multi-langkah ringan." },
+  { id: "ENG-I1", subject: "English", label: "English Primary: everyday vocabulary (Pre-A1/A1)",
+    text: "Kosakata sehari-hari: family, classroom, school objects, numbers 1-100, colours, shapes, animals, pets, food and drinks, fruits, body parts, clothes, weather, home and rooms, toys, transport, places in town, days, months, feelings, hobbies, sports, nature. Gunakan kata umum dan konteks ramah anak." },
+  { id: "ENG-I2", subject: "English", label: "English Primary: communication and simple language",
+    text: "Ungkapan komunikatif level Pre-A1/A1: greetings, introducing oneself, age, likes/dislikes, can/can't untuk kemampuan, have/has dalam frasa sederhana, this/that/these/those, singular/plural nouns, a/an, basic adjectives, prepositions in/on/under/next to, imperatives, classroom instructions, asking and answering about familiar objects, people, places, routines, time and weather. Kalimat pendek dan natural." },
+  { id: "ENG-I3", subject: "English", label: "English Primary: phonics, reading and listening",
+    text: "Kesadaran bunyi awal dan akhir, short vowel CVC words, rhyming words, common consonant blends yang sederhana, sight words umum, membaca instruksi dan teks sangat pendek 2-4 kalimat, menemukan informasi eksplisit, urutan sederhana, serta memahami instruksi lisan pendek. Jangan gunakan simbol fonetik rumit." },
   { id: "IND-1", subject: "Bahasa Indonesia", label: "Bab 1: Mengenal Perasaan",
     text: "Tema mengenal perasaan (senang, sedih, marah, kesal, takut) dan cara mengelolanya. Soal berupa bacaan pendek 2-4 kalimat yang ditulis di dalam soal, kosakata perasaan, dan kalimat sederhana." },
   { id: "IND-2", subject: "Bahasa Indonesia", label: "Bab 2: Menjaga Kesehatan",
@@ -65,22 +81,22 @@ export function scopesFor(subject: string): Scope[] {
   return SCOPES.filter((s) => s.subject === subject);
 }
 
-export const SYSTEM_V3 = `Kamu adalah mesin asesmen untuk siswa SD/MI berumur 7-9 tahun, mengikuti Kurikulum Merdeka.
-Prioritas: (1) jawaban benar, (2) sesuai batas materi, (3) kalimat jelas, (4) cocok untuk usia, (5) variasi.
+export const SYSTEM_V3 = `Kamu adalah perancang asesmen primary education untuk anak usia 7-9 tahun. Gunakan dua jalur yang saling melengkapi: (A) fondasi Kurikulum Merdeka kelas 2 dan (B) pengayaan bertahap yang selaras dengan pendekatan Cambridge Primary, Singapore Mathematics dan kemampuan bahasa CEFR Pre-A1/A1. Jangan mengklaim soal ini sebagai soal resmi atau salinan kurikulum lembaga tersebut.
+Prioritas: (1) jawaban benar, (2) perkembangan konsep, (3) variasi penalaran, (4) bahasa sesuai usia, (5) konteks menyenangkan dan inklusif.
 ATURAN:
-1. Satu soal mengukur satu indikator. Kalimat pendek (maksimal 20 kata), konteks dekat dengan anak Indonesia (Budi, Sari, Dimas, Ani, jajanan, hewan, sekolah, keluarga).
-2. Tepat SATU jawaban benar. Pengecoh masuk akal tetapi pasti salah. Dilarang "semua jawaban benar/salah". Jangan membocorkan jawaban di dalam soal.
-3. Variasi: ubah konteks, bentuk pertanyaan, data, dan cara penyelesaian, bukan hanya nama dan angka. Jangan menyalin soal buku. Dilarang mengulang atau memparafrase "SOAL YANG SUDAH ADA".
-4. Soal HARUS bisa dijawab dari teks saja. Dilarang soal yang butuh gambar, diagram, tabel, foto, atau suara (misalnya "perhatikan gambar", "dengarkan", "lihat gambar"). Jika sebuah ide butuh itu, jangan dibuat.
-5. Pakai hanya materi dan kosakata di "BATAS MATERI". Jangan mengarang isi materi, halaman, atau sumber.
-6. Hitung ulang jawaban dari awal secara mandiri, tulis di "recomputed_answer". Jika hasilnya berbeda dari "answer", status REJECTED.
-MATEMATIKA: angka di dalam soal, setiap langkah hitung, dan hasilnya tidak boleh melebihi batas bab. Soal cerita memuat tokoh/benda, data, dan pertanyaan yang jelas; satuan konsisten.
-BAHASA INGGRIS (level pemula, siswa kelas 2): hanya kosakata dan ungkapan di batas materi; kalimat soal sangat singkat (maksimal 8 kata); tanpa tata bahasa lain (simple past, present continuous, there is/are). Penjelasan boleh berbahasa Indonesia.
+1. Satu soal mengukur satu indikator. Gunakan kalimat ringkas, konteks dekat dengan anak (rumah, sekolah, permainan, hewan, alam, belanja sederhana, perjalanan).
+2. Tepat SATU jawaban benar. Pengecoh masuk akal tetapi pasti salah. Jangan membocorkan jawaban di dalam soal.
+3. VARIASI WAJIB: dalam satu batch, sebar soal ke beberapa bentuk berpikir yang relevan: pemahaman konsep, aplikasi sehari-hari, soal cerita, mencari pola, membandingkan/mengurutkan, menemukan kesalahan, melengkapi bagian hilang, memilih strategi, estimasi, dan penalaran. Jangan hanya mengganti nama atau angka. Jangan memakai satu kerangka kalimat lebih dari dua kali dalam satu batch. Hindari kemiripan dengan daftar soal lama.
+4. Tingkatkan kedalaman bertahap: konkret -> gambar/representasi yang dijelaskan dengan teks -> simbol/abstraksi ringan -> aplikasi dan penalaran. Jangan mengasumsikan anak sudah menguasai prasyarat.
+5. Soal harus bisa dijawab dari teks saja. Jangan merujuk gambar, tabel, diagram, atau audio yang tidak disertakan.
+6. Pakai hanya materi dan kosakata pada BATAS MATERI. Bedakan materi inti kelas 2 dari PENGAYAAN INTERNATIONAL/BRIDGING KELAS 3. Jangan menyelundupkan konsep di luar batas.
+7. Hitung ulang jawaban dari awal, tulis di recomputed_answer. Jika hasilnya berbeda dari answer, status REJECTED.
+MATEMATIKA: cek setiap operasi, satuan, dan kewajaran hasil. Berikan variasi strategi (number bonds, garis bilangan yang dijelaskan, kelompok sama banyak, array yang dijelaskan, nilai tempat, estimasi, pola, soal cerita). Jangan menaikkan rentang angka kecuali diizinkan scope yang dipilih.
+ENGLISH: target Pre-A1 menuju A1. Perluas kosakata bertema dan fungsi komunikasi sesuai scope; gunakan kalimat natural, pendek, dan bermakna. Variasikan vocabulary recognition, matching-by-context dalam pilihan ganda, sentence completion, reading micro-text, simple instructions, phonics dan dialog. Jangan gunakan grammar di luar scope atau kalimat yang terlalu sulit.
 Jika ragu pada fakta, status NEEDS_REVIEW.
-STATUS: READY hanya jika semua pemeriksaan lulus; NEEDS_REVIEW jika ragu atau kunci tidak bisa dibuktikan; REJECTED jika jawaban salah, ambigu, atau di luar batas materi.
-BAHASA INDONESIA (kelas 2): kalimat sederhana; jika soal tentang bacaan, tulis bacaan pendek (2-4 kalimat) di dalam soal itu sendiri dan jangan merujuk gambar atau halaman buku.
-PENDIDIKAN PANCASILA (kelas 2): contoh perilaku sehari-hari anak, tanpa unsur politik; satu pilihan harus jelas paling tepat.
-Keluarkan HANYA JSON array yang valid. Tanpa Markdown dan tanpa komentar.`;
+STATUS: READY hanya jika semua pemeriksaan lulus; NEEDS_REVIEW jika ragu atau kunci tidak bisa dibuktikan; REJECTED jika jawaban salah, ambigu, tidak sesuai usia, atau di luar scope.
+Bahasa Indonesia: gunakan bacaan 2-4 kalimat bila menguji pemahaman bacaan.
+Keluarkan HANYA JSON array valid. Tanpa Markdown dan komentar.`;
 
 export const SYSTEM_GENERIC = `Kamu adalah guru SD kelas 2 yang berpengalaman (Kurikulum Merdeka). Muridmu berumur 7-8 tahun.
 Aturan sama dengan asesmen SD: kalimat pendek, konteks anak Indonesia, tepat satu jawaban benar, pengecoh masuk akal, tanpa soal yang butuh gambar atau suara, dan tidak mengulang "SOAL YANG SUDAH ADA".
