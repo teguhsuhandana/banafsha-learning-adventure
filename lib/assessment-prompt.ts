@@ -128,8 +128,12 @@ export function buildGenerationPrompt(i: PromptInput): string {
   const maxNumber = limits.length > 0 ? Math.max(...limits) : undefined;
   const batas = [...i.scopes.map((x) => x.label + ": " + x.text), i.extraText.trim()].filter(Boolean).join("\n");
   const maxNote = maxNumber ? "\nBATAS ANGKA: semua angka dan hasil maksimal " + maxNumber + "." : "";
+  const languageRule = i.subject === "English"
+    ? "BAHASA SOAL: tulis pertanyaan/instruksi dalam English sederhana, lalu terjemahan atau bantuan Bahasa Indonesia dalam tanda kurung pada baris berikutnya. Pilihan kosakata yang sedang diuji tetap English.\\n"
+    : "BAHASA SOAL: gunakan Bahasa Indonesia saja. Jangan menambahkan kalimat atau terjemahan Bahasa Inggris, termasuk untuk pengayaan internasional Matematika.\\n";
   return (
     "Buat " + i.count + " soal pilihan ganda mata pelajaran \"" + i.subject + "\".\n" +
+    languageRule +
     "Tingkat kesulitan: " + level + ".\n" +
     "Setiap soal punya TEPAT " + i.optionCount + " pilihan.\n\n" +
     "BATAS MATERI:\n" + batas + maxNote + "\n\n" +
