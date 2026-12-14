@@ -25,45 +25,100 @@ const COUNTS = [
 
 export default function LatihanSetup() {
   const router = useRouter();
-  const [studentName, setStudentName] = useState("Banafsha");
+  type StudentProfile = { id: string; full_name: string; grade_level: number };
+  const [students, setStudents] = useState<StudentProfile[]>([]);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [newStudentName, setNewStudentName] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [profileLoading, setProfileLoading] = useState(true);
   const [subject, setSubject] = useState("Matematika");
   const [questionCount, setQuestionCount] = useState("10");
   const [level, setLevel] = useState("inti");
   const [mode, setMode] = useState("pintar");
   const [loading, setLoading] = useState(false);
-  const [names, setNames] = useState<string[]>([]);
 
   useEffect(() => {
-    async function loadNames() {
-      let local: string[] = [];
-      try {
-        local = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
-      } catch {
-        local = [];
+    async function loadStudents() {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        setProfileError("Sesi akun tidak ditemukan. Silakan masuk kembali.");
+        setProfileLoading(false);
+        return;
       }
-      const { data } = await supabase
-        .from("quiz_attempts")
-        .select("student_name")
-        .order("created_at", { ascending: false })
-        .limit(500);
-      const fromDb = (data || []).map((r: { student_name: string | null }) => (r.student_name || "").trim());
-      setNames([...new Set([...local, ...fromDb].filter((n) => n && n !== "Siswa"))].slice(0, 12));
+      const { data, error } = await supabase
+        .from("students")
+        .select("id, full_name, grade_level")
+        .order("created_at", { ascending: true });
+      if (error) {
+        setProfileError("Profil anak gagal dimuat: " + error.message);
+        setProfileLoading(false);
+        return;
+      }
+      const profiles = (data || []) as StudentProfile[];
+      setStudents(profiles);
+      let savedId = "";
+      try {
+        savedId = localStorage.getItem("banafsha-active-student-id") || "";
+      } catch {
+        // Penyimpanan browser bersifat opsional.
+      }
+      setSelectedStudentId(profiles.some((profile) => profile.id === savedId) ? savedId : profiles[0]?.id || "");
+      setProfileLoading(false);
     }
-    loadNames();
+    void loadStudents();
   }, []);
 
-  function handleStart() {
-    const cleanName = studentName.trim();
+  async function handleAddStudent() {
+    const cleanName = newStudentName.trim();
     if (!cleanName || cleanName.length > 100) return;
-    setLoading(true);
+    if (students.some((profile) => profile.full_name.toLocaleLowerCase() === cleanName.toLocaleLowerCase())) {
+      setProfileError("Nama anak tersebut sudah ada. Silakan pilih profil yang tersedia.");
+      return;
+    }
+    setProfileLoading(true);
+    setProfileError("");
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user) {
+      setProfileError("Sesi akun tidak ditemukan. Silakan masuk kembali.");
+      setProfileLoading(false);
+      return;
+    }
+    const { data, error } = await supabase
+      .from("students")
+      .insert({ parent_id: authData.user.id, full_name: cleanName, grade_level: 2 })
+      .select("id, full_name, grade_level")
+      .single();
+    if (error || !data) {
+      setProfileError(error?.code === "23505" ? "Nama anak tersebut sudah terdaftar." : "Profil anak gagal dibuat: " + (error?.message || "Kesalahan tidak diketahui."));
+      setProfileLoading(false);
+      return;
+    }
+    const profile = data as StudentProfile;
+    setStudents((current) => [...current, profile]);
+    setSelectedStudentId(profile.id);
+    setNewStudentName("");
     try {
-      const saved: string[] = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
-      localStorage.setItem("banafsha-names", JSON.stringify([cleanName, ...saved.filter((n) => n !== cleanName)].slice(0, 20)));
-      localStorage.setItem("banafsha-active-student", cleanName);
+      localStorage.setItem("banafsha-active-student-id", profile.id);
     } catch {
       // Penyimpanan browser bersifat opsional.
     }
-    const params = new URLSearchParams({ subject, count: questionCount, student: cleanName, level, mode });
+    setProfileLoading(false);
+  }
+
+  function handleStart() {
+    const selectedProfile = students.find((profile) => profile.id === selectedStudentId);
+    if (!selectedProfile) {
+      setProfileError("Pilih atau tambahkan profil anak terlebih dahulu.");
+      return;
+    }
+    setLoading(true);
+    try {
+      localStorage.setItem("banafsha-active-student-id", selectedProfile.id);
+      localStorage.setItem("banafsha-active-student", selectedProfile.full_name);
+    } catch {
+      // Penyimpanan browser bersifat opsional.
+    }
+    const params = new URLSearchParams({ subject, count: questionCount, student: selectedProfile.full_name, level, mode });
     router.push("/analytics/quiz?" + params.toString());
   }
 
@@ -92,36 +147,46 @@ export default function LatihanSetup() {
         <div className="mb-4 flex items-center gap-3">
           <span className="grid size-11 place-items-center rounded-2xl bg-indigo-50 text-indigo-700"><UserRound className="size-5" /></span>
           <div>
-            <h2 id="nama-siswa" className="text-lg font-black text-slate-900">1. Siapa namamu?</h2>
-            <p className="text-sm text-slate-500">Pilih nama atau tulis namamu sendiri.</p>
+            <h2 id="nama-siswa" className="text-lg font-black text-slate-900">1. Pilih profil anak</h2>
+            <p className="text-sm text-slate-500">Setiap anak memiliki riwayat dan perkembangan belajar sendiri.</p>
           </div>
         </div>
-        <input
-          id="nama"
-          type="text"
-          maxLength={100}
-          value={studentName}
-          onChange={(e) => setStudentName(e.target.value)}
-          placeholder="Tulis namamu di sini"
-          className="w-full rounded-2xl border-2 border-slate-200 bg-white p-3.5 text-base font-semibold text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-        />
-        {names.length > 0 && (
-          <div className="mt-4">
-            <p className="mb-2 text-sm font-semibold text-slate-500">Nama yang pernah digunakan:</p>
-            <div className="flex flex-wrap gap-2">
-              {names.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setStudentName(n)}
-                  className={"rounded-full border px-4 py-2 text-sm font-bold transition " + (studentName === n ? "border-indigo-600 bg-indigo-600 text-white shadow-md" : "border-slate-200 bg-slate-50 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50")}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
+        {profileLoading ? (
+          <p className="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-800">Memuat profil anak...</p>
+        ) : students.length > 0 ? (
+          <select
+            id="profil-anak"
+            value={selectedStudentId}
+            onChange={(e) => setSelectedStudentId(e.target.value)}
+            className="w-full rounded-2xl border-2 border-slate-200 bg-white p-3.5 text-base font-semibold text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+          >
+            {students.map((profile) => (
+              <option key={profile.id} value={profile.id}>{profile.full_name} · Kelas {profile.grade_level} SD</option>
+            ))}
+          </select>
+        ) : (
+          <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Belum ada profil anak. Tambahkan profil terlebih dahulu untuk mulai belajar.</p>
         )}
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <input
+            id="nama-anak-baru"
+            type="text"
+            maxLength={100}
+            value={newStudentName}
+            onChange={(e) => setNewStudentName(e.target.value)}
+            placeholder="Nama anak untuk profil baru"
+            className="min-w-0 flex-1 rounded-2xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+          />
+          <button
+            type="button"
+            onClick={() => void handleAddStudent()}
+            disabled={profileLoading || !newStudentName.trim()}
+            className="rounded-2xl bg-indigo-100 px-5 py-3 font-bold text-indigo-800 transition hover:bg-indigo-200 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Tambah profil anak
+          </button>
+        </div>
+        {profileError && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{profileError}</p>}
       </section>
 
       <section className="rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-lg shadow-indigo-950/5 sm:p-7" aria-labelledby="pilih-pelajaran">
@@ -234,7 +299,7 @@ export default function LatihanSetup() {
         <button
           type="button"
           onClick={handleStart}
-          disabled={loading || !studentName.trim()}
+          disabled={loading || profileLoading || !selectedStudentId}
           className="inline-flex min-h-14 shrink-0 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-7 py-4 text-lg font-black text-white shadow-lg shadow-indigo-600/20 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {loading ? "Menyiapkan latihan..." : "Mulai latihan"}
