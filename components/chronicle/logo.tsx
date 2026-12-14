@@ -5,7 +5,7 @@ export function BANAFSHAMark({ className }: { className?: string }) {
     <img
       src="/banafsha-owl.jpg"
       alt="BANAFSHA"
-      className={cn("size-6 shrink-0 rounded-md object-cover", className)}
+      className={cn("size-6 shrink-0 object-contain", className)}
       draggable={false}
     />
   )
