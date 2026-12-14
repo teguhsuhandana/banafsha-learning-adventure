@@ -145,7 +145,7 @@ body {
 .dark [data-slot="sidebar-inner"] {
   background: linear-gradient(180deg, oklch(0.25 0.07 255), oklch(0.22 0.06 300)) !important;
 }
-[data-sidebar="menu-item"] > a {
+[data-sidebar="menu-item"] [data-sidebar="menu-button"] {
   --ic: var(--kid-blue);
   gap: 0.75rem;
   padding: 0.6rem 0.9rem;
@@ -154,43 +154,40 @@ body {
   font-weight: 700;
   transition: transform 0.15s ease, background-color 0.15s ease;
 }
-[data-sidebar="menu-item"] > a > svg { display: none; }
-[data-sidebar="menu-item"] > a::before {
-  font-size: 1.5rem;
-  line-height: 1;
-  width: 2rem;
-  text-align: center;
+/* Keep the Lucide SVGs supplied by the navigation config visible at every width. */
+[data-sidebar="menu-item"] [data-sidebar="menu-button"] > svg {
+  display: inline-flex;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 auto;
+  stroke-width: 1.9;
 }
-[data-sidebar="menu-item"] > a:hover {
+/* The old pseudo-element emoji set is intentionally disabled: it duplicated
+   the real SVG icons and changed inconsistently between routes. */
+[data-sidebar="menu-item"] [data-sidebar="menu-button"]::before {
+  content: none !important;
+  display: none !important;
+}
+[data-sidebar="menu-item"] [data-sidebar="menu-button"]:hover {
   background: color-mix(in oklch, var(--ic) 30%, white) !important;
   transform: translateX(4px);
 }
-[data-sidebar="menu-item"] > a[data-active] {
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][data-active] {
   background: var(--ic) !important;
   color: white !important;
   text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
   box-shadow: 0 4px 0 color-mix(in oklch, var(--ic) 60%, black);
 }
-a[href="/"]::before { content: "🏠"; }
-a[href="/analytics"]::before { content: "🎮"; }
-a[href="/skills"]::before { content: "🧩"; }
-a[href="/tasks"]::before { content: "📚"; }
-a[href="/users"]::before { content: "🌟"; }
-a[href="/history"]::before { content: "🏆"; }
-a[href="/report"]::before { content: "👨‍👩‍👧"; }
-a[href="/generator"]::before { content: "✨"; }
-a[href="/print"]::before { content: "🖨️"; }
-a[href="/settings"]::before { content: "⚙️"; }
-[data-sidebar="menu-item"] > a[href="/"] { --ic: var(--kid-green); }
-[data-sidebar="menu-item"] > a[href="/analytics"] { --ic: var(--kid-yellow); }
-[data-sidebar="menu-item"] > a[href="/skills"] { --ic: var(--kid-pink); }
-[data-sidebar="menu-item"] > a[href="/tasks"] { --ic: var(--kid-blue); }
-[data-sidebar="menu-item"] > a[href="/users"] { --ic: var(--kid-orange); }
-[data-sidebar="menu-item"] > a[href="/history"] { --ic: var(--kid-purple); }
-[data-sidebar="menu-item"] > a[href="/report"] { --ic: var(--kid-green); }
-[data-sidebar="menu-item"] > a[href="/generator"] { --ic: var(--kid-pink); }
-[data-sidebar="menu-item"] > a[href="/print"] { --ic: var(--kid-blue); }
-[data-sidebar="menu-item"] > a[href="/settings"] { --ic: var(--kid-purple); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/"] { --ic: var(--kid-green); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/analytics"] { --ic: var(--kid-yellow); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/skills"] { --ic: var(--kid-pink); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/tasks"] { --ic: var(--kid-blue); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/users"] { --ic: var(--kid-orange); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/history"] { --ic: var(--kid-purple); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/report"] { --ic: var(--kid-green); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/generator"] { --ic: var(--kid-pink); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/print"] { --ic: var(--kid-blue); }
+[data-sidebar="menu-item"] [data-sidebar="menu-button"][href="/settings"] { --ic: var(--kid-purple); }
 [data-slot="sidebar-group-label"] {
   font-size: 0.95rem;
   font-weight: 700;
