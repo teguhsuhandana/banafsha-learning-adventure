@@ -166,9 +166,9 @@ export default function GeneratorPage() {
 
   const existingKeys = async (subjectName: string) => {
     const existing = new Set<string>();
-    for (let from = 0; from < 10000; from += 1000) {
-      let res: any = await supabase.from("questions").select("prompt, audio, visual").eq("subject", subjectName).range(from, from + 999);
-      if (res.error) res = await supabase.from("questions").select("prompt, audio").eq("subject", subjectName).range(from, from + 999);
+    for (let from = 0; from < 50000; from += 1000) {
+      let res: any = await supabase.from("questions").select("prompt, audio, visual").eq("subject", subjectName).order("id", { ascending: true }).range(from, from + 999);
+      if (res.error) res = await supabase.from("questions").select("prompt, audio").eq("subject", subjectName).order("id", { ascending: true }).range(from, from + 999);
       const rows: any[] | null = res.data;
       if (!rows) break;
       rows.forEach((r) => existing.add(questionKey(r)));
@@ -227,13 +227,13 @@ export default function GeneratorPage() {
     setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
     try {
       const known = new Set<string>();
-      for (let from = 0; from < 10000; from += 1000) {
-        const { data } = await supabase.from("questions").select("prompt").eq("subject", subject).range(from, from + 999);
+      for (let from = 0; from < 50000; from += 1000) {
+        const { data } = await supabase.from("questions").select("prompt").eq("subject", subject).order("id", { ascending: true }).range(from, from + 999);
         if (!data) break;
         data.forEach((row: any) => known.add(normalizeText(row.prompt || "")));
         if (data.length < 1000) break;
       }
-      const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("id", { ascending: false }).limit(25);
+      const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("created_at", { ascending: false }).limit(50);
       const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
 
       const prompt = buildGenerationPrompt({
@@ -380,6 +380,7 @@ export default function GeneratorPage() {
           window.forEach((q) => { if (!keptIds.has(String(q.id))) nearDuplicateIds.add(String(q.id)); });
         }
       }
+      exactDuplicateIds.forEach((id) => nearDuplicateIds.delete(id));
       const nearDuplicates = nearDuplicateIds.size;
       const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
       const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;
