@@ -220,7 +220,7 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {QUICK_LINKS.map((item) => (
             <Link key={item.href} href={item.href} className="adventure-gate group rounded-3xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg">
-              <span className={`mb-4 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl text-white shadow-md ${toneClass[item.tone]}`}>{item.icon}</span>
+              <span className={`mb-4 flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md ${toneClass[item.tone]}`}><item.Icon className="size-7" strokeWidth={2} /></span>
               <span className="block text-sm font-extrabold text-slate-900">{item.title}</span>
               <span className="mt-1 block text-xs leading-5 text-slate-500">{item.note}</span>
               <span className="mt-3 inline-block text-xs font-bold text-indigo-600 transition group-hover:translate-x-1">Jelajahi →</span>

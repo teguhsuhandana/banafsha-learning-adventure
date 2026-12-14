@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-
 "use client";
+
+import type { ReactNode } from "react";
 
 export const colorOf = (pct: number) => (pct >= 85 ? "var(--kid-green)" : pct >= 70 ? "var(--kid-yellow)" : "var(--kid-pink)");
 
