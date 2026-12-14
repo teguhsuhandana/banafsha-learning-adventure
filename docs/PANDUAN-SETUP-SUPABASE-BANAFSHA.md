@@ -61,6 +61,7 @@ Gunakan seluruh migrasi di folder `supabase/migrations` sesuai urutan nama file,
 8. `202612140007_normalize_arts_subject_name.sql`
 9. `202612140008_allow_trusted_curated_question_seeds.sql`
 10. `202612140009_seed_six_subject_question_bank.sql`
+11. `202612140010_correct_false_media_reference_questions.sql`
 
 Cara menjalankan untuk setup manual:
 1. Buka Supabase > SQL Editor.
@@ -74,7 +75,7 @@ Hasil katalog yang diharapkan adalah 50 keterampilan untuk enam mata pelajaran d
 
 Jangan jalankan file lama `docs/langkah-supabase-aman.sql` atau `docs/langkah-supabase-tahap11.sql`. File lama memakai kebijakan akses yang bukan untuk proyek baru.
 
-Catatan database BANAFSHA aktif: migrasi katalog IPAS/Seni & Budaya 006, koreksi nama subjek 007, dukungan seed kurasi tepercaya 008, dan bank soal 600 butir 009 telah diterapkan atau diverifikasi pada project `ogimjpvdwfnmwxwtrvbr`. Semua migrasi memakai pola idempoten untuk mencegah duplikasi. Jangan menghapus riwayat latihan saat memperbarui katalog atau bank soal.
+Catatan database BANAFSHA aktif: migrasi katalog IPAS/Seni & Budaya 006, koreksi nama subjek 007, dukungan seed kurasi tepercaya 008, bank soal 600 butir 009, dan koreksi media-reference 010 telah diterapkan atau diverifikasi pada project `ogimjpvdwfnmwxwtrvbr`. Semua migrasi memakai pola idempoten untuk mencegah duplikasi. Jangan menghapus riwayat latihan saat memperbarui katalog atau bank soal.
 
 ## 6. Masukkan variabel ke Vercel
 
