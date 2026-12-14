@@ -6,7 +6,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, dedupeNearDuplicates, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { isSkillAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
@@ -28,7 +29,7 @@ function QuizContent() {
   const skillFilter = searchParams.get("skill");
   const limitCount = parseInt(searchParams.get("count") || "10");
   const studentName = searchParams.get("student") || "Siswa";
-  const level = searchParams.get("level") || "buku";
+  const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
 
   const [questions, setQuestions] = useState<any[]>([]);
@@ -186,11 +187,9 @@ function QuizContent() {
         }
       }
 
-      // Matematika: secara bawaan hanya soal sesuai buku Kelas II (tambah/kurang sampai 20).
-      if (subjectFilter === "Matematika" && level !== "semua") {
-        const inBook = pool.filter((q) => !isBeyondBook(q));
-        if (inBook.length > 0) pool = inBook;
-      }
+      // Strict curriculum path across all subjects. Never fill an empty core pool
+      // with enrichment questions: children should see a clear empty-state instead.
+      pool = pool.filter((q) => isSkillAllowedForPath(q.skill_id, level));
 
       // Soal yang ditandai "aneh" tidak dipakai lagi.
       const flagRes = await supabase.from("question_flags").select("question_id").limit(5000);
@@ -226,12 +225,22 @@ function QuizContent() {
         if (r.question_id) exposure.set(r.question_id, (exposure.get(r.question_id) ?? 0) + 1);
       });
 
+      // Adapt difficulty using the learner's results for each individual skill.
+      const skillMastery = computeMastery(rows);
+      const skillIdsInPool = [...new Set(pool.map((q) => String(q.skill_id ?? "")).filter(Boolean))];
+      const skillAccuracy = Object.fromEntries(
+        skillIdsInPool.map((skillId) => [
+          skillId,
+          skillMastery.find((item) => item.skillId === skillId)?.recentAccuracy ?? null,
+        ]),
+      );
       // Latihan pintar: ulang soal yang pernah salah, dan perbanyak materi yang masih lemah.
       const result =
         mode === "pintar"
           ? pickAdaptive(pool, limitCount, seen, {
               exposure,
-              skillWeights: skillWeights(computeMastery(rows)),
+              skillWeights: skillWeights(skillMastery),
+              skillAccuracy,
               dueIds: dueQuestionIds(rows),
               subjectAccuracy: accuracyOf(rows),
             })

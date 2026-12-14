@@ -28,7 +28,7 @@ export default function LatihanSetup() {
   const [studentName, setStudentName] = useState("Banafsha");
   const [subject, setSubject] = useState("Matematika");
   const [questionCount, setQuestionCount] = useState("10");
-  const [level, setLevel] = useState("buku");
+  const [level, setLevel] = useState("inti");
   const [mode, setMode] = useState("pintar");
   const [loading, setLoading] = useState(false);
   const [names, setNames] = useState<string[]>([]);
@@ -59,6 +59,7 @@ export default function LatihanSetup() {
     try {
       const saved: string[] = JSON.parse(localStorage.getItem("banafsha-names") || "[]");
       localStorage.setItem("banafsha-names", JSON.stringify([cleanName, ...saved.filter((n) => n !== cleanName)].slice(0, 20)));
+      localStorage.setItem("banafsha-active-student", cleanName);
     } catch {
       // Penyimpanan browser bersifat opsional.
     }
@@ -181,28 +182,28 @@ export default function LatihanSetup() {
         </div>
       </section>
 
-      {subject === "Matematika" && (
-        <section className="rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-lg shadow-indigo-950/5 sm:p-7" aria-labelledby="pilih-tingkat">
-          <h2 id="pilih-tingkat" className="mb-4 text-lg font-black text-slate-900">4. Pilih tingkat latihan</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {[
-              { v: "buku", t: "Sesuai buku Kelas 2", h: "Materi fondasi yang sedang dipelajari" },
-              { v: "semua", t: "Pengayaan bertahap", h: "Termasuk tantangan menuju kelas 3" },
-            ].map((o) => (
-              <button
-                key={o.v}
-                type="button"
-                aria-pressed={level === o.v}
-                onClick={() => setLevel(o.v)}
-                className={"rounded-2xl border-2 p-4 text-left transition " + (level === o.v ? "border-indigo-600 bg-indigo-50" : "border-slate-200 bg-white hover:border-indigo-200")}
-              >
-                <span className="block text-base font-black text-slate-900">{o.t}</span>
-                <span className="mt-1 block text-sm text-slate-500">{o.h}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className="rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-lg shadow-indigo-950/5 sm:p-7" aria-labelledby="pilih-tingkat">
+        <h2 id="pilih-tingkat" className="mb-2 text-lg font-black text-slate-900">4. Pilih jalur belajar</h2>
+        <p className="mb-4 text-sm text-slate-500">Materi inti menjadi jalur awal. Pengayaan adalah tantangan tambahan ketika fondasi sudah cukup kuat.</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { v: "inti", t: "Materi inti kelas 2", h: "Fokus pada fondasi dan materi sesuai tingkat." },
+            { v: "pengayaan", t: "Pengayaan menuju kelas 3", h: "Materi jembatan dan tantangan bertahap." },
+            { v: "semua", t: "Gabungan semua jalur", h: "Latihan campuran dari inti dan pengayaan." },
+          ].map((o) => (
+            <button
+              key={o.v}
+              type="button"
+              aria-pressed={level === o.v}
+              onClick={() => setLevel(o.v)}
+              className={"rounded-2xl border-2 p-4 text-left transition " + (level === o.v ? "border-indigo-600 bg-indigo-50" : "border-slate-200 bg-white hover:border-indigo-200")}
+            >
+              <span className="block text-base font-black text-slate-900">{o.t}</span>
+              <span className="mt-1 block text-sm text-slate-500">{o.h}</span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="rounded-[1.75rem] border border-white/80 bg-white/95 p-5 shadow-lg shadow-indigo-950/5 sm:p-7" aria-labelledby="pilih-cara">
         <h2 id="pilih-cara" className="mb-4 text-lg font-black text-slate-900">{subject === "Matematika" ? "5" : "4"}. Cara latihan</h2>
