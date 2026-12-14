@@ -19,14 +19,19 @@ export default function BankSoalPage() {
   useEffect(() => {
     let active = true;
     async function loadSubjectStats() {
-      const { data, error } = await supabase.from("questions").select("subject").limit(10000);
-      if (!active) return;
-      if (error) {
-        setErrorText("Ringkasan bank soal gagal dimuat: " + error.message);
-        return;
+      const subjectRows: { subject: string }[] = [];
+      for (let from = 0; from < 200000; from += 1000) {
+        const { data, error } = await supabase.from("questions").select("subject").order("id", { ascending: true }).range(from, from + 999);
+        if (error) {
+          if (active) setErrorText("Ringkasan bank soal gagal dimuat: " + error.message);
+          return;
+        }
+        subjectRows.push(...(data || []));
+        if (!data || data.length < 1000) break;
       }
+      if (!active) return;
       const counts = new Map<string, number>();
-      (data || []).forEach((row: { subject: string }) => counts.set(row.subject, (counts.get(row.subject) || 0) + 1));
+      subjectRows.forEach((row) => counts.set(row.subject, (counts.get(row.subject) || 0) + 1));
       setSubjectStats([...counts.entries()].map(([subject, count]) => ({ subject, count })).sort((a, b) => b.count - a.count));
     }
     void loadSubjectStats();
