@@ -56,6 +56,22 @@ describe("Question variety and similarity quality control", () => {
     expect(dedupeNearDuplicates(questions).map((q) => q.id)).toEqual(["q1", "q3"]);
   });
 
+  it("prioritizes existing questions over newly generated near-duplicates", () => {
+    const existing = { id: "recent-0", prompt: "Ibu membeli 12 apel merah di pasar untuk membuat jus buah." };
+    const candidate = { id: "candidate-0", prompt: "Ibu membeli 15 apel merah di pasar untuk membuat jus buah." };
+    expect(dedupeNearDuplicates([existing, candidate]).map((q) => q.id)).toEqual(["recent-0"]);
+  });
+
+  it("rejects generated English Math even when validating a new candidate", () => {
+    expect(isGoodQuestion({
+      id: "candidate-math",
+      subject: "Matematika",
+      prompt: "Which shape has 3 straight sides and 3 corners?",
+      options_json: ["Segitiga", "Persegi", "Lingkaran"],
+      answer: "Segitiga",
+    })).toBe(false);
+  });
+
   it("keeps short prompts that share common topic words", () => {
     const questions = [
       { id: "q1", prompt: "Berapa sisi segitiga?" },
