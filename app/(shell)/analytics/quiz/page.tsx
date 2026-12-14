@@ -3,7 +3,7 @@
 import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Heart, Timer, XCircle, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
@@ -37,14 +37,10 @@ function QuizContent() {
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
-  const [isGameOver, setIsGameOver] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [history, setHistory] = useState<any[]>([]);
   
-  const [lives, setLives] = useState(3);
-  const [timeLeft, setTimeLeft] = useState(30);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
   const startedAtRef = useRef(Date.now());
   const saveInFlightRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
@@ -248,34 +244,15 @@ function QuizContent() {
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
       setQuestions(prepared);
-      setTimeLeft(prepared[0]?.audio ? 45 : 30);
       setLoading(false);
     }
     fetchQuestions();
   }, [subjectFilter, skillFilter, limitCount, level, mode]);
 
   useEffect(() => {
-    if (selectedAnswer === null && !isFinished && !isGameOver && questions.length > 0) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            if (timerRef.current) clearInterval(timerRef.current);
-            handleTimeOut();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [currentIndex, selectedAnswer, isFinished, isGameOver, questions.length]);
-
-  useEffect(() => {
     let cancelled = false;
     async function saveResult() {
-      if (!(isFinished || isGameOver) || questions.length === 0 || saveStatus === "saved" || saveInFlightRef.current) return;
+      if (!isFinished || questions.length === 0 || saveStatus === "saved" || saveInFlightRef.current) return;
       saveInFlightRef.current = true;
       setSaveStatus("saving");
       setSaveError("");
@@ -337,7 +314,7 @@ function QuizContent() {
     }
     saveResult();
     return () => { cancelled = true; };
-  }, [isFinished, isGameOver, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry]);
+  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
@@ -354,42 +331,8 @@ function QuizContent() {
 
   const currentQ = questions[currentIndex];
 
-  async function handleTimeOut() {
-    if (selectedAnswer !== null) return;
-    setSelectedAnswer("WAKTU_HABIS");
-    setLives((prev) => prev - 1);
-    setTotalDikerjakan((prev) => prev + 1);
-    
-    const timedOutResult = {
-      resultId: crypto.randomUUID(),
-      prompt: currentQ.prompt,
-      userAnswer: "Waktu Habis",
-      correctAnswer: currentQ.answer,
-      isCorrect: false,
-      skillId: currentQ.skill_id ?? null,
-      questionId: currentQ.id ?? null,
-      explain: currentQ.explain || "Tidak ada penjelasan."
-    };
-    setHistory([...history, timedOutResult]);
-    const timeoutSave = await supabase.from("question_results").insert({
-      id: timedOutResult.resultId,
-      student_name: studentName,
-      subject: subjectFilter,
-      skill_id: timedOutResult.skillId,
-      question_id: timedOutResult.questionId,
-      is_correct: false,
-    });
-    setAnswerSaveError(timeoutSave.error ? "Jawaban belum tersimpan: " + timeoutSave.error.message : "");
-
-    if (lives - 1 <= 0) {
-      setTimeout(() => setIsGameOver(true), 1500);
-    }
-  }
-
   async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
-    if (timerRef.current) clearInterval(timerRef.current);
-    
     setSelectedAnswer(option);
     setTotalDikerjakan((prev) => prev + 1);
     
@@ -397,8 +340,6 @@ function QuizContent() {
     if (isCorrect) {
       setScore(score + 1);
     } else {
-      setLives((prev) => prev - 1);
-      if (lives - 1 <= 0) setTimeout(() => setIsGameOver(true), 1500);
     }
 
     const answeredResult = {
@@ -427,7 +368,6 @@ function QuizContent() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
-      setTimeLeft(questions[currentIndex + 1]?.audio ? 45 : 30);
     } else {
       setIsFinished(true);
     }
@@ -441,24 +381,6 @@ function QuizContent() {
       {saveStatus === "error" && <div className="space-y-2"><p className="font-semibold text-red-700">Penyimpanan belum berhasil.</p><p className="text-sm text-muted-foreground">{saveError}</p><button type="button" onClick={() => { setSaveStatus("idle"); setSaveRetry((n) => n + 1); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white">Coba simpan lagi</button></div>}
     </div>
   );
-
-  if (isGameOver) {
-    return (
-      <div className="p-8 max-w-2xl mx-auto text-center space-y-6 mt-10">
-        <XCircle size={80} className="mx-auto text-red-500" />
-        <h1 className="text-4xl font-bold text-foreground">Petualangan Berhenti Dulu!</h1>
-        <p className="text-xl text-muted-foreground">Skor kamu: <strong>{score}</strong></p>{saveNotice}<div className="mx-auto max-w-sm rounded-2xl bg-amber-50 p-4 text-amber-950"><p className="text-3xl font-black">+{missionReward(score, totalDikerjakan).xp} XP</p><p className="text-sm">Kamu tetap mendapat XP dari setiap jawaban benar. Coba lagi saat siap!</p></div>
-        <div className="flex justify-center gap-4 mt-8">
-          <button disabled={saveStatus !== "saved"} onClick={() => router.push('/adventure')} className="bg-muted text-foreground px-6 py-3 rounded-2xl font-bold hover:bg-muted/70 transition disabled:cursor-not-allowed disabled:opacity-50">
-            Kembali ke Petualangan
-          </button>
-          <button disabled={saveStatus !== "saved"} onClick={() => window.location.reload()} className="bg-primary text-primary-foreground text-white px-6 py-3 rounded-2xl font-bold hover:opacity-90 transition disabled:cursor-not-allowed disabled:opacity-50">
-            Coba Lagi 🔄
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   if (isFinished) {
     return (
@@ -509,19 +431,8 @@ function QuizContent() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-3 pb-48 sm:px-4">
-      <div className="flex items-center justify-between rounded-2xl bg-card px-3 py-2 shadow-sm">
-        <div className="flex gap-1" aria-label="Nyawa">
-          {[0, 1, 2].map((i) => (
-            <Heart key={i} size={22} className={i < lives ? "fill-red-500 text-red-500" : "text-muted-foreground"} />
-          ))}
-        </div>
-        <div className={`flex items-center gap-1 text-lg font-bold ${timeLeft <= 10 ? "animate-pulse text-red-600" : "text-primary"}`}>
-          <Timer size={20} />
-          <span>{timeLeft}s</span>
-        </div>
-        <div className="font-bold text-muted-foreground">
-          ⭐ <span className="text-primary">{score}</span>
-        </div>
+      <div className="flex items-center justify-end rounded-2xl bg-card px-3 py-2 shadow-sm">
+        <div className="font-bold text-muted-foreground">⭐ <span className="text-primary">{score}</span></div>
       </div>
 
       <div className="flex items-center gap-3">
@@ -571,17 +482,15 @@ function QuizContent() {
         <div className="fixed inset-x-0 bottom-0 z-40 p-3">
           <div className={`mx-auto max-w-2xl rounded-3xl border-t-4 p-4 shadow-2xl ${isRight ? "border-green-500 bg-green-100 text-green-950" : "border-red-500 bg-red-100 text-red-950"}`}>
             <p className="text-lg font-bold">
-              {selectedAnswer === "WAKTU_HABIS" ? "⏰ Waktu habis!" : isRight ? "🎉 Jawaban Benar!" : "❌ Belum tepat"}
+              {isRight ? "🎉 Jawaban Benar!" : "💡 Belum tepat, yuk kita pelajari!"}
               {!isRight && <span className="ms-2 text-base font-semibold">Jawaban benar: {currentQ.answer}</span>}
             </p>
             <p className="mt-1 line-clamp-2 text-sm">{currentQ.explain || "Tidak ada penjelasan."}</p>
             {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
             <FlagButton key={currentQ.id} questionId={String(currentQ.id)} student={studentName} />
-            {lives > 0 && (
-              <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
-                {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
-              </button>
-            )}
+            <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
+              {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
+            </button>
           </div>
         </div>
       )}
