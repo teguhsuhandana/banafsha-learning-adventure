@@ -58,7 +58,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");\n  const [newSubject, setNewSubject] = useState("");\n  const [newTopic, setNewTopic] = useState("");\n  const [topicBusy, setTopicBusy] = useState(false);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");\n  const [newSubject, setNewSubject] = useState("");\n  const [newTopic, setNewTopic] = useState("");\n  const [topicBusy, setTopicBusy] = useState(false);\n  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -475,7 +475,7 @@ export default function GeneratorPage() {
           </div>
           <div className="space-y-1">
             <label className="text-sm font-bold">Materi</label>
-            <select value={skillCode} onChange={(e) => setSkillCode(e.target.value)} className="w-full rounded-2xl border bg-card p-3">
+            <select value={skillCode} onChange={(e) => { setSkillCode(e.target.value); setSelectedMaterialId(null); }} className="w-full rounded-2xl border bg-card p-3">
               {skillsOfSubject.map((s) => (
                 <option key={s.skill_id} value={s.skill_id}>
                   {s.name}{MATERI[s.skill_id]?.beyondBook ? " (pengayaan)" : ""}
