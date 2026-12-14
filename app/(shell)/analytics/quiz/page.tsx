@@ -292,7 +292,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, skillFilter, limitCount, level, mode, activeStudent?.id]);
+  }, [subjectFilter, skillFilter, limitCount, level, mode, activeStudent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -365,7 +365,7 @@ function QuizContent() {
     }
     saveResult();
     return () => { cancelled = true; };
-  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry]);
+  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent, saveStatus]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
