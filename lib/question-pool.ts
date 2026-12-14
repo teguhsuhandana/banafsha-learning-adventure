@@ -37,10 +37,40 @@ export function needsVisualOrAudio(prompt: string): boolean {
   return /\[diagram\]|gambar|perhatikan|diagram|tabel|foto|dengarkan|listen to|look at the (picture|image)/i.test(prompt);
 }
 
+
+/** Deteksi kalimat soal berbahasa Inggris yang terselip pada bank Matematika. */
+export function hasEnglishQuestionSentence(text: string): boolean {
+  const normalized = normalizeText(text);
+  if (!normalized) return false;
+  const strongOpeners = [
+    /\\bwhich (?:shape|number|one|of)\\b/,
+    /\\bwhat (?:is|are|number|shape|time)\\b/,
+    /\\bhow many\\b/,
+    /\\bhow much\\b/,
+    /\\bchoose the\\b/,
+    /\\bfind the\\b/,
+    /\\blook at the\\b/,
+    /\\bcomplete the\\b/,
+    /\\bselect the\\b/,
+    /\\bthere are\\b/,
+  ];
+  if (strongOpeners.some((pattern) => pattern.test(normalized))) return true;
+  const englishFunctionWords = new Set([
+    "which", "what", "where", "when", "who", "why", "how", "has", "have", "does", "do",
+    "are", "is", "the", "this", "that", "these", "those", "with", "from", "into", "each",
+    "every", "there", "their", "they", "them", "your", "you", "and", "or", "but", "because",
+    "choose", "find", "correct", "straight", "sides", "corners", "shape", "shapes", "number",
+  ]);
+  const hits = normalized.split(" ").filter((word) => englishFunctionWords.has(word)).length;
+  return hits >= 3;
+}
+
 /** Soal layak dipakai: kalimat singkat, 3-4 pilihan berbeda, kunci jawaban ada di pilihan. */
 export function isGoodQuestion(q: PoolQuestion): boolean {
   const prompt = (q.prompt ?? "").trim();
   if (prompt.length < 8 || prompt.length > 260) return false;
+  // Bank lama ikut disaring: soal Matematika berkalimat Inggris tidak ditampilkan lagi.
+  if (String(q.subject ?? "") === "Matematika" && hasEnglishQuestionSentence(prompt)) return false;
   if (/```|\*\*|^berikut|^tentu|json/i.test(prompt)) return false;
   const hasMedia = (q.visual !== undefined && q.visual !== null && q.visual !== "") || (typeof q.audio === "string" && q.audio.trim().length > 0);
   if (!hasMedia && needsVisualOrAudio(prompt)) return false;
