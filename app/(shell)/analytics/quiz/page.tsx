@@ -6,12 +6,13 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, normalizeText, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
 import { isQuestionAllowedForPath, isSkillAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
 import { SCOPES, SYSTEM_V3, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
+import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 
 
 function missionReward(correct: number, total: number) {
@@ -28,13 +29,33 @@ function QuizContent() {
   const subjectFilter = searchParams.get("subject") || "Matematika";
   const skillFilter = searchParams.get("skill");
   const limitCount = parseInt(searchParams.get("count") || "10");
-  const studentName = searchParams.get("student") || "Siswa";
+  const requestedStudentId = searchParams.get("studentId");
+  const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
+  const [studentName, setStudentName] = useState("");
   const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
 
   const [questions, setQuestions] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadStudent() {
+      const profile = await resolveActiveStudent(supabase, requestedStudentId);
+      if (!active) return;
+      if (!profile) {
+        setLoadError("Profil anak tidak ditemukan atau bukan milik akun ini. Kembali ke menu belajar dan pilih profil anak.");
+        setLoading(false);
+        return;
+      }
+      setActiveStudent(profile);
+      setStudentName(profile.full_name);
+    }
+    void loadStudent();
+    return () => { active = false; };
+  }, [requestedStudentId]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [shortAnswerDraft, setShortAnswerDraft] = useState("");
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
@@ -59,6 +80,11 @@ function QuizContent() {
     async function fetchQuestions() {
       setLoading(true);
       setLoadError("");
+      if (!activeStudent) {
+        setLoadError("Memastikan profil anak yang sedang belajar...");
+        setLoading(false);
+        return;
+      }
       if (skillFilter && !isSkillAllowedForPath(skillFilter, level)) {
         setLoadError("Keterampilan ini berada di jalur berbeda. Silakan pilih jalur yang sesuai di menu belajar.");
         setQuestions([]);
@@ -210,7 +236,7 @@ function QuizContent() {
       pool = dedupeNearDuplicates(dedupeByPrompt(pool));
 
       // Ingat soal yang sudah pernah muncul di perangkat ini.
-      const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
+      const storeKey = "banafsha-seen:" + activeStudent.id + ":" + subjectFilter;
       let seen: string[] = [];
       try {
         seen = JSON.parse(localStorage.getItem(storeKey) || "[]");
@@ -221,8 +247,8 @@ function QuizContent() {
       // Hitung berapa kali tiap soal sudah muncul: soal yang sering muncul "ditarik", digantikan soal lain.
       const res = await supabase
         .from("question_results")
-        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
-        .eq("student_name", studentName)
+        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+        .eq("student_id", activeStudent.id)
         .eq("subject", subjectFilter)
         .order("created_at", { ascending: false })
         .limit(5000);
@@ -267,7 +293,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, skillFilter, limitCount, level, mode]);
+  }, [subjectFilter, skillFilter, limitCount, level, mode, activeStudent]);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,6 +308,8 @@ function QuizContent() {
           attemptIdRef.current ||= crypto.randomUUID();
           const { error } = await supabase.from("quiz_attempts").upsert({
             id: attemptIdRef.current,
+            parent_id: activeStudent!.parent_id,
+            student_id: activeStudent!.id,
             student_name: studentName,
             subject: subjectFilter,
             total_questions: total,
@@ -297,6 +325,8 @@ function QuizContent() {
           const { error } = await supabase.from("question_results").upsert(
             history.map((h, index) => ({
               id: questionResultIdsRef.current![index],
+              parent_id: activeStudent!.parent_id,
+              student_id: activeStudent!.id,
               student_name: studentName,
               subject: subjectFilter,
               skill_id: h.skillId,
@@ -313,6 +343,8 @@ function QuizContent() {
           mistakeIdsRef.current ||= wrongAnswers.map(() => crypto.randomUUID());
           const { error } = await supabase.from("mistakes").upsert(wrongAnswers.map((h, index) => ({
             id: mistakeIdsRef.current![index],
+            parent_id: activeStudent!.parent_id,
+            student_id: activeStudent!.id,
             student_name: studentName,
             subject: subjectFilter,
             question_prompt: h.prompt,
@@ -334,7 +366,7 @@ function QuizContent() {
     }
     saveResult();
     return () => { cancelled = true; };
-  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry]);
+  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
@@ -356,7 +388,9 @@ function QuizContent() {
     setSelectedAnswer(option);
     setTotalDikerjakan((prev) => prev + 1);
     
-    const isCorrect = option === currentQ.answer;
+    const isCorrect = currentQ.q_type === "SHORT_ANSWER"
+      ? normalizeText(option) === normalizeText(String(currentQ.answer || ""))
+      : option === currentQ.answer;
     if (isCorrect) {
       setScore(score + 1);
     } else {
@@ -375,6 +409,8 @@ function QuizContent() {
     setHistory([...history, answeredResult]);
     const answerSave = await supabase.from("question_results").insert({
       id: answeredResult.resultId,
+      parent_id: activeStudent!.parent_id,
+      student_id: activeStudent!.id,
       student_name: studentName,
       subject: subjectFilter,
       skill_id: answeredResult.skillId,
@@ -388,6 +424,7 @@ function QuizContent() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
+      setShortAnswerDraft("");
     } else {
       setIsFinished(true);
     }
@@ -474,6 +511,28 @@ function QuizContent() {
           <h2 className="mb-4 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
         )}
 
+        {currentQ.q_type === "SHORT_ANSWER" ? (
+          <div className="space-y-3">
+            <label htmlFor="short-answer" className="block text-sm font-bold text-muted-foreground">Tulis jawabanmu di sini</label>
+            <input
+              id="short-answer"
+              type="text"
+              value={shortAnswerDraft}
+              onChange={(event) => setShortAnswerDraft(event.target.value)}
+              disabled={answered}
+              maxLength={160}
+              autoComplete="off"
+              className="w-full rounded-2xl border-2 border-border bg-background p-4 text-lg font-semibold text-foreground outline-none focus:border-primary disabled:opacity-70"
+              placeholder="Ketik jawaban..."
+            />
+            <button
+              type="button"
+              disabled={answered || !shortAnswerDraft.trim()}
+              onClick={() => void handleAnswer(shortAnswerDraft.trim())}
+              className="w-full rounded-2xl bg-primary px-5 py-3 font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >Periksa jawaban</button>
+          </div>
+        ) : (
         <div className={`grid gap-2 ${shortOptions ? "grid-cols-2" : "sm:grid-cols-2"}`}>
           {options.map((opt, idx) => {
             const letter = String.fromCharCode(65 + idx);
@@ -496,6 +555,7 @@ function QuizContent() {
             );
           })}
         </div>
+        )}
       </div>
 
       {answered && (

@@ -94,7 +94,8 @@ const EXAMPLES: Record<string, string> = {
 function LessonContent() {
   const params = useSearchParams();
   const skillId = params.get("skill") || "";
-  const studentName = params.get("student") || "Banafsha";
+  const studentName = params.get("student") || "";
+  const studentId = params.get("studentId") || "";
   const [skill, setSkill] = useState<SkillInfo | null>(null);
   const [errorText, setErrorText] = useState("");
   const [loading, setLoading] = useState(true);
@@ -135,6 +136,7 @@ function LessonContent() {
     skill: skillId,
     count: "10",
     student: studentName,
+    studentId,
     level: path,
     mode: "pintar",
   });

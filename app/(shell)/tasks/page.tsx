@@ -2,108 +2,124 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { BookOpen, Loader2 } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+
+type QuestionRow = { id: string; subject: string; prompt: string; answer: string; skill_id: string | null };
+const PAGE_SIZE = 20;
 
 export default function BankSoalPage() {
-  const [allQuestions, setAllQuestions] = useState<any[]>([]);
-  const [filteredQuestions, setFilteredQuestions] = useState<any[]>([]);
-  const [subjectStats, setSubjectStats] = useState<any[]>([]);
-  const [selectedSubject, setSelectedSubject] = useState<string>("ALL");
+  const [questions, setQuestions] = useState<QuestionRow[]>([]);
+  const [subjectStats, setSubjectStats] = useState<{ subject: string; count: number }[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState("ALL");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [errorText, setErrorText] = useState("");
 
   useEffect(() => {
-    async function fetchData() {
-      // AMBIL SEMUA DATA TANPA LIMIT DAN TANPA FILTER
-      const { data, error } = await supabase
-        .from("questions")
-        .select("id, subject, prompt, answer, skill_id");
-      
-      if (!error && data) {
-        setAllQuestions(data);
-        setFilteredQuestions(data);
-        
-        // HITUNG BERDASARKAN SUBJECT DI BROWSER
-        const stats: Record<string, number> = {};
-        data.forEach(q => {
-          const subj = q.subject || "Lainnya";
-          stats[subj] = (stats[subj] || 0) + 1;
-        });
-        
-        const statsArray = Object.keys(stats).map(subject => ({
-          subject,
-          count: stats[subject]
-        })).sort((a, b) => b.count - a.count);
-        
-        setSubjectStats(statsArray);
+    let active = true;
+    async function loadSubjectStats() {
+      const subjectRows: { subject: string }[] = [];
+      for (let from = 0; from < 200000; from += 1000) {
+        const { data, error } = await supabase.from("questions").select("subject").order("id", { ascending: true }).range(from, from + 999);
+        if (error) {
+          if (active) setErrorText("Ringkasan bank soal gagal dimuat: " + error.message);
+          return;
+        }
+        subjectRows.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      if (!active) return;
+      const counts = new Map<string, number>();
+      subjectRows.forEach((row) => counts.set(row.subject, (counts.get(row.subject) || 0) + 1));
+      setSubjectStats([...counts.entries()].map(([subject, count]) => ({ subject, count })).sort((a, b) => b.count - a.count));
+    }
+    void loadSubjectStats();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPage() {
+      setLoading(true);
+      setErrorText("");
+      const from = (page - 1) * PAGE_SIZE;
+      let query = supabase.from("questions").select("id, subject, prompt, answer, skill_id", { count: "exact" });
+      if (selectedSubject !== "ALL") query = query.eq("subject", selectedSubject);
+      const { data, error, count } = await query.order("subject").order("id").range(from, from + PAGE_SIZE - 1);
+      if (!active) return;
+      if (error) {
+        setErrorText("Bank soal gagal dimuat: " + error.message);
+        setQuestions([]);
+        setTotal(0);
+      } else {
+        setQuestions((data || []) as QuestionRow[]);
+        setTotal(count || 0);
       }
       setLoading(false);
     }
-    fetchData();
-  }, []);
+    void loadPage();
+    return () => { active = false; };
+  }, [selectedSubject, page]);
 
-  const handleFilter = (subject: string) => {
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  function chooseSubject(subject: string) {
     setSelectedSubject(subject);
-    if (subject === "ALL") {
-      setFilteredQuestions(allQuestions);
-    } else {
-      setFilteredQuestions(allQuestions.filter(q => q.subject === subject));
-    }
-  };
-
-  if (loading) return <div className="p-8 flex justify-center mt-10"><Loader2 className="animate-spin" size={32} /></div>;
+    setPage(1);
+  }
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-8 mt-4">
-      <div>
+    <main className="mx-auto mt-4 max-w-6xl space-y-7 p-4 sm:p-8">
+      <header>
         <h1 className="text-3xl font-bold text-foreground">📚 Bank Soal</h1>
-        <p className="text-muted-foreground mt-2">Total keseluruhan: <span className="font-bold text-primary">{allQuestions.length}</span> soal.</p>
-      </div>
+        <p className="mt-2 text-muted-foreground">Telusuri seluruh soal BANAFSHA. Daftar dimuat bertahap agar tetap ringan dan tidak berhenti di 100 soal pertama.</p>
+        <p className="mt-2 text-sm font-semibold text-primary">Total soal: {subjectStats.reduce((sum, item) => sum + item.count, 0).toLocaleString("id-ID")}</p>
+      </header>
 
-      {/* Rekap per Mata Pelajaran (Bisa Diklik) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-        <button 
-          onClick={() => handleFilter("ALL")}
-          className={`p-4 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === "ALL" ? "bg-primary/10 border-primary/40" : "bg-card hover:bg-muted"}`}
-        >
-          <BookOpen className="text-primary mb-2" size={24} />
-          <p className="text-sm font-bold text-muted-foreground uppercase">Semua</p>
-          <p className="text-2xl font-bold text-foreground">{allQuestions.length}</p>
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <button onClick={() => chooseSubject("ALL")} aria-pressed={selectedSubject === "ALL"} className={"rounded-2xl border p-4 text-center transition " + (selectedSubject === "ALL" ? "border-primary bg-primary/10" : "bg-card hover:bg-muted")}>
+          <BookOpen className="mx-auto mb-2 text-primary" size={24} />
+          <p className="text-xs font-bold uppercase text-muted-foreground">Semua</p>
+          <p className="text-2xl font-bold">{subjectStats.reduce((sum, item) => sum + item.count, 0)}</p>
         </button>
-
-        {subjectStats.map((stat, i) => (
-          <button 
-            key={i} 
-            onClick={() => handleFilter(stat.subject)}
-            className={`p-4 rounded-3xl border shadow-sm flex flex-col items-center justify-center text-center transition-all ${selectedSubject === stat.subject ? "bg-primary/10 border-primary/40" : "bg-card hover:bg-muted"}`}
-          >
-            <BookOpen className={`mb-2 ${selectedSubject === stat.subject ? "text-primary" : "text-muted-foreground"}`} size={24} />
-            <p className="text-sm font-bold text-muted-foreground uppercase break-words">{stat.subject}</p>
-            <p className="text-2xl font-bold text-foreground">{stat.count}</p>
+        {subjectStats.map((stat) => (
+          <button key={stat.subject} onClick={() => chooseSubject(stat.subject)} aria-pressed={selectedSubject === stat.subject} className={"rounded-2xl border p-4 text-center transition " + (selectedSubject === stat.subject ? "border-primary bg-primary/10" : "bg-card hover:bg-muted")}>
+            <BookOpen className="mx-auto mb-2 text-muted-foreground" size={24} />
+            <p className="break-words text-xs font-bold uppercase text-muted-foreground">{stat.subject}</p>
+            <p className="text-2xl font-bold">{stat.count}</p>
           </button>
         ))}
-      </div>
+      </section>
 
-      {/* Daftar Soal yang sudah difilter */}
-      <div>
-        <h2 className="text-xl font-bold text-foreground mb-4 border-b pb-2">
-          Daftar Soal {selectedSubject !== "ALL" ? `- ${selectedSubject}` : "Semua"} ({filteredQuestions.length} soal)
-        </h2>
-        <div className="grid gap-4">
-          {filteredQuestions.slice(0, 100).map((q, index) => (
-            <div key={q.id} className="p-4 border rounded-2xl bg-card shadow-sm">
-              <div className="flex justify-between items-start">
-                <p className="text-xs font-bold text-primary mb-1">{q.subject} | {q.skill_id}</p>
-                <span className="text-xs text-muted-foreground">ID: {q.id.substring(0, 8)}...</span>
-              </div>
-              <p className="font-medium text-foreground">{index + 1}. {q.prompt}</p>
-              <p className="text-sm text-green-600 font-bold mt-2">Jawaban: {q.answer}</p>
-            </div>
-          ))}
-          {filteredQuestions.length === 0 && (
-            <p className="text-center text-muted-foreground py-10">Tidak ada soal untuk mata pelajaran ini.</p>
-          )}
+      {errorText && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorText}</p>}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+          <h2 className="text-xl font-bold">Daftar Soal {selectedSubject === "ALL" ? "Semua Mapel" : selectedSubject}</h2>
+          <span className="text-sm text-muted-foreground">{total.toLocaleString("id-ID")} soal · Halaman {page} dari {pageCount}</span>
         </div>
-      </div>
-    </div>
+        {loading ? <div className="flex justify-center p-10"><Loader2 className="animate-spin" size={30} /></div> : questions.length ? (
+          <div className="grid gap-3">
+            {questions.map((q, index) => (
+              <article key={q.id} className="rounded-2xl border bg-card p-4 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="text-xs font-bold text-primary">{q.subject} · {q.skill_id || "Tanpa skill"}</p>
+                  <span className="text-xs text-muted-foreground">No. {(page - 1) * PAGE_SIZE + index + 1}</span>
+                </div>
+                <p className="mt-2 font-medium text-foreground">{q.prompt}</p>
+                <details className="mt-2 text-sm">
+                  <summary className="cursor-pointer font-semibold text-green-700">Lihat kunci jawaban</summary>
+                  <p className="mt-2 rounded-lg bg-muted p-3">{q.answer}</p>
+                </details>
+              </article>
+            ))}
+          </div>
+        ) : <p className="rounded-2xl bg-card p-8 text-center text-muted-foreground">Belum ada soal pada mata pelajaran ini.</p>}
+        <div className="flex items-center justify-between gap-3">
+          <button disabled={loading || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 font-semibold disabled:opacity-40"><ChevronLeft size={18} /> Sebelumnya</button>
+          <span className="text-sm text-muted-foreground">Menampilkan {total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} dari {total}</span>
+          <button disabled={loading || page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 font-semibold disabled:opacity-40">Berikutnya <ChevronRight size={18} /></button>
+        </div>
+      </section>
+    </main>
   );
 }

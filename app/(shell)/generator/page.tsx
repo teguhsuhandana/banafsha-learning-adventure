@@ -58,7 +58,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[] } | null>(null);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[]; byDifficulty: string[]; byType: string[] } | null>(null);
   const [materials, setMaterials] = useState<any[]>([]);
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [materialBusy, setMaterialBusy] = useState(false);
@@ -332,7 +332,7 @@ export default function GeneratorPage() {
       let reachedLimit = false;
       for (let from = 0; from < auditLimit; from += pageSize) {
         const { data, error } = await supabase.from("questions")
-          .select("id, subject, skill_id, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, created_by, created_at")
+          .select("id, subject, skill_id, q_type, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, created_by, created_at")
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -388,6 +388,16 @@ export default function GeneratorPage() {
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
+      const difficultyMap = new Map<string, number>();
+      const typeMap = new Map<string, number>();
+      rows.forEach((q) => {
+        const difficultyName = String(q.difficulty || "Belum diisi");
+        const typeName = String(q.q_type || "Belum diisi");
+        difficultyMap.set(difficultyName, (difficultyMap.get(difficultyName) || 0) + 1);
+        typeMap.set(typeName, (typeMap.get(typeName) || 0) + 1);
+      });
+      const byDifficulty = Array.from(difficultyMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
+      const byType = Array.from(typeMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
       const samples = invalidRows.slice(0, 8).map((q) => "[" + q.subject + " / " + q.skill_id + "] " + String(q.prompt || "").slice(0, 130));
       const englishSamples = rows.filter((q) => q.subject === "Matematika" && hasEnglishQuestionSentence(String(q.prompt || ""))).slice(0, 5)
         .map((q) => "[" + q.skill_id + "] " + String(q.prompt || "").slice(0, 150));
@@ -396,7 +406,7 @@ export default function GeneratorPage() {
         const prompt = String(q.prompt || "");
         return /\d+\s*[+\-×x*]\s*\d+\s*=/.test(prompt) && checkMath(prompt, String(q.answer || "")) === "salah";
       }).slice(0, 5).map((q) => "[" + q.skill_id + "] " + String(q.prompt || "").slice(0, 150) + " → " + String(q.answer || ""));
-      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, exactDuplicates, nearDuplicates, sourceDerived, missingExplanation, wrongMath, missingDifficulty, samples, englishSamples, wrongMathSamples, bySubject });
+      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, exactDuplicates, nearDuplicates, sourceDerived, missingExplanation, wrongMath, missingDifficulty, samples, englishSamples, wrongMathSamples, bySubject, byDifficulty, byType });
       log("✅ Audit selesai untuk seluruh bank: " + rows.length + " soal.");
       log("Struktur layak: " + validRows.length + "; perlu ditinjau: " + invalidRows.length + ".");
       log("Math terdeteksi berbahasa Inggris: " + englishMath + "; hitungan sederhana tidak cocok: " + wrongMath + ".");
@@ -443,8 +453,9 @@ export default function GeneratorPage() {
           }),
         });
       } catch (requestError) {
-        await supabase.storage.from("learning-materials").remove([storagePath]);
-        throw requestError;
+        // The server may have saved the material before the connection was interrupted.
+        // Keep the private object; deleting it here could leave a database row pointing to a missing file.
+        throw new Error("Koneksi terputus setelah upload. File tetap disimpan sementara; periksa daftar materi sebelum mengunggah ulang. " + (requestError instanceof Error ? requestError.message : ""));
       }
       const result = await response.json();
       if (!response.ok) {
@@ -457,7 +468,8 @@ export default function GeneratorPage() {
       setReviewText(material.extracted_text || "");
       setReviewSummary(material.summary || "");
       setMaterialFile(null);
-      log("✅ File berhasil disimpan dan dibaca. Status: perlu diperiksa orang tua.");
+      log("✅ Teks sumber berhasil disimpan. Status: perlu diperiksa orang tua.");
+      if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (material.extraction_notes?.length) log("⚠️ Catatan pembacaan: " + material.extraction_notes.join(" | "));
     } catch (e: any) {
       log("❌ " + (e?.message || "Gagal memproses materi."));
@@ -488,6 +500,7 @@ export default function GeneratorPage() {
       setReviewText(updated.extracted_text || "");
       setReviewSummary(updated.summary || "");
       log("✅ File asli selesai dibaca ulang. Periksa ringkasan dan seluruh isi sebelum menyetujui.");
+      if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (updated.extraction_notes?.length) log("⚠️ Catatan: " + updated.extraction_notes.join(" · "));
     } catch (e: any) {
       log("❌ " + (e?.message || "Gagal membaca ulang materi."));
@@ -820,6 +833,8 @@ export default function GeneratorPage() {
           </div>
         )}
         {auditResult?.bySubject.length ? <div className="rounded-xl bg-muted p-3 text-sm"><b>Jumlah soal per mata pelajaran:</b><ul className="mt-2 list-disc pl-5">{auditResult.bySubject.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+        {auditResult?.byDifficulty.length ? <div className="rounded-xl bg-muted p-3 text-sm"><b>Distribusi tingkat kesulitan:</b><ul className="mt-2 list-disc pl-5">{auditResult.byDifficulty.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
+        {auditResult?.byType.length ? <div className="rounded-xl bg-muted p-3 text-sm"><b>Distribusi bentuk soal:</b><ul className="mt-2 list-disc pl-5">{auditResult.byType.map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
         {auditResult?.englishSamples.length ? (
           <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh soal Matematika yang terdeteksi berbahasa Inggris:</b>
             <ul className="mt-2 list-disc space-y-1 pl-5">{auditResult.englishSamples.map((sample, i) => <li key={i}>{sample}</li>)}</ul>

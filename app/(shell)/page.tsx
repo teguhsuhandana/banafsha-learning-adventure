@@ -14,6 +14,7 @@ import {
 } from "@/components/kid/mastery-panels";
 import { skillLabel } from "@/lib/skill-label";
 import { computeBadges } from "@/lib/badges";
+import { resolveActiveStudent } from "@/lib/active-student";
 import {
   LEVEL_INFO,
   computeMastery,
@@ -54,25 +55,38 @@ export default function DashboardPage() {
   const [results, setResults] = useState<ResultRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [activeStudentName, setActiveStudentName] = useState("");
 
   useEffect(() => {
     let active = true;
 
     async function fetchData() {
       try {
-        const [q, s, a, attempts, skills, resultRows] = await Promise.all([
+        const profile = await resolveActiveStudent(supabase);
+        if (!active) return;
+        if (!profile) {
+          setActiveStudentName("");
+          setStats({ questions: 0, skills: 0, attempts: 0 });
+          setRecent([]);
+          setAllAttempts([]);
+          setResults([]);
+          return;
+        }
+        setActiveStudentName(profile.full_name);
+        const [q, s, attempts, skills, resultRows] = await Promise.all([
           supabase.from("questions").select("*", { count: "exact", head: true }),
           supabase.from("skills").select("*", { count: "exact", head: true }),
-          supabase.from("quiz_attempts").select("*", { count: "exact", head: true }),
           supabase
             .from("quiz_attempts")
             .select("score_pct, subject, created_at, correct_count, total_questions")
+            .eq("student_id", profile.id)
             .order("created_at", { ascending: false })
             .limit(2000),
           supabase.from("skills").select("skill_id, name"),
           supabase
             .from("question_results")
-            .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+            .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+            .eq("student_id", profile.id)
             .order("created_at", { ascending: false })
             .limit(5000),
         ]);
@@ -82,7 +96,7 @@ export default function DashboardPage() {
         setStats({
           questions: q.count || 0,
           skills: s.count || 0,
-          attempts: a.count || 0,
+          attempts: attempts.data?.length || 0,
         });
 
         const list = (attempts.data || []) as Attempt[];
@@ -159,7 +173,7 @@ export default function DashboardPage() {
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-bold tracking-wide text-white/90 backdrop-blur">
               <span className="text-amber-300">✦</span> DUNIA PETUALANGAN BANAFSHA
             </div>
-            <p className="text-sm font-semibold text-indigo-100">Halo, Banafsha! 👋</p>
+            <p className="text-sm font-semibold text-indigo-100">Halo, {activeStudentName || "Penjelajah"}! 👋</p>
             <h1 className="mt-1 max-w-2xl text-3xl font-black leading-tight sm:text-5xl">
               Siap menjelajah dan menjadi <span className="text-amber-300">bintang belajar?</span>
             </h1>
@@ -267,7 +281,7 @@ export default function DashboardPage() {
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{badges.map((badge) => <div key={badge.id} className={`rounded-2xl border p-3 text-center ${badge.earned ? "border-amber-200 bg-white shadow-sm" : "border-slate-200 bg-white/60 opacity-65"}`}><div className={`text-4xl ${badge.earned ? "badge-earned" : "grayscale"}`}>{badge.emoji}</div><p className="mt-2 text-sm font-extrabold text-slate-800">{badge.title}</p><p className="mt-1 text-xs text-slate-500">{badge.earned ? "Berhasil didapat! 🎉" : `${badge.hint} (${badge.progress})`}</p></div>)}</div>
       </section>
 
-      <div className="rounded-2xl bg-indigo-950 px-5 py-4 text-center text-sm text-indigo-100 shadow-sm"><span className="font-extrabold text-amber-300">Ingat, Banafsha:</span> kamu tidak harus langsung hebat. Kamu hanya perlu terus mencoba. 💜</div>
+      <div className="rounded-2xl bg-indigo-950 px-5 py-4 text-center text-sm text-indigo-100 shadow-sm"><span className="font-extrabold text-amber-300">Ingat, {activeStudentName || "Penjelajah"}:</span> kamu tidak harus langsung hebat. Kamu hanya perlu terus mencoba. 💜</div>
       <HowToRead />
 
       <style jsx>{`

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { HowToRead, LearningJournal, MasteryMap } from "@/components/kid/mastery-panels";
 import { computeMastery, LEVEL_INFO } from "@/lib/mastery";
+import { resolveActiveStudent } from "@/lib/active-student";
 import Link from "next/link";
 import type { ResultRow } from "@/lib/mastery";
 import { AlertCircle, CheckCircle2, History } from "lucide-react";
@@ -14,12 +15,17 @@ export default function HistoryPage() {
   const [noTable, setNoTable] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [student, setStudent] = useState("");
+  const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
   const [history, setHistory] = useState<any[]>([]);
   const [mistakes, setMistakes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchHistory() {
+      const { data: profiles } = await supabase.from("students").select("id, full_name, grade_level").order("created_at", { ascending: true });
+      setStudents(profiles || []);
+      const activeProfile = await resolveActiveStudent(supabase);
+      if (activeProfile) setStudent(activeProfile.id);
       // 1. Ambil riwayat nilai
       const { data: attempts, error: attemptsError } = await supabase
         .from("quiz_attempts")
@@ -44,7 +50,7 @@ export default function HistoryPage() {
 
       const res = await supabase
         .from("question_results")
-        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
         .order("created_at", { ascending: false })
         .limit(5000);
       if (res.error) {
@@ -57,8 +63,10 @@ export default function HistoryPage() {
     fetchHistory();
   }, []);
 
-  const students = [...new Set(results.map((x) => x.student_name))];
-  const shown = student ? results.filter((x) => x.student_name === student) : results;
+  const shown = student ? results.filter((x) => x.student_id === student) : [];
+  const shownHistory = history.filter((x) => x.student_id === student);
+  const shownMistakes = mistakes.filter((x) => x.student_id === student);
+  const selectedProfile = students.find((profile) => profile.id === student);
   const recommendations = computeMastery(shown)
     .sort((a, b) => {
       const rank = (m: typeof a) => m.level === "perlu" ? 0 : m.dueNow ? 1 : m.level === "berkembang" ? 2 : m.level === "baru" ? 3 : 4;
@@ -87,7 +95,7 @@ export default function HistoryPage() {
               const info = LEVEL_INFO[m.level];
               const label = skillNames[m.skillId] || m.skillId;
               const reason = m.level === "perlu" ? "Perlu latihan tambahan" : m.dueNow ? "Waktunya mengulang" : m.level === "baru" ? "Mulai kenali materi" : "Lanjutkan latihan";
-              const href = "/analytics/quiz?subject=" + encodeURIComponent(m.subject) + "&skill=" + encodeURIComponent(m.skillId) + "&count=10&student=" + encodeURIComponent(student || "Banafsha") + "&level=buku&mode=pintar";
+              const href = "/analytics/quiz?subject=" + encodeURIComponent(m.subject) + "&skill=" + encodeURIComponent(m.skillId) + "&count=10&student=" + encodeURIComponent(selectedProfile?.full_name || "") + "&studentId=" + encodeURIComponent(student) + "&level=inti&mode=pintar";
               return (
                 <article key={m.subject + m.skillId} className="rounded-2xl border border-indigo-100 bg-white p-4">
                   <p className="text-xs font-bold text-indigo-700">{m.subject}</p>
@@ -103,12 +111,9 @@ export default function HistoryPage() {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
           <h2 className="text-xl font-bold text-foreground">🧭 Peta Materi per Mapel</h2>
-          {students.length > 1 && (
-            <select value={student} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
-              <option value="">Semua nama</option>
-              {students.map((n) => (
-                <option key={n} value={n}>{n}</option>
-              ))}
+          {students.length > 0 && (
+            <select aria-label="Pilih profil anak" value={student} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
+              {students.map((profile) => <option key={profile.id} value={profile.id}>{profile.full_name} · Kelas {profile.grade_level}</option>)}
             </select>
           )}
         </div>
@@ -148,12 +153,12 @@ export default function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {history.length === 0 ? (
+                {shownHistory.length === 0 ? (
                   <tr>
                     <td colSpan={3} className="p-4 text-center text-muted-foreground">Belum ada riwayat.</td>
                   </tr>
                 ) : (
-                  history.map((h, i) => (
+                  shownHistory.map((h, i) => (
                     <tr key={i} className="border-b last:border-0 hover:bg-muted">
                       <td className="p-4 text-foreground text-sm">{new Date(h.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td>
                       <td className="p-4 font-medium text-foreground text-sm">{h.subject}</td>
@@ -178,13 +183,13 @@ export default function HistoryPage() {
           </div>
           
           <div className="space-y-3">
-            {mistakes.length === 0 ? (
+            {shownMistakes.length === 0 ? (
               <div className="bg-green-50 border border-green-200 text-green-700 p-6 rounded-3xl flex items-center gap-3">
                 <CheckCircle2 size={32} />
                 <p className="font-medium">Luar biasa! Belum ada kesalahan yang tercatat. Pertahankan!</p>
               </div>
             ) : (
-              mistakes.map((m, i) => (
+              shownMistakes.map((m, i) => (
                 <div key={i} className="bg-card border-l-4 border-l-red-500 p-4 rounded-r-xl shadow-sm">
                   <p className="font-medium text-foreground text-sm mb-3">{m.question_prompt}</p>
                   <div className="flex flex-col gap-1 text-xs">

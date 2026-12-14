@@ -88,12 +88,16 @@ export function isGoodQuestion(q: PoolQuestion): boolean {
   if (!hasMedia && needsVisualOrAudio(prompt)) return false;
 
   const options = parseOptions(q.options_json);
+  const answer = (q.answer ?? "").trim();
+  if (!answer || answer.length > 160) return false;
+
+  const questionType = String(q.q_type || "MCQ").toUpperCase();
+  if (questionType === "SHORT_ANSWER") return options.length === 0;
+  if (questionType !== "MCQ") return false;
+
   if (options.length < 3 || options.length > 4) return false;
   if (options.some((o) => o.length === 0 || o.length > 70)) return false;
   if (new Set(options.map((o) => normalizeText(o) || o)).size !== options.length) return false;
-
-  const answer = (q.answer ?? "").trim();
-  if (!answer) return false;
   return options.includes(answer);
 }
 
