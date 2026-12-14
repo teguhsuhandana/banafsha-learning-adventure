@@ -356,18 +356,26 @@ export default function GeneratorPage() {
       const rowsBySubject = new Map<string, any[]>();
       for (const q of rows) {
         const subjectKey = String(q.subject || "Tanpa mapel");
-        const key = subjectKey + "|" + normalizeText(String(q.prompt || ""));
-        if (normalizeText(String(q.prompt || ""))) exactPromptRows.set(key, [...(exactPromptRows.get(key) || []), String(q.id)]);
-        rowsBySubject.set(subjectKey, [...(rowsBySubject.get(subjectKey) || []), q]);
+        const normalizedPrompt = normalizeText(String(q.prompt || ""));
+        const key = subjectKey + "|" + normalizedPrompt;
+        if (normalizedPrompt) {
+          const matchingIds = exactPromptRows.get(key) || [];
+          matchingIds.push(String(q.id));
+          exactPromptRows.set(key, matchingIds);
+        }
+        const subjectRows = rowsBySubject.get(subjectKey) || [];
+        subjectRows.push(q);
+        rowsBySubject.set(subjectKey, subjectRows);
       }
       for (const ids of exactPromptRows.values()) ids.slice(1).forEach((id) => exactDuplicateIds.add(id));
       const exactDuplicates = exactDuplicateIds.size;
       // Approximate near-duplicate scan within the same subject and bounded chronological windows.
       const nearDuplicateIds = new Set<string>();
       const windowSize = 250;
+      const stepSize = 200;
       for (const subjectRows of rowsBySubject.values()) {
-        for (let from = 0; from < subjectRows.length; from += windowSize) {
-          const window = subjectRows.slice(Math.max(0, from - 20), Math.min(subjectRows.length, from + windowSize));
+        for (let from = 0; from < subjectRows.length; from += stepSize) {
+          const window = subjectRows.slice(from, Math.min(subjectRows.length, from + windowSize));
           const keptIds = new Set(dedupeNearDuplicates(window).map((q) => String(q.id)));
           window.forEach((q) => { if (!keptIds.has(String(q.id))) nearDuplicateIds.add(String(q.id)); });
         }
