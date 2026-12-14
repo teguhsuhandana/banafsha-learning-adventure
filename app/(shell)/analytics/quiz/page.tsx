@@ -403,7 +403,7 @@ function QuizContent() {
           <div className="space-y-4">
             {history.map((h, i) => (
               <div key={i} className={`p-4 rounded-2xl border-l-4 ${h.isCorrect ? 'border-l-green-500 bg-green-50' : 'border-l-red-500 bg-red-50'}`}>
-                <p className="font-medium mb-2">{i + 1}. {h.prompt}</p>
+                <p className="whitespace-pre-line font-medium mb-2">{i + 1}. {h.prompt}</p>
                 <div className="text-sm space-y-1">
                   <p>Jawabanmu: <span className={h.isCorrect ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>{h.userAnswer}</span></p>
                   {!h.isCorrect && <p>Jawaban Benar: <span className="text-green-600 font-bold">{h.correctAnswer}</span></p>}
