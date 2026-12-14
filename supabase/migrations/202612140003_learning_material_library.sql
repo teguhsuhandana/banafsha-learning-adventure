@@ -101,3 +101,36 @@ create policy "parents delete own custom topics" on public.custom_learning_topic
 
 grant select, insert, update, delete on public.material_sources to authenticated;
 grant select, insert, update, delete on public.custom_learning_topics to authenticated;
+
+-- Preserve provenance and privacy for questions generated from a parent's private source.
+alter table public.questions
+  add column if not exists source_material_id uuid
+  references public.material_sources(id) on delete set null;
+create index if not exists questions_source_material_idx
+  on public.questions(source_material_id);
+
+-- Replace the shared read policy: source-derived questions remain visible only to their owner.
+drop policy if exists "signed in users read questions" on public.questions;
+create policy "parents read shared and own source questions" on public.questions
+  for select to authenticated using (
+    source_material_id is null
+    or exists (
+      select 1 from public.material_sources m
+      where m.id = questions.source_material_id
+        and m.owner_id = (select auth.uid())
+    )
+  );
+
+drop policy if exists "signed in users add questions" on public.questions;
+create policy "parents add shared or own source questions" on public.questions
+  for insert to authenticated with check (
+    created_by = (select auth.uid())
+    and (
+      source_material_id is null
+      or exists (
+        select 1 from public.material_sources m
+        where m.id = questions.source_material_id
+          and m.owner_id = (select auth.uid())
+      )
+    )
+  );
