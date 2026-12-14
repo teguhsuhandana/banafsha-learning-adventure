@@ -19,7 +19,7 @@ export default function ReportPage() {
   const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
   const [noTable, setNoTable] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [notes, setNotes] = useState<{ student_name: string; note: string; created_at: string }[]>([]);
+  const [notes, setNotes] = useState<{ student_id: string; student_name: string; note: string; created_at: string }[]>([]);
   const [noteText, setNoteText] = useState("");
   const [flagged, setFlagged] = useState<{ id: string; prompt: string }[]>([]);
   const [loadError, setLoadError] = useState("");
