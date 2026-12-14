@@ -266,7 +266,7 @@ export default function GeneratorPage() {
         const key = normalizeText(String(q.prompt || ""));
         if (q.status !== "READY") reject("status bukan READY");
         else if (q.needs_visual || q.needs_audio) reject("butuh gambar/suara");
-        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");
+        else if (!isGoodQuestion({ id: "x", subject, prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak / bahasa tidak sesuai mapel");
         else if (String(q.explanation || q.explain || "").trim().length < 12) reject("pembahasan kosong/terlalu pendek");
         else if (normalizeText(String(q.recomputed_answer ?? "")) !== normalizeText(answer)) reject("hitung ulang berbeda");
         else if (subject === "Matematika" && checkMath(String(q.prompt), answer, maxNumber) !== "ok") reject("hitungan/batas angka salah");
@@ -303,11 +303,13 @@ export default function GeneratorPage() {
         options_json: q.options,
         answer: q.answer,
         explain: q.explanation || q.explain || null,
+        ...(selectedMaterialId ? { source_material_id: selectedMaterialId } : {}),
       }));
       const { error } = await supabase.from("questions").insert(payload);
       if (error) throw error;
       log("🎉 SUKSES! " + payload.length + " soal baru lolos 2 pemeriksaan dan tersimpan.");
       setExtraText("");
+      setSelectedMaterialId(null);
     } catch (e: any) {
       log("❌ " + (e?.message || "Terjadi kesalahan."));
     } finally {
@@ -323,13 +325,17 @@ export default function GeneratorPage() {
     try {
       const rows: any[] = [];
       const pageSize = 500;
-      for (let from = 0; from < 50000; from += pageSize) {
+      const auditLimit = 200000;
+      let reachedLimit = false;
+      for (let from = 0; from < auditLimit; from += pageSize) {
         const { data, error } = await supabase.from("questions")
-          .select("id, subject, skill_id, prompt, options_json, answer, explain, difficulty, audio, visual")
+          .select("id, subject, skill_id, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, created_by, created_at")
+          .order("created_at", { ascending: true })
           .range(from, from + pageSize - 1);
         if (error) throw error;
         rows.push(...(data || []));
         if (!data || data.length < pageSize) break;
+        if (from + pageSize >= auditLimit) reachedLimit = true;
       }
       const validRows = rows.filter((q) => isGoodQuestion(q));
       const invalidRows = rows.filter((q) => !isGoodQuestion(q));
@@ -342,8 +348,20 @@ export default function GeneratorPage() {
         if (!/\d+\s*[+\-×x*]\s*\d+\s*=/.test(prompt)) return false;
         return checkMath(prompt, String(q.answer || "")) === "salah";
       }).length;
-      const uniqueRows = dedupeNearDuplicates(rows);
-      const duplicates = Math.max(0, rows.length - uniqueRows.length);
+      const exactPromptCounts = new Map<string, number>();
+      for (const q of rows) {
+        const key = normalizeText(String(q.prompt || ""));
+        if (key) exactPromptCounts.set(key, (exactPromptCounts.get(key) || 0) + 1);
+      }
+      const exactDuplicates = Array.from(exactPromptCounts.values()).reduce((sum, count) => sum + Math.max(0, count - 1), 0);
+      // Approximate near-duplicate scan in bounded chronological windows to avoid quadratic work on the entire bank.
+      let nearDuplicates = 0;
+      const windowSize = 250;
+      for (let from = 0; from < rows.length; from += windowSize) {
+        const window = rows.slice(Math.max(0, from - 20), Math.min(rows.length, from + windowSize));
+        nearDuplicates += Math.max(0, window.length - dedupeNearDuplicates(window).length);
+      }
+      const duplicates = Math.max(exactDuplicates, nearDuplicates);
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
@@ -354,7 +372,7 @@ export default function GeneratorPage() {
       log("Math terdeteksi berbahasa Inggris: " + englishMath + "; hitungan sederhana tidak cocok: " + wrongMath + ".");
       log("Tanpa pembahasan: " + missingExplanation + "; tanpa tingkat kesulitan: " + missingDifficulty + ".");
       log("Duplikat/mirip yang terdeteksi: " + duplicates + ".");
-      if (rows.length >= 50000) log("⚠️ Batas pemindaian 50.000 baris tercapai. Perlu audit lanjutan untuk sisa data.");
+      if (reachedLimit) log("⚠️ Batas keamanan 200.000 baris tercapai. Data setelah batas ini belum dipindai.");
       log("Audit hitungan hanya memeriksa ekspresi aritmetika sederhana; soal konseptual masih perlu verifikasi isi.");
     } catch (e: any) {
       log("❌ Audit gagal: " + (e?.message || "Terjadi kesalahan."));
@@ -439,8 +457,13 @@ export default function GeneratorPage() {
       alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
       return;
     }
-    const source = "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title + "\\n" + String(material.extracted_text || "");
+    if (material.skill_id && material.skill_id !== skillCode) {
+      alert("Materi ini terikat ke topik lain. Pilih topik yang sesuai terlebih dahulu.");
+      return;
+    }
+    const source = "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title + "\n" + String(material.extracted_text || "");
     setExtraText(source.slice(0, 24000));
+    setSelectedMaterialId(material.id);
     log("📘 Materi " + material.title + " dimasukkan sebagai sumber generator AI.");
   };
 
@@ -480,6 +503,8 @@ export default function GeneratorPage() {
               onChange={(e) => {
                 setSubject(e.target.value);
                 setBabId("");
+                setSelectedMaterialId(null);
+                setExtraText("");
                 const first = skills.find((s) => s.subject === e.target.value);
                 setSkillCode(first ? first.skill_id : "");
               }}
@@ -611,7 +636,7 @@ export default function GeneratorPage() {
               <label className="font-bold">{needsText ? "Materi (wajib diisi)" : "Catatan tambahan (opsional)"}</label>
               <textarea
                 value={extraText}
-                onChange={(e) => setExtraText(e.target.value)}
+                onChange={(e) => { setExtraText(e.target.value); setSelectedMaterialId(null); }}
                 rows={4}
                 className="w-full rounded-2xl border bg-card p-3"
                 placeholder={needsText ? "Tempel atau tulis materi pelajaran di sini..." : "Contoh: fokus pada soal cerita tentang jajanan"}
@@ -646,7 +671,7 @@ export default function GeneratorPage() {
               {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 {material.extraction_status === "approved" && <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>}
-                {material.extraction_status !== "rejected" && <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">Periksa hasil bacaan</button>}
+                <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Periksa hasil bacaan"}</button>
               </div>
             </div>
           ))}
