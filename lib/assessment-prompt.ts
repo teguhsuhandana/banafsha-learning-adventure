@@ -140,7 +140,7 @@ export function buildGenerationPrompt(i: PromptInput): string {
     languageRule +
     "Tingkat kesulitan: " + level + ".\n" +
     "Setiap soal punya TEPAT " + i.optionCount + " pilihan.\n\n" +
-    "BATAS MATERI:\n" + batas + maxNote + "\n\n" +
+    "BATAS MATERI:\n" + batas + maxNote + sourceSafety + "\n\n" +
     "SOAL YANG SUDAH ADA (jangan diulang atau diparafrase):\n" + i.avoidList + "\n\n" +
     "Format JSON array, setiap elemen:\n" +
     "{\"prompt\":\"...\",\"options\":[...],\"answer\":\"(sama persis dengan salah satu options)\",\"explanation\":\"1-2 kalimat sederhana\"," +
