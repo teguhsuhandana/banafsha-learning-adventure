@@ -1,5 +1,5 @@
 -- Read-only verification for the current BANAFSHA six-subject learning schema.
--- Expected: 12 core/library tables with RLS enabled and 50 catalog skills.
+-- Expected: six subjects, 50 skills, 600 curated starter questions, and RLS on core tables.
 
 select
   tablename,
@@ -31,6 +31,22 @@ from (values
 ) as expected(skill_id)
 left join public.skills actual using (skill_id)
 where actual.skill_id is null;
+
+select
+  count(*) as curated_question_count,
+  count(distinct id) as unique_question_ids,
+  count(distinct lower(trim(prompt))) as unique_prompts,
+  count(*) filter (where not (options_json @> jsonb_build_array(answer))) as keys_missing_from_options,
+  count(*) filter (where jsonb_array_length(options_json) not between 3 and 4) as invalid_option_counts
+from public.questions
+where id like 'QA14-%';
+
+select subject, count(*) as curated_questions,
+       count(distinct skill_id) as skills_covered
+from public.questions
+where id like 'QA14-%'
+group by subject
+order by subject;
 
 select
   tablename,

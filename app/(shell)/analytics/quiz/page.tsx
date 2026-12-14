@@ -72,6 +72,7 @@ function QuizContent() {
           .from("questions")
           .select("*")
           .eq("subject", subjectFilter)
+          .order("id", { ascending: true })
           .range(from, from + 999);
         if (error || !data) break;
         all.push(...(skillFilter ? data.filter((q: any) => q.skill_id === skillFilter) : data));
