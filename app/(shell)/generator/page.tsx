@@ -58,7 +58,16 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");\n  const [newSubject, setNewSubject] = useState("");\n  const [newTopic, setNewTopic] = useState("");\n  const [topicBusy, setTopicBusy] = useState(false);\n  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);
+  const [materials, setMaterials] = useState<any[]>([]);
+  const [materialFile, setMaterialFile] = useState<File | null>(null);
+  const [materialBusy, setMaterialBusy] = useState(false);
+  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);
+  const [reviewText, setReviewText] = useState("");
+  const [newSubject, setNewSubject] = useState("");
+  const [newTopic, setNewTopic] = useState("");
+  const [topicBusy, setTopicBusy] = useState(false);
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchSkills() {
