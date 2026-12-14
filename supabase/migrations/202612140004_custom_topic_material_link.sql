@@ -36,3 +36,13 @@ for each row execute procedure public.validate_material_source_skill();
 
 revoke all on function public.validate_material_source_skill() from public, anon;
 grant execute on function public.validate_material_source_skill() to authenticated;
+
+-- Keep provenance mandatory: deleting a source must not silently turn its private questions into shared questions.
+alter table public.questions
+  drop constraint if exists questions_source_material_id_fkey;
+alter table public.questions
+  add constraint questions_source_material_id_fkey
+  foreign key (source_material_id)
+  references public.material_sources(id)
+  on delete restrict;
+
