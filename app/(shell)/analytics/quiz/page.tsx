@@ -451,7 +451,7 @@ function QuizContent() {
             <VerticalSum a={vertical.a} b={vertical.b} op={vertical.op} className="text-5xl" />
           </div>
         ) : (
-          <h2 className="mb-4 text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+          <h2 className="mb-4 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
         )}
 
         <div className={`grid gap-2 ${shortOptions ? "grid-cols-2" : "sm:grid-cols-2"}`}>
