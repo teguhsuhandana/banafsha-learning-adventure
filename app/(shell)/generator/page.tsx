@@ -505,7 +505,7 @@ export default function GeneratorPage() {
     const { data, error } = await supabase.from("material_sources")
       .update({ extracted_text: reviewText.trim().slice(0, 30000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", approved_at: new Date().toISOString() })
       .eq("id", reviewingMaterial.id)
-      .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+      .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
       .single();
     if (error) {
       log("❌ Gagal menyetujui materi: " + error.message);
@@ -523,7 +523,7 @@ export default function GeneratorPage() {
     const { data, error } = await supabase.from("material_sources")
       .update({ extraction_status: "rejected", approved_at: null })
       .eq("id", reviewingMaterial.id)
-      .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+      .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
       .single();
     if (error) log("❌ Gagal menandai materi: " + error.message);
     else {
