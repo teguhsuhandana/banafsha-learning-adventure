@@ -24,6 +24,17 @@ describe("Catalogue-to-question framework", () => {
     for (const scopeId of referenced) expect(available.has(scopeId)).toBe(true);
   });
 
+  it("includes Grade 2 foundations and Grade 3 international bridge scopes", () => {
+    const ids = new Set(SCOPES.map((scope) => scope.id));
+    for (const id of ["MAT-I1", "MAT-I2", "MAT-I3", "MAT-I4", "MAT-I5", "ENG-I1", "ENG-I2", "ENG-I3"]) {
+      expect(ids.has(id)).toBe(true);
+    }
+    expect(MATERI["MTH-01"].scopeIds).toContain("MAT-I1");
+    expect(MATERI["MTH-13"].scopeIds).toContain("MAT-I3");
+    expect(MATERI["ENG-U1-02"].scopeIds).toContain("ENG-I2");
+    expect(MATERI["ENG-PH-01"].scopeIds).toContain("ENG-I3");
+  });
+
   it("uses only registered deterministic question templates", () => {
     const available = new Set(AUTO_KINDS.map((kind) => kind.id));
     const referenced = Object.values(MATERI).flatMap((info) => info.autos);
