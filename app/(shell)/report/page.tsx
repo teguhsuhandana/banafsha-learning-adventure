@@ -245,7 +245,7 @@ export default function ReportPage() {
                 alert("Catatan belum bisa disimpan. Periksa apakah migrasi database BANAFSHA Learning 2.0 sudah dijalankan sesuai panduan setup.");
                 return;
               }
-              setNotes([{ student_name: name, note: noteText.trim(), created_at: new Date().toISOString() }, ...notes]);
+              setNotes([{ student_id: student, student_name: name, note: noteText.trim(), created_at: new Date().toISOString() }, ...notes]);
               setNoteText("");
             }}
             className="rounded-full bg-primary px-5 py-2 font-bold text-primary-foreground disabled:opacity-50 print:hidden"
