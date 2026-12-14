@@ -266,10 +266,12 @@ export default function GeneratorPage() {
         const key = normalizeText(String(q.prompt || ""));
         if (q.status !== "READY") reject("status bukan READY");
         else if (q.needs_visual || q.needs_audio) reject("butuh gambar/suara");
-        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");\n        else if (String(q.explanation || q.explain || "").trim().length < 12) reject("pembahasan kosong/terlalu pendek");
+        else if (!isGoodQuestion({ id: "x", prompt: q.prompt, options_json: options, answer })) reject("bentuk soal rusak");
+        else if (String(q.explanation || q.explain || "").trim().length < 12) reject("pembahasan kosong/terlalu pendek");
         else if (normalizeText(String(q.recomputed_answer ?? "")) !== normalizeText(answer)) reject("hitung ulang berbeda");
         else if (subject === "Matematika" && checkMath(String(q.prompt), answer, maxNumber) !== "ok") reject("hitungan/batas angka salah");
-        else if (known.has(key)) reject("kembar dengan soal lama");\n        else if (!nearDuplicateIds.has("candidate-" + questionIndex)) reject("terlalu mirip dengan soal terbaru");
+        else if (known.has(key)) reject("kembar dengan soal lama");
+        else if (!nearDuplicateIds.has("candidate-" + questionIndex)) reject("terlalu mirip dengan soal terbaru");
         else {
           known.add(key);
           stage1.push({ ...q, options, answer });
