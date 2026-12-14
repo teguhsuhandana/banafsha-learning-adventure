@@ -29,6 +29,7 @@ export default function LatihanSetup() {
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [newStudentName, setNewStudentName] = useState("");
+  const [newStudentGrade, setNewStudentGrade] = useState("2");
   const [profileError, setProfileError] = useState("");
   const [profileLoading, setProfileLoading] = useState(true);
   const [subject, setSubject] = useState("Matematika");
@@ -85,7 +86,7 @@ export default function LatihanSetup() {
     }
     const { data, error } = await supabase
       .from("students")
-      .insert({ parent_id: authData.user.id, full_name: cleanName, grade_level: 2 })
+      .insert({ parent_id: authData.user.id, full_name: cleanName, grade_level: Number(newStudentGrade) })
       .select("id, full_name, grade_level")
       .single();
     if (error || !data) {
@@ -118,7 +119,7 @@ export default function LatihanSetup() {
     } catch {
       // Penyimpanan browser bersifat opsional.
     }
-    const params = new URLSearchParams({ subject, count: questionCount, student: selectedProfile.full_name, level, mode });
+    const params = new URLSearchParams({ subject, count: questionCount, student: selectedProfile.full_name, studentId: selectedProfile.id, level, mode });
     router.push("/analytics/quiz?" + params.toString());
   }
 
@@ -168,6 +169,14 @@ export default function LatihanSetup() {
           <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">Belum ada profil anak. Tambahkan profil terlebih dahulu untuk mulai belajar.</p>
         )}
         <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <select
+            aria-label="Kelas anak"
+            value={newStudentGrade}
+            onChange={(e) => setNewStudentGrade(e.target.value)}
+            className="rounded-2xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-900 outline-none focus:border-indigo-500"
+          >
+            {[2, 3, 4, 5, 6].map((grade) => <option key={grade} value={String(grade)}>Kelas {grade} SD</option>)}
+          </select>
           <input
             id="nama-anak-baru"
             type="text"
