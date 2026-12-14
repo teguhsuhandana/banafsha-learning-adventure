@@ -112,6 +112,50 @@ export function templateCap(count: number): number {
   return Math.min(6, Math.max(1, Math.floor(count / 5)));
 }
 
+/** Kategori bentuk berpikir yang diminta oleh soal; dipakai untuk meratakan variasi satu sesi. */
+export function questionFormKey(prompt: string): string {
+  const p = normalizeText(prompt);
+  if (/\\b(berapa|hitung|hasil dari|jumlah dari|selisih)\\b/.test(p)) return "hitung";
+  if (/\\b(cerita|membeli|membagikan|memiliki|tersisa|semula|kemudian)\\b/.test(p)) return "cerita";
+  if (/\\b(urutkan|urutan|sebelum|sesudah|paling besar|paling kecil|lebih besar|lebih kecil)\\b/.test(p)) return "banding-urut";
+  if (/\\b(lanjutkan|pola|berikutnya|selanjutnya)\\b/.test(p)) return "pola";
+  if (/\\b(bilangan yang hilang|angka yang hilang|kotak kosong|lengkapi)\\b/.test(p)) return "nilai-hilang";
+  if (/\\b(jika|mengapa|alasan|cara yang tepat|strategi)\\b/.test(p)) return "penalaran";
+  if (/\\b(jam|pukul|menit|hari|minggu|bulan|meter|sentimeter|kilogram|gram|liter|rupiah|kembalian)\\b/.test(p)) return "ukur-waktu-uang";
+  if (/\\b(bangun|sisi|sudut|segitiga|persegi|lingkaran|kubus|balok|pecahan|setengah|seperempat)\\b/.test(p)) return "geometri-konsep";
+  if (/\\b(pilih|manakah|tentukan|termasuk|kelompokkan|ciri)\\b/.test(p)) return "identifikasi";
+  return "pemahaman";
+}
+
+/** Maksimal soal dari bentuk berpikir yang sama dalam satu sesi. */
+export function questionFormCap(count: number): number {
+  return count <= 4 ? 2 : count <= 8 ? 3 : Math.max(3, Math.ceil(count * 0.3));
+}
+
+/**
+ * Buang duplikat sangat mirip meski angka/nama diganti.
+ * Ambang dibuat tinggi dan hanya untuk prompt dengan cukup banyak kata agar tidak
+ * menghapus soal pendek yang kebetulan memakai istilah materi yang sama.
+ */
+export function dedupeNearDuplicates<T extends PoolQuestion>(list: T[], threshold = 0.84): T[] {
+  const kept: T[] = [];
+  const stopWords = new Set(["yang", "dan", "atau", "dari", "pada", "dengan", "untuk", "adalah", "ini", "itu", "berapa", "apakah", "jika", "maka", "ke", "di", "sebuah", "ada"]);
+  for (const q of list) {
+    const words = normalizeText(String(q.prompt ?? "")).split(" ").filter((w) => w.length > 1 && !stopWords.has(w));
+    const unique = new Set(words);
+    if (unique.size < 6) { kept.push(q); continue; }
+    const duplicate = kept.some((prior) => {
+      const other = new Set(normalizeText(String(prior.prompt ?? "")).split(" ").filter((w) => w.length > 1 && !stopWords.has(w)));
+      if (other.size < 6) return false;
+      let overlap = 0;
+      unique.forEach((word) => { if (other.has(word)) overlap++; });
+      return overlap / (unique.size + other.size - overlap) >= threshold;
+    });
+    if (!duplicate) kept.push(q);
+  }
+  return kept;
+}
+
 /** Urutkan: soal yang paling jarang muncul didahulukan; soal yang sudah sering muncul "ditarik" ke belakang. */
 function leastExposedFirst<T extends PoolQuestion>(list: T[], exposure?: Map<string, number>): T[] {
   const shuffled = shuffle(list);
@@ -171,18 +215,23 @@ export function pickFresh<T extends PoolQuestion>(
 
   const cap = templateCap(count);
   const used = new Map<string, number>();
+  const usedForms = new Map<string, number>();
+  const formCap = questionFormCap(count);
   const picked: T[] = [];
   const skipped: T[] = [];
   while (picked.length < count && queues.some((g) => g.length > 0)) {
     for (const group of queues) {
       const next = group.shift();
       if (!next) continue;
-      const tpl = templateKey(String(next.prompt ?? ""));
-      if ((used.get(tpl) ?? 0) >= cap) {
+      const prompt = String(next.prompt ?? "");
+      const tpl = templateKey(prompt);
+      const form = questionFormKey(prompt);
+      if ((used.get(tpl) ?? 0) >= cap || (usedForms.get(form) ?? 0) >= formCap) {
         skipped.push(next);
         continue;
       }
       used.set(tpl, (used.get(tpl) ?? 0) + 1);
+      usedForms.set(form, (usedForms.get(form) ?? 0) + 1);
       picked.push(next);
       if (picked.length >= count) break;
     }
@@ -253,6 +302,12 @@ export function pickAdaptive<T extends PoolQuestion>(
   const cap = templateCap(count);
   const usedTpl = new Map<string, number>();
   due.forEach((q) => usedTpl.set(templateKey(String(q.prompt ?? "")), (usedTpl.get(templateKey(String(q.prompt ?? ""))) ?? 0) + 1));
+  const usedForms = new Map<string, number>();
+  due.forEach((q) => {
+    const form = questionFormKey(String(q.prompt ?? ""));
+    usedForms.set(form, (usedForms.get(form) ?? 0) + 1);
+  });
+  const formCap = questionFormCap(count);
   const perSkill = new Map<string, number>();
   due.forEach((q) => perSkill.set(String(q.skill_id ?? "-"), (perSkill.get(String(q.skill_id ?? "-")) ?? 0) + 1));
 
@@ -260,9 +315,11 @@ export function pickAdaptive<T extends PoolQuestion>(
     const weights = left.map((q) => {
       const skill = String(q.skill_id ?? "-");
       const base = opts.skillWeights[skill] ?? 2;
-      const tplPenalty = (usedTpl.get(templateKey(String(q.prompt ?? ""))) ?? 0) >= cap ? 0.02 : 1;
+      const prompt = String(q.prompt ?? "");
+      const tplPenalty = (usedTpl.get(templateKey(prompt)) ?? 0) >= cap ? 0.02 : 1;
+      const formPenalty = (usedForms.get(questionFormKey(prompt)) ?? 0) >= formCap ? 0.08 : 1;
       const seenBefore = 1 + 0.7 * (opts.exposure?.get(q.id) ?? 0);
-      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty) / ((1 + (perSkill.get(skill) ?? 0)) * seenBefore));
+      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty * formPenalty) / ((1 + (perSkill.get(skill) ?? 0)) * seenBefore));
     });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     let idx = 0;
@@ -273,8 +330,11 @@ export function pickAdaptive<T extends PoolQuestion>(
     const chosen = left[idx];
     picked.push(chosen);
     perSkill.set(String(chosen.skill_id ?? "-"), (perSkill.get(String(chosen.skill_id ?? "-")) ?? 0) + 1);
-    const tk = templateKey(String(chosen.prompt ?? ""));
+    const prompt = String(chosen.prompt ?? "");
+    const tk = templateKey(prompt);
     usedTpl.set(tk, (usedTpl.get(tk) ?? 0) + 1);
+    const form = questionFormKey(prompt);
+    usedForms.set(form, (usedForms.get(form) ?? 0) + 1);
     left.splice(idx, 1);
   }
   return { picked: shuffle(picked), seen: [...seen, ...picked.map((q) => q.id)].slice(-3000) };
