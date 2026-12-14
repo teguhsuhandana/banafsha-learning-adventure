@@ -71,3 +71,33 @@ create policy "parents delete own learning material files" on storage.objects
     bucket_id = 'learning-materials'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
+
+-- Parent-owned custom subjects/topics. They do not alter the shared curriculum catalogue.
+create table if not exists public.custom_learning_topics (
+  id text primary key,
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  subject text not null check (length(trim(subject)) between 1 and 80),
+  name text not null check (length(trim(name)) between 1 and 160),
+  grade_level smallint not null default 2 check (grade_level between 1 and 12),
+  created_at timestamptz not null default now(),
+  unique (owner_id, subject, name)
+);
+create index if not exists custom_learning_topics_owner_idx
+  on public.custom_learning_topics(owner_id, subject, created_at desc);
+alter table public.custom_learning_topics enable row level security;
+drop policy if exists "parents read own custom topics" on public.custom_learning_topics;
+create policy "parents read own custom topics" on public.custom_learning_topics
+  for select to authenticated using (owner_id = (select auth.uid()));
+drop policy if exists "parents add own custom topics" on public.custom_learning_topics;
+create policy "parents add own custom topics" on public.custom_learning_topics
+  for insert to authenticated with check (owner_id = (select auth.uid()));
+drop policy if exists "parents update own custom topics" on public.custom_learning_topics;
+create policy "parents update own custom topics" on public.custom_learning_topics
+  for update to authenticated using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+drop policy if exists "parents delete own custom topics" on public.custom_learning_topics;
+create policy "parents delete own custom topics" on public.custom_learning_topics
+  for delete to authenticated using (owner_id = (select auth.uid()));
+
+grant select, insert, update, delete on public.material_sources to authenticated;
+grant select, insert, update, delete on public.custom_learning_topics to authenticated;
