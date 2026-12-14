@@ -84,6 +84,7 @@ function QuizContent() {
           const generated = makeMixed(kinds, limitCount - pool.length, existing, skillFilter).filter((q) =>
             isGoodQuestion({
               id: "AUTO-CHECK",
+              subject: subjectFilter,
               skill_id: q.skill_id,
               prompt: q.prompt,
               options_json: q.options,
@@ -154,7 +155,7 @@ function QuizContent() {
               const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
                 if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
                 if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
-                const candidate = { id: "AI-CHECK", prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || "") };
+                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || "") };
                 if (!isGoodQuestion(candidate)) return false;
                 if (subjectFilter === "Matematika" && checkMath(candidate.prompt, candidate.answer, maxNumber) !== "ok") return false;
                 return true;
