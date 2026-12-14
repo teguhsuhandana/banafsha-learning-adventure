@@ -7,7 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
-import { isQuestionAllowedForPath } from "@/lib/curriculum";
+import { isQuestionAllowedForPath, isSkillAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
@@ -59,6 +59,12 @@ function QuizContent() {
     async function fetchQuestions() {
       setLoading(true);
       setLoadError("");
+      if (skillFilter && !isSkillAllowedForPath(skillFilter, level)) {
+        setLoadError("Keterampilan ini berada di jalur berbeda. Silakan pilih jalur yang sesuai di menu belajar.");
+        setQuestions([]);
+        setLoading(false);
+        return;
+      }
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
       const all: any[] = [];
       for (let from = 0; from < 20000; from += 1000) {
@@ -73,7 +79,7 @@ function QuizContent() {
       }
 
       // Hanya soal yang lolos pemeriksaan mutu boleh dimainkan. Soal rusak tidak menjadi fallback.
-      let pool = dedupeByPrompt(all.filter(isGoodQuestion));
+      let pool = dedupeByPrompt(all.filter(isGoodQuestion)).filter((q) => isQuestionAllowedForPath(q, level));
 
       // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.

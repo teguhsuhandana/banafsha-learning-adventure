@@ -60,7 +60,7 @@ export function isQuestionWithinRegisteredCoreScope(question: {
       ? 20
       : null;
   if (maximum === null) return true;
-  const numbers = (String(question.prompt ?? "") + " " + String(question.answer ?? "")).match(/\\d+/g) ?? [];
+  const numbers = (String(question.prompt ?? "") + " " + String(question.answer ?? "")).match(/\d+/g) ?? [];
   return numbers.every((value) => Number(value) <= maximum);
 }
 
