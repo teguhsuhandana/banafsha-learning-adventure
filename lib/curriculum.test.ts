@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curriculumPathForSkill, getCurriculumBand, isSkillAllowedForPath, normalizeCurriculumPath } from "./curriculum";
+import { curriculumPathForSkill, getCurriculumBand, isQuestionAllowedForPath, isSkillAllowedForPath, normalizeCurriculumPath } from "./curriculum";
 
 describe("curriculum path guard", () => {
   it("separates Grade 2 core skills from enrichment skills", () => {
@@ -18,6 +18,13 @@ describe("curriculum path guard", () => {
     expect(isSkillAllowedForPath("MTH-04", "buku")).toBe(true);
     expect(isSkillAllowedForPath("MTH-I01", "buku")).toBe(false);
   });
+  it("blocks legacy advanced number ranges stored under core Math skills", () => {
+    expect(isQuestionAllowedForPath({ skill_id: "MTH-02", subject: "Matematika", prompt: "Pada bilangan 921, angka ratusan adalah apa?" }, "inti")).toBe(false);
+    expect(isQuestionAllowedForPath({ skill_id: "MTH-03", subject: "Matematika", prompt: "Urutkan bilangan 32, 75, dan 48." }, "semua")).toBe(false);
+    expect(isQuestionAllowedForPath({ skill_id: "MTH-04", subject: "Matematika", prompt: "18 + 2 = ?" }, "inti")).toBe(true);
+    expect(isQuestionAllowedForPath({ skill_id: "MTH-I01", subject: "Matematika", prompt: "Nilai tempat 921." }, "pengayaan")).toBe(true);
+  });
+
   it("does not silently classify unknown or family-added skills as core", () => {
     expect(getCurriculumBand("CUSTOM-123")).toBe("tambahan");
     expect(getCurriculumBand("UNKNOWN-01")).toBe("belum-diklasifikasi");

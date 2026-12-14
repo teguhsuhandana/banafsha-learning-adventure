@@ -41,6 +41,37 @@ export function isSkillAllowedForPath(skillId: string | null | undefined, reques
   return path === "inti" ? band === "inti" : band === "pengayaan";
 }
 
+/**
+ * A small legacy-bank quality guard. Earlier generated questions sometimes carried
+ * bridge-level number ranges under a core skill ID; they must not appear in a core
+ * or mixed session until they are reviewed and assigned to the correct skill.
+ */
+export function isQuestionWithinRegisteredCoreScope(question: {
+  skill_id?: string | null;
+  subject?: string | null;
+  prompt?: string | null;
+  answer?: string | null;
+}): boolean {
+  if (question.subject !== "Matematika") return true;
+  const id = String(question.skill_id ?? "");
+  const maximum = ["MTH-01", "MTH-02", "MTH-03"].includes(id)
+    ? 50
+    : ["MTH-04", "MTH-06"].includes(id)
+      ? 20
+      : null;
+  if (maximum === null) return true;
+  const numbers = (String(question.prompt ?? "") + " " + String(question.answer ?? "")).match(/\\d+/g) ?? [];
+  return numbers.every((value) => Number(value) <= maximum);
+}
+
+export function isQuestionAllowedForPath(
+  question: { skill_id?: string | null; subject?: string | null; prompt?: string | null; answer?: string | null },
+  requestedPath: string | null | undefined,
+): boolean {
+  return isQuestionWithinRegisteredCoreScope(question) &&
+    isSkillAllowedForPath(question.skill_id, requestedPath);
+}
+
 export function curriculumPathForSkill(skillId: string | null | undefined): CurriculumPath {
   const band = getCurriculumBand(skillId);
   if (band === "inti") return "inti";

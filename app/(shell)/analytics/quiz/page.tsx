@@ -7,7 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
 import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
-import { isSkillAllowedForPath } from "@/lib/curriculum";
+import { isQuestionAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
@@ -189,7 +189,7 @@ function QuizContent() {
 
       // Strict curriculum path across all subjects. Never fill an empty core pool
       // with enrichment questions: children should see a clear empty-state instead.
-      pool = pool.filter((q) => isSkillAllowedForPath(q.skill_id, level));
+      pool = pool.filter((q) => isQuestionAllowedForPath(q, level));
 
       // Soal yang ditandai "aneh" tidak dipakai lagi.
       const flagRes = await supabase.from("question_flags").select("question_id").limit(5000);

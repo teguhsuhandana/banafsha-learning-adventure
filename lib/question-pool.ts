@@ -1,7 +1,7 @@
 // Pemilihan soal dan pemeriksaan kualitas untuk anak SD kelas 2.
 // Dipakai oleh halaman Kuis (agar soal tidak berulang) dan Generator AI (agar soal baru bermutu).
 
-import { getCurriculumBand } from "./curriculum";
+import { isQuestionAllowedForPath } from "./curriculum";
 
 export type PoolQuestion = {
   id: string;
@@ -257,7 +257,7 @@ export function pickFresh<T extends PoolQuestion>(
 
 /** Soal tambah/kurang yang angkanya melebihi 20 (buku Matematika Kelas II Bab 2 hanya sampai 20). */
 export function isBeyondBook(q: PoolQuestion): boolean {
-  return getCurriculumBand(String(q.skill_id ?? "")) !== "inti";
+  return !isQuestionAllowedForPath(q, "inti");
 }
 
 export type AdaptiveOptions = {
