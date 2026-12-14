@@ -28,11 +28,13 @@ function parseExtraction(raw: string): { title?: string; extracted_text: string;
   try {
     const parsed = JSON.parse(cleaned);
     const extracted = String(parsed.extracted_text ?? parsed.text ?? "").trim();
+    const notes = Array.isArray(parsed.notes) ? parsed.notes.map((x: unknown) => String(x).slice(0, 300)).slice(0, 20) : [];
+    if (extracted.length > MAX_EXTRACTED_CHARS) notes.push("Isi sumber melebihi batas 30.000 karakter dan terpotong. Unggah per bab/bagian agar semua materi dapat dibaca.");
     return {
       title: typeof parsed.title === "string" ? parsed.title.slice(0, 200) : undefined,
       extracted_text: extracted.slice(0, MAX_EXTRACTED_CHARS),
       page_count: Number.isInteger(parsed.page_count) && parsed.page_count > 0 ? Math.min(parsed.page_count, 2000) : undefined,
-      notes: Array.isArray(parsed.notes) ? parsed.notes.map((x: unknown) => String(x).slice(0, 300)).slice(0, 20) : [],
+      notes: notes.slice(0, 20),
     };
   } catch {
     return { extracted_text: raw.trim().slice(0, MAX_EXTRACTED_CHARS), notes: ["Hasil pembacaan tidak berbentuk JSON standar; mohon periksa teks secara manual."] };
