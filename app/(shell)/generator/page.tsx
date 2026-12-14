@@ -58,7 +58,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; bySubject: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");\n  const [newSubject, setNewSubject] = useState("");\n  const [newTopic, setNewTopic] = useState("");\n  const [topicBusy, setTopicBusy] = useState(false);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -66,9 +66,15 @@ export default function GeneratorPage() {
       const requestedSubject = params.get("subject");
       const requestedSkill = params.get("skill");
       const { data } = await supabase.from("skills").select("*").order("skill_id", { ascending: true });
-      if (data && data.length > 0) {
-        setSkills(data);
-        const chosen = data.find((s: any) => s.skill_id === requestedSkill) || data.find((s: any) => s.subject === requestedSubject) || data[0];
+      const { data: customData } = await supabase.from("custom_learning_topics").select("*").order("created_at", { ascending: false });
+      const custom = (customData || []).map((item: any) => ({
+        skill_id: item.id, subject: item.subject, domain: "Materi tambahan",
+        name: item.name, grade_level: item.grade_level, is_custom: true,
+      }));
+      const catalogue = [...(data || []), ...custom];
+      if (catalogue.length > 0) {
+        setSkills(catalogue);
+        const chosen = catalogue.find((s: any) => s.skill_id === requestedSkill) || catalogue.find((s: any) => s.subject === requestedSubject) || catalogue[0];
         setSubject(chosen.subject);
         setSkillCode(chosen.skill_id);
       }
@@ -106,6 +112,37 @@ export default function GeneratorPage() {
   }, [skillCode, logs.length]);
 
   const log = (line: string) => setLogs((prev) => [...prev, line]);
+  const addCustomTopic = async () => {
+    const subjectName = newSubject.trim() || subject.trim();
+    const topicName = newTopic.trim();
+    if (!subjectName || !topicName) {
+      alert("Isi nama mata pelajaran dan nama materi/topik.");
+      return;
+    }
+    if (subjectName.length > 80 || topicName.length > 160) {
+      alert("Nama mata pelajaran maksimal 80 karakter dan topik maksimal 160 karakter.");
+      return;
+    }
+    setTopicBusy(true);
+    const id = "CUSTOM-" + crypto.randomUUID();
+    const { data, error } = await supabase.from("custom_learning_topics")
+      .insert({ id, subject: subjectName, name: topicName, grade_level: 2 })
+      .select("*").single();
+    if (error) {
+      log("❌ Gagal menambahkan materi: " + error.message + ". Pastikan migrasi perpustakaan materi sudah diterapkan.");
+    } else {
+      const item = { skill_id: data.id, subject: data.subject, domain: "Materi tambahan", name: data.name, grade_level: data.grade_level, is_custom: true };
+      setSkills((prev) => [...prev, item]);
+      setSubject(data.subject);
+      setSkillCode(data.id);
+      setBabId("");
+      setNewSubject("");
+      setNewTopic("");
+      log("✅ Materi baru ditambahkan: " + data.subject + " — " + data.name + ".");
+    }
+    setTopicBusy(false);
+  };
+
 
   const info = MATERI[skillCode];
   const subjectScopes = scopesFor(subject);
@@ -447,6 +484,25 @@ export default function GeneratorPage() {
             </select>
           </div>
         </div>
+
+        <details className="rounded-2xl border bg-muted/40 p-4">
+          <summary className="cursor-pointer font-bold">＋ Tambah mata pelajaran atau materi baru</summary>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-sm font-semibold">Mata pelajaran</label>
+              <input value={newSubject} onChange={(e) => setNewSubject(e.target.value)} placeholder={subject || "Contoh: IPA, Seni Budaya, IPS"} className="w-full rounded-xl border bg-background p-3 text-sm" maxLength={80} />
+              <p className="text-xs text-muted-foreground">Kosongkan untuk memakai mapel yang sedang dipilih.</p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-sm font-semibold">Nama materi / topik</label>
+              <input value={newTopic} onChange={(e) => setNewTopic(e.target.value)} placeholder="Contoh: Bagian tubuh tumbuhan" className="w-full rounded-xl border bg-background p-3 text-sm" maxLength={160} />
+            </div>
+          </div>
+          <button onClick={addCustomTopic} disabled={topicBusy || !newTopic.trim()} className="mt-3 w-full rounded-full bg-secondary py-3 font-bold text-secondary-foreground disabled:opacity-50">
+            {topicBusy ? "Menyimpan..." : "Simpan materi baru"}
+          </button>
+          <p className="mt-2 text-xs text-muted-foreground">Materi tambahan ini khusus akun orang tua. Setelah dibuat, pilih atau unggah sumber materi untuk mengisi cakupan belajar dan membuat soal.</p>
+        </details>
 
         {needsBab && (
           <div className="space-y-1">
