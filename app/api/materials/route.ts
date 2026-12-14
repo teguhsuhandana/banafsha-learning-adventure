@@ -65,7 +65,15 @@ async function summarizeMaterial(apiKey: string, subject: string, title: string,
   const payload = await response.json();
   const raw = (payload?.candidates?.[0]?.content?.parts ?? []).map((part: { text?: string }) => part.text ?? "").join("").trim();
   const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  const parsed = JSON.parse(cleaned);
+  let parsed: any;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return {
+      summary: "AI belum berhasil menyusun ringkasan terstruktur. Teks sumber tetap tersimpan; mohon periksa isi lengkap dan coba unggah ulang bila perlu.",
+      outline: [], learning_objectives: [], key_concepts: [], definitions: [], examples: [],
+    };
+  }
   const arr = (value: unknown, max: number) => Array.isArray(value) ? value.slice(0, max) : [];
   const outline: MaterialOutlineItem[] = arr(parsed.outline, 20).map((item: any) => ({
     heading: String(item?.heading ?? "").slice(0, 180),
@@ -73,7 +81,7 @@ async function summarizeMaterial(apiKey: string, subject: string, title: string,
     ...(item?.page_reference ? { page_reference: String(item.page_reference).slice(0, 80) } : {}),
   })).filter((item: MaterialOutlineItem) => item.heading && item.summary);
   return {
-    summary: String(parsed.summary ?? "").trim().slice(0, 6000),
+    summary: String(parsed.summary ?? "").trim().slice(0, 6000) || "Ringkasan belum tersedia. Periksa teks sumber sebelum menyetujui.",
     outline,
     learning_objectives: arr(parsed.learning_objectives, 8).map((x: unknown) => String(x).slice(0, 500)),
     key_concepts: arr(parsed.key_concepts, 15).map((x: unknown) => String(x).slice(0, 300)),
@@ -201,7 +209,7 @@ export async function POST(req: Request) {
 
     if (extractedText.length < 80) notes.push("Hasil ekstraksi sangat singkat. Pastikan semua halaman dan isi materi sudah terbaca.");
     const learningGuide = await summarizeMaterial(apiKey, subject, title, extractedText);
-    if (learningGuide.summary.length < 80) notes.push("Ringkasan belajar belum cukup lengkap; periksa isi hasil ekstraksi secara manual.");
+    if (learningGuide.summary.length < 80 || learningGuide.outline.length === 0) notes.push("Ringkasan/peta isi otomatis belum lengkap; periksa isi hasil ekstraksi secara manual sebelum menyetujui.");
     const { data: saved, error: insertError } = await supabase.from("material_sources").insert({
       owner_id: authData.user.id,
       subject,
