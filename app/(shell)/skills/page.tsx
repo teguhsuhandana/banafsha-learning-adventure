@@ -6,6 +6,7 @@ import { BookOpen, Loader2, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { SubjectIcon } from "@/components/kid/subject-icon";
 import { computeMastery, LEVEL_INFO, type ResultRow } from "@/lib/mastery";
+import { resolveActiveStudent } from "@/lib/active-student";
 import { curriculumBandLabel, getCurriculumBand, type CurriculumPath } from "@/lib/curriculum";
 
 const KID_COLORS = [
@@ -27,7 +28,8 @@ export default function SkillsPage() {
   const [skills, setSkills] = useState<SkillRow[]>([]);
   const [pathFilter, setPathFilter] = useState<CurriculumPath>("inti");
   const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
-  const [studentName, setStudentName] = useState("Banafsha");
+  const [studentName, setStudentName] = useState("");
+  const [studentId, setStudentId] = useState("");
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState("");
 
@@ -38,13 +40,18 @@ export default function SkillsPage() {
       setLoading(true);
       const requestedSubject = new URLSearchParams(window.location.search).get("subject");
       if (active) setSubjectFilter(requestedSubject);
-      let child = "Banafsha";
-      try {
-        child = localStorage.getItem("banafsha-active-student") || "Banafsha";
-      } catch {
-        // Progress can still be read using the default child profile.
+      const child = await resolveActiveStudent(supabase);
+      if (!child) {
+        if (active) {
+          setErrorText("Pilih profil anak terlebih dahulu melalui menu Latihan Interaktif.");
+          setLoading(false);
+        }
+        return;
       }
-      if (active) setStudentName(child);
+      if (active) {
+        setStudentName(child.full_name);
+        setStudentId(child.id);
+      }
 
       const [{ data: skillData, error: skillError }, { data: resultData, error: resultError }] = await Promise.all([
         supabase.from("skills")
@@ -52,8 +59,8 @@ export default function SkillsPage() {
           .order("subject")
           .order("skill_id"),
         supabase.from("question_results")
-          .select("student_name, subject, skill_id, question_id, is_correct, created_at")
-          .eq("student_name", child)
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .eq("student_id", child.id)
           .order("created_at", { ascending: false })
           .limit(5000),
       ]);
@@ -167,6 +174,7 @@ export default function SkillsPage() {
                     skill: skill.skill_id,
                     subject: skill.subject,
                     student: studentName,
+                    studentId,
                   }).toString();
                   return (
                     <li key={skill.skill_id} className="rounded-2xl border bg-background p-3">
