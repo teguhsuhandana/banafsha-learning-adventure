@@ -82,6 +82,38 @@ describe("Question variety and similarity quality control", () => {
 });
 
 
+describe("short-answer assessment support", () => {
+  it("accepts short-answer items without multiple-choice options", () => {
+    expect(isGoodQuestion({
+      id: "short-math-1",
+      subject: "Matematika",
+      q_type: "SHORT_ANSWER",
+      prompt: "Berapa hasil dari 8 ditambah 5?",
+      options_json: [],
+      answer: "13",
+    })).toBe(true);
+  });
+
+  it("rejects short-answer items that still contain choice options or have no key", () => {
+    expect(isGoodQuestion({
+      id: "short-math-2",
+      subject: "Matematika",
+      q_type: "SHORT_ANSWER",
+      prompt: "Berapa hasil dari 8 ditambah 5?",
+      options_json: ["12", "13", "14"],
+      answer: "13",
+    })).toBe(false);
+    expect(isGoodQuestion({
+      id: "short-math-3",
+      subject: "Matematika",
+      q_type: "SHORT_ANSWER",
+      prompt: "Berapa hasil dari 8 ditambah 5?",
+      options_json: [],
+      answer: "",
+    })).toBe(false);
+  });
+});
+
 describe("external media reference quality gate", () => {
   it("rejects questions that explicitly require unavailable pictures, tables, or audio", () => {
     expect(needsVisualOrAudio("Perhatikan gambar berikut untuk menjawab soal.")).toBe(true);
