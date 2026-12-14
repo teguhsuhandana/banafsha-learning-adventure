@@ -145,6 +145,8 @@ export default function GeneratorPage() {
       setSubject(data.subject);
       setSkillCode(data.id);
       setBabId("");
+      setExtraText("");
+      setSelectedMaterialId(null);
       setNewSubject("");
       setNewTopic("");
       log("✅ Materi baru ditambahkan: " + data.subject + " — " + data.name + ".");
@@ -351,19 +353,24 @@ export default function GeneratorPage() {
       }).length;
       const exactDuplicateIds = new Set<string>();
       const exactPromptRows = new Map<string, string[]>();
+      const rowsBySubject = new Map<string, any[]>();
       for (const q of rows) {
-        const key = normalizeText(String(q.prompt || ""));
-        if (key) exactPromptRows.set(key, [...(exactPromptRows.get(key) || []), String(q.id)]);
+        const subjectKey = String(q.subject || "Tanpa mapel");
+        const key = subjectKey + "|" + normalizeText(String(q.prompt || ""));
+        if (normalizeText(String(q.prompt || ""))) exactPromptRows.set(key, [...(exactPromptRows.get(key) || []), String(q.id)]);
+        rowsBySubject.set(subjectKey, [...(rowsBySubject.get(subjectKey) || []), q]);
       }
       for (const ids of exactPromptRows.values()) ids.slice(1).forEach((id) => exactDuplicateIds.add(id));
       const exactDuplicates = exactDuplicateIds.size;
-      // Approximate near-duplicate scan in bounded chronological windows to avoid quadratic work on the entire bank.
+      // Approximate near-duplicate scan within the same subject and bounded chronological windows.
       const nearDuplicateIds = new Set<string>();
       const windowSize = 250;
-      for (let from = 0; from < rows.length; from += windowSize) {
-        const window = rows.slice(Math.max(0, from - 20), Math.min(rows.length, from + windowSize));
-        const keptIds = new Set(dedupeNearDuplicates(window).map((q) => String(q.id)));
-        window.forEach((q) => { if (!keptIds.has(String(q.id))) nearDuplicateIds.add(String(q.id)); });
+      for (const subjectRows of rowsBySubject.values()) {
+        for (let from = 0; from < subjectRows.length; from += windowSize) {
+          const window = subjectRows.slice(Math.max(0, from - 20), Math.min(subjectRows.length, from + windowSize));
+          const keptIds = new Set(dedupeNearDuplicates(window).map((q) => String(q.id)));
+          window.forEach((q) => { if (!keptIds.has(String(q.id))) nearDuplicateIds.add(String(q.id)); });
+        }
       }
       const nearDuplicates = nearDuplicateIds.size;
       const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
@@ -531,7 +538,7 @@ export default function GeneratorPage() {
           </div>
           <div className="space-y-1">
             <label className="text-sm font-bold">Materi</label>
-            <select value={skillCode} onChange={(e) => { setSkillCode(e.target.value); setSelectedMaterialId(null); }} className="w-full rounded-2xl border bg-card p-3">
+            <select value={skillCode} onChange={(e) => { setSkillCode(e.target.value); setBabId(""); setExtraText(""); setSelectedMaterialId(null); }} className="w-full rounded-2xl border bg-card p-3">
               {skillsOfSubject.map((s) => (
                 <option key={s.skill_id} value={s.skill_id}>
                   {s.name}{MATERI[s.skill_id]?.beyondBook ? " (pengayaan)" : ""}
@@ -709,7 +716,7 @@ export default function GeneratorPage() {
           <h2 className="text-xl font-bold">🔎 Audit Seluruh Bank Soal</h2>
           <p className="mt-1 text-sm text-muted-foreground">Pindai seluruh bank soal lintas mata pelajaran. Audit hanya membaca data; tidak menghapus atau mengubah soal.</p>
         </div>
-        <button onClick={runBankAudit} disabled={auditBusy || !skillCode} className="w-full rounded-full bg-amber-100 py-3 font-bold text-amber-900 disabled:opacity-50">
+        <button onClick={runBankAudit} disabled={auditBusy} className="w-full rounded-full bg-amber-100 py-3 font-bold text-amber-900 disabled:opacity-50">
           {auditBusy ? "Sedang mengaudit seluruh bank..." : "Jalankan audit seluruh bank soal"}
         </button>
         {auditResult && (
