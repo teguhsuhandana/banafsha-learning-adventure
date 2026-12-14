@@ -13,7 +13,7 @@ export type ResultRow = {
 export type Level = "baru" | "perlu" | "berkembang" | "dikuasai";
 
 export const LEVEL_INFO: Record<Level, { label: string; emoji: string; tone: string; color: string; meaning: string }> = {
-  dikuasai: { label: "Dikuasai", emoji: "🌟", tone: "bg-green-100 text-green-700", color: "var(--kid-green)", meaning: "10 soal terakhir benar 85% atau lebih, minimal 10 soal dijawab, dan dikerjakan di 2 hari berbeda." },
+  dikuasai: { label: "Dikuasai", emoji: "🌟", tone: "bg-green-100 text-green-700", color: "var(--kid-green)", meaning: "10 jawaban terakhir benar 85% atau lebih, minimal 10 jawaban, dan 10 jawaban terakhir tersebar di 2 hari berbeda." },
   berkembang: { label: "Berkembang", emoji: "🚀", tone: "bg-amber-100 text-amber-700", color: "var(--kid-yellow)", meaning: "10 soal terakhir benar 70% sampai 84%, atau belum cukup bukti untuk disebut dikuasai." },
   perlu: { label: "Perlu pendalaman", emoji: "💪", tone: "bg-rose-100 text-rose-700", color: "var(--kid-pink)", meaning: "10 soal terakhir benar kurang dari 70%. Perlu diulang dan didampingi." },
   baru: { label: "Baru mulai", emoji: "🌱", tone: "bg-muted text-muted-foreground", color: "var(--kid-blue)", meaning: "Baru menjawab kurang dari 5 soal. Belum cukup data untuk menilai." },
@@ -71,10 +71,11 @@ export function computeMastery(rows: ResultRow[], now: Date = new Date()): Skill
       byDay.set(k, [...(byDay.get(k) ?? []), r]);
     }
     const days = byDay.size;
+    const recentDays = new Set(recent.map((r) => dayKey(new Date(r.created_at)))).size;
 
     let level: Level;
     if (total < 5) level = "baru";
-    else if (recentAccuracy >= 85 && total >= 10 && days >= 2) level = "dikuasai";
+    else if (recentAccuracy >= 85 && recent.length >= 10 && recentDays >= 2) level = "dikuasai";
     else if (recentAccuracy >= 70) level = "berkembang";
     else level = "perlu";
 
