@@ -26,6 +26,9 @@ describe("subject-specific language and question variety", () => {
     expect(SYSTEM_V3).toContain('Jika mata pelajaran adalah "Matematika"');
     expect(english).toContain('mata pelajaran "English"');
     expect(math).toContain('mata pelajaran "Matematika"');
+    expect(english).toContain("terjemahan atau bantuan Bahasa Indonesia");
+    expect(math).toContain("gunakan Bahasa Indonesia saja");
+    expect(math).toContain("Jangan menambahkan kalimat atau terjemahan Bahasa Inggris");
   });
 
   it("sets a concrete minimum variety target for a ten-question batch", () => {
