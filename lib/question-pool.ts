@@ -137,7 +137,7 @@ export function questionFormCap(count: number): number {
  * Ambang dibuat tinggi dan hanya untuk prompt dengan cukup banyak kata agar tidak
  * menghapus soal pendek yang kebetulan memakai istilah materi yang sama.
  */
-export function dedupeNearDuplicates<T extends PoolQuestion>(list: T[], threshold = 0.84): T[] {
+export function dedupeNearDuplicates<T extends PoolQuestion>(list: T[], threshold = 0.78): T[] {
   const kept: T[] = [];
   const stopWords = new Set(["yang", "dan", "atau", "dari", "pada", "dengan", "untuk", "adalah", "ini", "itu", "berapa", "apakah", "jika", "maka", "ke", "di", "sebuah", "ada"]);
   for (const q of list) {
