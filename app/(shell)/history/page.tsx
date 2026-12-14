@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { HowToRead, LearningJournal, MasteryMap } from "@/components/kid/mastery-panels";
+import { computeMastery, LEVEL_INFO } from "@/lib/mastery";
+import Link from "next/link";
 import type { ResultRow } from "@/lib/mastery";
 import { AlertCircle, CheckCircle2, History } from "lucide-react";
 
@@ -57,6 +59,12 @@ export default function HistoryPage() {
 
   const students = [...new Set(results.map((x) => x.student_name))];
   const shown = student ? results.filter((x) => x.student_name === student) : results;
+  const recommendations = computeMastery(shown)
+    .sort((a, b) => {
+      const rank = (m: typeof a) => m.level === "perlu" ? 0 : m.dueNow ? 1 : m.level === "berkembang" ? 2 : m.level === "baru" ? 3 : 4;
+      return rank(a) - rank(b) || a.recentAccuracy - b.recentAccuracy;
+    })
+    .slice(0, 3);
 
   if (loading) return <div className="p-8 text-center mt-10">Memuat riwayat...</div>;
 
@@ -68,6 +76,30 @@ export default function HistoryPage() {
         {loadError && <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Ada masalah saat memuat data: {loadError}</p>}
       </div>
 
+      {recommendations.length > 0 && (
+        <section className="rounded-3xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-sky-50 p-5 space-y-3">
+          <div>
+            <h2 className="text-xl font-black text-indigo-950">🧭 Saran Petualangan Berikutnya</h2>
+            <p className="mt-1 text-sm text-indigo-800">Saran dibuat dari hasil latihan. Tidak ada batas waktu atau hukuman jika jawaban salah.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {recommendations.map((m) => {
+              const info = LEVEL_INFO[m.level];
+              const label = skillNames[m.skillId] || m.skillId;
+              const reason = m.level === "perlu" ? "Perlu latihan tambahan" : m.dueNow ? "Waktunya mengulang" : m.level === "baru" ? "Mulai kenali materi" : "Lanjutkan latihan";
+              const href = "/analytics/quiz?subject=" + encodeURIComponent(m.subject) + "&skill=" + encodeURIComponent(m.skillId) + "&count=10&student=" + encodeURIComponent(student || "Banafsha") + "&level=buku&mode=pintar";
+              return (
+                <article key={m.subject + m.skillId} className="rounded-2xl border border-indigo-100 bg-white p-4">
+                  <p className="text-xs font-bold text-indigo-700">{m.subject}</p>
+                  <h3 className="mt-1 font-bold text-slate-900">{label}</h3>
+                  <p className="mt-2 text-sm text-slate-600">{info.emoji} {reason} · {m.recentAccuracy}% dari {m.recentCount} soal terakhir</p>
+                  <Link href={href} className="mt-3 inline-flex w-full justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white">Mulai latihan santai →</Link>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
           <h2 className="text-xl font-bold text-foreground">🧭 Peta Materi per Mapel</h2>
