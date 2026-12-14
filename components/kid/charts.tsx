@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 export const colorOf = (pct: number) => (pct >= 85 ? "var(--kid-green)" : pct >= 70 ? "var(--kid-yellow)" : "var(--kid-pink)");
 
 export function ScoreLegend() {
@@ -13,7 +15,7 @@ export function ScoreLegend() {
   );
 }
 
-export type Bar = { label: string; sub?: string; pct: number; note: string };
+export type Bar = { label: string; sub?: ReactNode; pct: number; note: string };
 
 /** Diagram batang dengan sumbu 0-100% dan garis target 80%. Menyentuh batang menampilkan rincian. */
 export function ScoreBars({ items, target = 80 }: { items: Bar[]; target?: number }) {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { SubjectIcon } from "@/components/kid/subject-icon";
 
 const KID_COLORS = [
   "var(--kid-pink)",
@@ -13,26 +14,6 @@ const KID_COLORS = [
   "var(--kid-purple)",
   "var(--kid-orange)",
 ];
-
-const SUBJECT_EMOJI: Record<string, string> = {
-  Matematika: "🔢",
-  "Bahasa Indonesia": "📖",
-  English: "🔤",
-  IPAS: "🔬",
-  "Pendidikan Pancasila": "🦅",
-  "Seni & Budaya": "🎨",
-};
-
-const SUBJECT_ICON: Record<string, string> = {
-  Matematika: "/subjects/matematika.webp",
-  English: "/subjects/bahasa-inggris.webp",
-  "Bahasa Inggris": "/subjects/bahasa-inggris.webp",
-  "Bahasa Indonesia": "/subjects/bahasa-indonesia.webp",
-  IPAS: "/subjects/ipas.webp",
-  "Pendidikan Pancasila": "/subjects/pendidikan-pancasila.webp",
-  "Seni & Budaya": "/subjects/seni-budaya.webp",
-  "Seni Budaya": "/subjects/seni-budaya.webp",
-};
 
 export default function SkillsPage() {
   const [skills, setSkills] = useState<any[]>([]);
@@ -138,19 +119,7 @@ export default function SkillsPage() {
             style={{ borderTopColor: KID_COLORS[idx % KID_COLORS.length] }}
           >
             <div className="flex items-center gap-3 mb-4 border-b pb-3">
-              <div className="flex size-14 shrink-0 items-center justify-center">
-                {SUBJECT_ICON[subject] ? (
-                  <img
-                    src={SUBJECT_ICON[subject]}
-                    alt={"Ikon " + subject}
-                    className="size-14 shrink-0 object-contain"
-                    loading="lazy"
-                    draggable={false}
-                  />
-                ) : (
-                  <span className="text-3xl" aria-hidden="true">{SUBJECT_EMOJI[subject] ?? "📘"}</span>
-                )}
-              </div>
+              <SubjectIcon subject={subject} size={72} className="rounded-2xl" />
               <h2 className="text-xl font-bold text-foreground">{subject}</h2>
             </div>
             <ul className="space-y-2">

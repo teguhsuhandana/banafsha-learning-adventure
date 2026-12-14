@@ -4,6 +4,7 @@ import Link from "next/link";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type Level, type ResultRow, type SkillMastery } from "@/lib/mastery";
 import { StackedBar } from "@/components/kid/charts";
 import { skillLabel } from "@/lib/skill-label";
+import { SubjectIcon } from "@/components/kid/subject-icon";
 
 export const SUBJECT_EMOJI: Record<string, string> = {
   Matematika: "🔢", "Bahasa Indonesia": "📖", English: "🔤", IPAS: "🔬", "Pendidikan Pancasila": "🦅", "Seni & Budaya": "🎨",
@@ -55,7 +56,7 @@ export function MasteryMap({ rows, skillNames }: { rows: ResultRow[]; skillNames
         return (
           <div key={subject} className="rounded-3xl bg-card p-5 shadow-sm">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
-              <h3 className="text-lg font-bold">{SUBJECT_EMOJI[subject] ?? "📘"} {subject}</h3>
+              <div className="flex items-center gap-2"><SubjectIcon subject={subject} size={38} className="rounded-xl" /><h3 className="text-lg font-bold">{subject}</h3></div>
               <span className="text-sm font-bold text-muted-foreground">{correct} dari {total} soal benar ({percentOf(correct, total)}%)</span>
             </div>
             <div className="mb-3"><MasterySummary masteries={list} /></div>
@@ -123,7 +124,7 @@ export function LearningJournal({ rows, skillNames, days = 7 }: { rows: ResultRo
               <p className="font-bold">📅 {new Date(k + "T12:00:00").toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</p>
               <p className="text-sm font-bold text-muted-foreground">{ok} dari {list.length} benar ({percentOf(ok, list.length)}%)</p>
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">Belajar: {subjects.map((s) => (SUBJECT_EMOJI[s] ?? "") + " " + s).join(", ")}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"><span>Belajar:</span>{subjects.map((s) => <span key={s} className="inline-flex items-center gap-1"><SubjectIcon subject={s} size={22} className="rounded-md" />{s}</span>)}</div>
             {strong.length > 0 && <p className="mt-1 text-sm text-green-700">🌟 Menguat: {strong.join(", ")}</p>}
             {weak.length > 0 && <p className="mt-1 text-sm text-rose-700">💪 Perlu diulang: {weak.join(", ")}</p>}
           </div>
