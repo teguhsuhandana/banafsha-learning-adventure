@@ -26,6 +26,7 @@ type SkillRow = {
 export default function SkillsPage() {
   const [skills, setSkills] = useState<SkillRow[]>([]);
   const [pathFilter, setPathFilter] = useState<CurriculumPath>("inti");
+  const [subjectFilter, setSubjectFilter] = useState<string | null>(null);
   const [studentName, setStudentName] = useState("Banafsha");
   const [loading, setLoading] = useState(true);
   const [errorText, setErrorText] = useState("");
@@ -35,6 +36,8 @@ export default function SkillsPage() {
 
     async function fetchSkills() {
       setLoading(true);
+      const requestedSubject = new URLSearchParams(window.location.search).get("subject");
+      if (active) setSubjectFilter(requestedSubject);
       let child = "Banafsha";
       try {
         child = localStorage.getItem("banafsha-active-student") || "Banafsha";
@@ -97,8 +100,8 @@ export default function SkillsPage() {
   }, []);
 
   const visibleSkills = useMemo(
-    () => skills.filter((skill) => pathFilter === "semua" || getCurriculumBand(skill.skill_id) === pathFilter),
-    [skills, pathFilter],
+    () => skills.filter((skill) => (!subjectFilter || skill.subject === subjectFilter) && (pathFilter === "semua" || getCurriculumBand(skill.skill_id) === pathFilter)),
+    [skills, pathFilter, subjectFilter],
   );
   const groupedSkills = useMemo(() => visibleSkills.reduce((groups: Record<string, SkillRow[]>, skill) => {
     (groups[skill.subject] ||= []).push(skill);
@@ -114,6 +117,7 @@ export default function SkillsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-foreground">Katalog Keterampilan</h1>
+          {subjectFilter && <Link href="/skills" className="mt-2 inline-block text-xs font-bold text-indigo-700 hover:underline">Tampilkan semua mata pelajaran</Link>}
           <p className="mt-2 text-muted-foreground">Pilih satu keterampilan. Pelajari materinya, coba kegiatan singkat, lalu kerjakan latihan yang hasilnya tercatat.</p>
           <p className="mt-1 text-sm text-muted-foreground">Progress dihitung dari jawaban anak pada keterampilan itu sendiri, bukan dipinjam dari nilai mapel lain.</p>
         </div>
