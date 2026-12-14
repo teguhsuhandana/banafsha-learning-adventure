@@ -6,10 +6,6 @@ import { StackedBar } from "@/components/kid/charts";
 import { skillLabel } from "@/lib/skill-label";
 import { SubjectIcon } from "@/components/kid/subject-icon";
 
-export const SUBJECT_EMOJI: Record<string, string> = {
-  Matematika: "🔢", "Bahasa Indonesia": "📖", English: "🔤", IPAS: "🔬", "Pendidikan Pancasila": "🦅", "Seni & Budaya": "🎨",
-};
-
 const fmt = (d: Date) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 const LEVELS: Level[] = ["dikuasai", "berkembang", "perlu", "baru"];
 
