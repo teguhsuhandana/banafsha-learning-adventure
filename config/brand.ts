@@ -11,7 +11,7 @@ import { BANAFSHAMark } from "@/components/chronicle/logo"
  */
 export const BRAND = {
   name: "BANAFSHA",
-  tagline: "The admin for your subscription business",
+  tagline: "Learning Adventure for Curious Minds",
   mark: BANAFSHAMark,
   credits: {
     show: true,
