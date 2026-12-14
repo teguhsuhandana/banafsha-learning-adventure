@@ -1,1 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6.5" fill="#2f5bd8"/><path d="M16.6 8.4A6 6 0 1 0 16.6 15.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="1.9" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="BANAFSHA owl learning logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102b49"/><stop offset="1" stop-color="#17102f"/></linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#56f1ff"/><stop offset="1" stop-color="#2787ff"/></linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e27aff"/><stop offset="1" stop-color="#7445ed"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe58a"/><stop offset="1" stop-color="#ff9b43"/></linearGradient>
+    <linearGradient id="book" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#65efff"/><stop offset="1" stop-color="#9a72ff"/></linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="27" fill="url(#bg)" stroke="#7894b7" stroke-opacity=".65" stroke-width="2"/>
+  <circle cx="64" cy="64" r="49" fill="none" stroke="url(#violet)" stroke-width="3" opacity=".8"/>
+  <path d="M17 42 Q13 22 22 15 Q30 32 48 35 L64 49 L80 35 Q98 32 106 15 Q115 24 111 42 Q104 60 86 69 L78 91 L64 83 L50 91 L42 69 Q24 60 17 42Z" fill="#152c51" stroke="#243e70" stroke-width="2"/>
+  <path d="M20 39 Q17 23 23 17 Q34 36 55 41 L64 52 L50 48 Q33 47 20 39Z" fill="url(#cyan)"/>
+  <path d="M108 39 Q111 23 105 17 Q94 36 73 41 L64 52 L78 48 Q95 47 108 39Z" fill="url(#violet)"/>
+  <path d="M23 52 Q35 41 51 48 L60 62 Q52 78 35 75 Q23 70 23 52Z" fill="#55dff5"/>
+  <path d="M105 52 Q93 41 77 48 L68 62 Q76 78 93 75 Q105 70 105 52Z" fill="#e6a0ff"/>
+  <circle cx="43" cy="59" r="13" fill="#101b39" stroke="url(#gold)" stroke-width="3"/>
+  <circle cx="85" cy="59" r="13" fill="#101b39" stroke="url(#gold)" stroke-width="3"/>
+  <circle cx="43" cy="59" r="5" fill="#f9d978"/><circle cx="85" cy="59" r="5" fill="#f9d978"/>
+  <circle cx="44" cy="58" r="2" fill="#fff"/><circle cx="86" cy="58" r="2" fill="#fff"/>
+  <path d="M64 62 L56 79 L64 88 L72 79Z" fill="url(#gold)"/>
+  <path d="M37 96 Q49 88 64 98 Q79 88 91 96 L94 111 Q78 105 64 115 Q50 105 34 111Z" fill="url(#book)" stroke="#8eefff" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M64 99 V112" stroke="#162c55" stroke-width="2"/>
+  <path d="M47 24 L64 17 L81 24 L64 31Z" fill="url(#cyan)" stroke="#a8f4ff" stroke-width="1.5"/>
+  <path d="M77 25 V34" stroke="#ffca68" stroke-width="2"/><circle cx="77" cy="36" r="2" fill="#ffca68"/>
+  <path d="M64 35 L67 41 L73 43 L67 45 L64 51 L61 45 L55 43 L61 41Z" fill="#ffd978"/>
+</svg>
