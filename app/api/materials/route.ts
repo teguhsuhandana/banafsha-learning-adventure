@@ -92,7 +92,11 @@ export async function POST(req: Request) {
       }
     }
     const recent = (uploadTimes.get(authData.user.id) ?? []).filter((time) => now - time < 10 * 60_000);
-    if (recent.length >= 5) return NextResponse.json({ error: "Batas upload sementara tercapai. Maksimal 5 file dalam 10 menit." }, { status: 429 });
+    if (recent.length >= 5) {
+      await supabase.storage.from("learning-materials").remove([storagePath]);
+      uploadedPath = null;
+      return NextResponse.json({ error: "Batas upload sementara tercapai. Maksimal 5 file dalam 10 menit." }, { status: 429 });
+    }
     recent.push(now);
     uploadTimes.set(authData.user.id, recent);
 
