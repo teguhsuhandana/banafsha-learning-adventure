@@ -23,15 +23,15 @@ const SUBJECT_EMOJI: Record<string, string> = {
   "Seni & Budaya": "🎨",
 };
 
-const SUBJECT_ICON: Record<string, { x: number; y: number }> = {
-  Matematika: { x: 48, y: 279 },
-  English: { x: 261, y: 279 },
-  "Bahasa Inggris": { x: 261, y: 279 },
-  "Bahasa Indonesia": { x: 474, y: 279 },
-  IPAS: { x: 686, y: 279 },
-  "Pendidikan Pancasila": { x: 898, y: 279 },
-  "Seni & Budaya": { x: 1110, y: 279 },
-  "Seni Budaya": { x: 1110, y: 279 },
+const SUBJECT_ICON: Record<string, string> = {
+  Matematika: "/subjects/matematika.webp",
+  English: "/subjects/bahasa-inggris.webp",
+  "Bahasa Inggris": "/subjects/bahasa-inggris.webp",
+  "Bahasa Indonesia": "/subjects/bahasa-indonesia.webp",
+  IPAS: "/subjects/ipas.webp",
+  "Pendidikan Pancasila": "/subjects/pendidikan-pancasila.webp",
+  "Seni & Budaya": "/subjects/seni-budaya.webp",
+  "Seni Budaya": "/subjects/seni-budaya.webp",
 };
 
 export default function SkillsPage() {
@@ -140,16 +140,12 @@ export default function SkillsPage() {
             <div className="flex items-center gap-3 mb-4 border-b pb-3">
               <div className="flex size-14 shrink-0 items-center justify-center">
                 {SUBJECT_ICON[subject] ? (
-                  <span
-                    role="img"
-                    aria-label={"Ikon " + subject}
-                    className="size-14 shrink-0 rounded-2xl"
-                    style={{
-                      backgroundImage: "url('/subjects/mapel-banner.webp')",
-                      backgroundRepeat: "no-repeat",
-                      backgroundSize: "400px 225px",
-                      backgroundPosition: `-${(SUBJECT_ICON[subject].x * 400) / 1344}px -${(SUBJECT_ICON[subject].y * 225) / 756}px`,
-                    }}
+                  <img
+                    src={SUBJECT_ICON[subject]}
+                    alt={"Ikon " + subject}
+                    className="size-14 shrink-0 object-contain"
+                    loading="lazy"
+                    draggable={false}
                   />
                 ) : (
                   <span className="text-3xl" aria-hidden="true">{SUBJECT_EMOJI[subject] ?? "📘"}</span>
