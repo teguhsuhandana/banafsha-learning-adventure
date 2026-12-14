@@ -103,7 +103,10 @@ export default function SkillsPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">🧩 Katalog Keterampilan</h1>
           <p className="text-muted-foreground mt-2">
-            Daftar mata pelajaran dan indikator (diambil langsung dari database).
+            Pilih keterampilan untuk berlatih. Materi menggabungkan fondasi kelas 2, pengayaan, dan jembatan menuju kelas 3.
+          </p>
+          <p className="mt-2 max-w-3xl rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+            🌍 Jalur internasional adalah pengayaan bertahap yang terinspirasi dari cakupan Cambridge Primary, Singapore Mathematics, dan CEFR Pre-A1/A1 — bukan soal resmi dari lembaga tersebut. Anak tetap mulai dari konsep yang sudah dikuasai.
           </p>
         </div>
         {subjectFilter && (
