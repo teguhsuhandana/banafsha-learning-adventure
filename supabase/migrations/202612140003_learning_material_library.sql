@@ -1,0 +1,73 @@
+-- BANAFSHA: parent-managed learning materials with private source files.
+-- Apply this migration in the Supabase SQL Editor before using the upload feature.
+
+create table if not exists public.material_sources (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  subject text not null check (length(trim(subject)) between 1 and 80),
+  skill_id text references public.skills(skill_id) on delete set null,
+  title text not null check (length(trim(title)) between 1 and 200),
+  original_filename text not null check (length(trim(original_filename)) between 1 and 255),
+  mime_type text not null,
+  file_size_bytes bigint not null check (file_size_bytes between 1 and 10485760),
+  storage_path text not null unique,
+  extracted_text text not null default '',
+  extraction_status text not null default 'needs_review'
+    check (extraction_status in ('needs_review','approved','rejected','failed')),
+  extraction_notes jsonb not null default '[]'::jsonb,
+  page_count integer check (page_count is null or page_count between 1 and 2000),
+  approved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint material_approval_consistency check (
+    (extraction_status = 'approved' and approved_at is not null)
+    or (extraction_status <> 'approved' and approved_at is null)
+  )
+);
+
+create index if not exists material_sources_owner_created_idx
+  on public.material_sources(owner_id, created_at desc);
+create index if not exists material_sources_subject_skill_idx
+  on public.material_sources(subject, skill_id, extraction_status);
+
+alter table public.material_sources enable row level security;
+drop policy if exists "parents read own learning materials" on public.material_sources;
+create policy "parents read own learning materials" on public.material_sources
+  for select to authenticated using (owner_id = (select auth.uid()));
+drop policy if exists "parents add own learning materials" on public.material_sources;
+create policy "parents add own learning materials" on public.material_sources
+  for insert to authenticated with check (owner_id = (select auth.uid()));
+drop policy if exists "parents update own learning materials" on public.material_sources;
+create policy "parents update own learning materials" on public.material_sources
+  for update to authenticated using (owner_id = (select auth.uid()))
+  with check (owner_id = (select auth.uid()));
+drop policy if exists "parents delete own learning materials" on public.material_sources;
+create policy "parents delete own learning materials" on public.material_sources
+  for delete to authenticated using (owner_id = (select auth.uid()));
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('learning-materials', 'learning-materials', false, 10485760,
+  array['application/pdf','image/jpeg','image/png','image/webp','text/plain'])
+on conflict (id) do update set
+  public = false,
+  file_size_limit = 10485760,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "parents upload own learning material files" on storage.objects;
+create policy "parents upload own learning material files" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'learning-materials'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+drop policy if exists "parents read own learning material files" on storage.objects;
+create policy "parents read own learning material files" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'learning-materials'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+drop policy if exists "parents delete own learning material files" on storage.objects;
+create policy "parents delete own learning material files" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'learning-materials'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
