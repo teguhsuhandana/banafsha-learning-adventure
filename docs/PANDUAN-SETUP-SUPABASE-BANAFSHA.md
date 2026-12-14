@@ -49,30 +49,30 @@ Jangan pernah memasukkan database password, Secret Key, atau service_role key ke
 
 ## 5. Siapkan database baru
 
-File migrasi utama:
-supabase/migrations/202612130001_parent_student_security.sql
+Gunakan seluruh migrasi di folder `supabase/migrations` sesuai urutan nama file, bukan hanya migrasi pertama. Untuk database baru, jalankan satu per satu dari urutan berikut:
 
-Migrasi ini sudah diselaraskan dengan tabel yang dipakai layar BANAFSHA saat ini:
-- akun orang tua dan profil siswa;
-- katalog materi (30 indikator awal kelas 2);
-- bank soal dan media soal;
-- riwayat latihan dan hasil per soal;
-- kesalahan, penandaan soal, dan catatan belajar;
-- pembatasan akses per akun orang tua melalui Row Level Security (RLS).
+1. `202612130001_parent_student_security.sql`
+2. `202612140001_fix_question_results_insert_rls.sql`
+3. `202612140002_expand_international_skill_catalog.sql`
+4. `202612140003_learning_material_library.sql`
+5. `202612140004_custom_topic_material_link.sql`
+6. `202612140005_material_learning_summaries.sql`
+7. `202612140006_add_ipas_and_arts_curriculum.sql`
+8. `202612140007_normalize_arts_subject_name.sql`
 
-Cara menjalankan setelah kode di branch phase-0-security siap diuji:
+Cara menjalankan untuk setup manual:
 1. Buka Supabase > SQL Editor.
 2. Klik New query.
-3. Buka file migrasi di GitHub dan salin seluruh isinya.
-4. Tempel ke SQL Editor.
-5. Periksa bahwa dashboard yang terbuka adalah proyek ogimjpvdwfnmwxwtrvbr.
-6. Klik Run satu kali.
-7. Pastikan hasilnya sukses tanpa pesan error.
-8. Setelah itu, buka file `supabase/verify/verify_learning_schema.sql`, salin seluruh isinya ke SQL Editor, lalu klik Run. Pemeriksaan ini hanya membaca data; hasil yang diharapkan adalah 10 tabel dengan RLS aktif dan 30 indikator awal.
+3. Buka file migrasi sesuai urutan di GitHub, salin seluruh isinya, lalu tempel ke SQL Editor.
+4. Pastikan project dashboard yang terbuka adalah proyek yang benar.
+5. Klik Run dan pastikan tidak ada pesan error sebelum lanjut ke file berikutnya.
+6. Setelah semua migrasi selesai, jalankan `supabase/verify/verify_learning_schema.sql`.
 
-Jangan jalankan file lama docs/langkah-supabase-aman.sql atau docs/langkah-supabase-tahap11.sql. File lama memakai kebijakan akses yang terlalu terbuka dan bukan untuk proyek baru.
+Hasil katalog yang diharapkan saat ini adalah 50 keterampilan untuk enam mata pelajaran: Matematika, Bahasa Indonesia, English, IPAS, Pendidikan Pancasila, serta Seni & Budaya. Bank soal akan bertambah saat latihan per keterampilan dibuat; IPAS, Pendidikan Pancasila, dan Seni & Budaya disiapkan melalui generator saat latihan pertama dimulai.
 
-Catatan: migrasi menyiapkan struktur tabel dan 30 indikator awal, tetapi bank soal masih kosong. Soal dapat dibuat setelah akun masuk dan API Gemini dikonfigurasi. Migrasi belum dijalankan atau diuji pada database live.
+Jangan jalankan file lama `docs/langkah-supabase-aman.sql` atau `docs/langkah-supabase-tahap11.sql`. File lama memakai kebijakan akses yang bukan untuk proyek baru.
+
+Catatan database BANAFSHA aktif: migrasi katalog IPAS/Seni & Budaya nomor 006 dan koreksi nama subjek nomor 007 telah diterapkan serta diverifikasi pada project `ogimjpvdwfnmwxwtrvbr`. Jangan menjalankan ulang migrasi tersebut pada database yang sudah mencatatnya.
 
 ## 6. Masukkan variabel ke Vercel
 

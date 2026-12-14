@@ -47,10 +47,12 @@ export default function AdventurePage() {
   useEffect(() => {
     let active = true;
     async function loadProgress() {
+      let activeStudent = "Banafsha";
+      try { activeStudent = localStorage.getItem("banafsha-active-student") || "Banafsha"; } catch { /* use the default profile */ }
       const { data, error } = await supabase
         .from("quiz_attempts")
         .select("correct_count, total_questions")
-        .eq("student_name", "Banafsha")
+        .eq("student_name", activeStudent)
         .order("created_at", { ascending: false })
         .limit(2000);
       if (!active || error) return;
@@ -225,6 +227,34 @@ export default function AdventurePage() {
               </article>
             );
           })}
+        </div>
+      </section>
+
+      <section className="rounded-[2rem] border border-indigo-100 bg-white p-5 shadow-lg shadow-indigo-950/5 sm:p-7">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[.18em] text-indigo-600">Enam jalur belajar</p>
+            <h2 className="mt-1 text-2xl font-black text-slate-900">Mau menjelajahi pelajaran yang mana?</h2>
+            <p className="mt-1 text-sm text-slate-500">Setiap pelajaran punya keterampilan, materi singkat, dan latihan sendiri.</p>
+          </div>
+          <Link href="/skills" className="text-sm font-bold text-indigo-700 hover:underline">Lihat semua keterampilan</Link>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { subject: "Matematika", label: "Matematika", detail: "Angka dan logika" },
+            { subject: "Bahasa Indonesia", label: "Bahasa Indonesia", detail: "Membaca dan menulis" },
+            { subject: "English", label: "English", detail: "Listen, speak, read, write" },
+            { subject: "IPAS", label: "IPAS", detail: "Amati dan temukan" },
+            { subject: "Pendidikan Pancasila", label: "Pancasila", detail: "Nilai dan tindakan" },
+            { subject: "Seni & Budaya", label: "Seni & Budaya", detail: "Kreasi dan apresiasi" },
+          ].map((item) => (
+            <Link key={item.subject} href={"/skills?subject=" + encodeURIComponent(item.subject)}
+              className="group flex min-h-36 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 p-3 text-center transition hover:-translate-y-1 hover:border-indigo-300 hover:bg-indigo-50 hover:shadow-md">
+              <SubjectIcon subject={item.subject} size={68} className="rounded-2xl" />
+              <span className="mt-2 text-sm font-black text-slate-900">{item.label}</span>
+              <span className="mt-1 text-[11px] leading-4 text-slate-500">{item.detail}</span>
+            </Link>
+          ))}
         </div>
       </section>
 

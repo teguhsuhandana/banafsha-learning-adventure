@@ -74,3 +74,17 @@ describe("uploaded source material safety", () => {
     expect(prompt).toContain("<<<BANAFSHA_SOURCE_END>>>");
   });
 });
+
+
+describe("six-subject curriculum coverage", () => {
+  it("provides structured IPAS and Seni & Budaya scopes", () => {
+    const ipas = SCOPES.filter((scope) => scope.subject === "IPAS");
+    const arts = SCOPES.filter((scope) => scope.subject === "Seni & Budaya");
+    expect(ipas).toHaveLength(6);
+    expect(arts).toHaveLength(6);
+    expect(ipas.some((scope) => /mengamati|mengelompokkan/i.test(scope.text))).toBe(true);
+    expect(ipas.some((scope) => /menyimpulkan|kesimpulan/i.test(scope.text))).toBe(true);
+    expect(arts.some((scope) => /irama|bunyi/i.test(scope.text))).toBe(true);
+    expect(arts.some((scope) => /apresiasi/i.test(scope.text))).toBe(true);
+  });
+});

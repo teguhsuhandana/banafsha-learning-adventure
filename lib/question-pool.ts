@@ -1,5 +1,7 @@
-// Pemilihan dan pemeriksaan kualitas soal untuk anak SD kelas 2.
+// Pemilihan soal dan pemeriksaan kualitas untuk anak SD kelas 2.
 // Dipakai oleh halaman Kuis (agar soal tidak berulang) dan Generator AI (agar soal baru bermutu).
+
+import { isQuestionAllowedForPath } from "./curriculum";
 
 export type PoolQuestion = {
   id: string;
@@ -255,11 +257,7 @@ export function pickFresh<T extends PoolQuestion>(
 
 /** Soal tambah/kurang yang angkanya melebihi 20 (buku Matematika Kelas II Bab 2 hanya sampai 20). */
 export function isBeyondBook(q: PoolQuestion): boolean {
-  const skill = String(q.skill_id ?? "");
-  const nums = (String(q.prompt ?? "") + " " + String(q.answer ?? "")).match(/\d+/g) ?? [];
-  if (/^MTH-0[4-7]$/.test(skill)) return nums.some((n) => Number(n) > 20);
-  if (/^MTH-0[1-3]$/.test(skill)) return nums.some((n) => Number(n) > 100) || /ratusan/i.test(String(q.prompt ?? ""));
-  return false;
+  return !isQuestionAllowedForPath(q, "inti");
 }
 
 export type AdaptiveOptions = {
@@ -267,12 +265,22 @@ export type AdaptiveOptions = {
   skillWeights: Record<string, number>;
   dueIds: Set<string>;
   subjectAccuracy: number | null;
+  /** Accuracy is calculated from this particular skill, not the whole subject. */
+  skillAccuracy?: Record<string, number | null>;
 };
 
 /**
  * Latihan pintar: sekitar 30% soal adalah soal yang pernah salah (waktunya diulang),
  * sisanya dipilih dengan bobot (materi lemah lebih sering) dan tingkat sulit menyesuaikan kemampuan.
  */
+export function difficultyMultiplier(difficulty: unknown, accuracy: number | null): number {
+  if (accuracy === null) return 1;
+  const level = String(difficulty ?? "");
+  if (accuracy >= 85) return level === "Mudah" ? 0.6 : level === "HOTS" ? 1.6 : 1;
+  if (accuracy < 60) return level === "Mudah" ? 1.6 : level === "HOTS" ? 0.3 : 1;
+  return 1;
+}
+
 export function pickAdaptive<T extends PoolQuestion>(
   pool: T[],
   count: number,
@@ -289,13 +297,10 @@ export function pickAdaptive<T extends PoolQuestion>(
     left = pool.filter((q) => !dueSet.has(q.id));
   }
 
-  const acc = opts.subjectAccuracy;
-  const difficultyFactor = (d: unknown): number => {
-    if (acc === null) return 1;
-    const level = String(d ?? "");
-    if (acc >= 85) return level === "Mudah" ? 0.6 : level === "HOTS" ? 1.6 : 1;
-    if (acc < 60) return level === "Mudah" ? 1.6 : level === "HOTS" ? 0.3 : 1;
-    return 1;
+  const difficultyFactor = (difficulty: unknown, skillId: string): number => {
+    const hasSkillEvidence = Object.prototype.hasOwnProperty.call(opts.skillAccuracy ?? {}, skillId);
+    const accuracy = hasSkillEvidence ? (opts.skillAccuracy?.[skillId] ?? null) : opts.subjectAccuracy;
+    return difficultyMultiplier(difficulty, accuracy);
   };
 
   const picked: T[] = [...due];
@@ -319,7 +324,7 @@ export function pickAdaptive<T extends PoolQuestion>(
       const tplPenalty = (usedTpl.get(templateKey(prompt)) ?? 0) >= cap ? 0.02 : 1;
       const formPenalty = (usedForms.get(questionFormKey(prompt)) ?? 0) >= formCap ? 0.08 : 1;
       const seenBefore = 1 + 0.7 * (opts.exposure?.get(q.id) ?? 0);
-      return Math.max(0.01, (base * difficultyFactor(q.difficulty) * tplPenalty * formPenalty) / ((1 + (perSkill.get(skill) ?? 0)) * seenBefore));
+      return Math.max(0.01, (base * difficultyFactor(q.difficulty, skill) * tplPenalty * formPenalty) / ((1 + (perSkill.get(skill) ?? 0)) * seenBefore));
     });
     let r = Math.random() * weights.reduce((a, b) => a + b, 0);
     let idx = 0;
