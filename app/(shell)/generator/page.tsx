@@ -443,8 +443,9 @@ export default function GeneratorPage() {
           }),
         });
       } catch (requestError) {
-        await supabase.storage.from("learning-materials").remove([storagePath]);
-        throw requestError;
+        // The server may have saved the material before the connection was interrupted.
+        // Keep the private object; deleting it here could leave a database row pointing to a missing file.
+        throw new Error("Koneksi terputus setelah upload. File tetap disimpan sementara; periksa daftar materi sebelum mengunggah ulang. " + (requestError instanceof Error ? requestError.message : ""));
       }
       const result = await response.json();
       if (!response.ok) {
@@ -457,7 +458,8 @@ export default function GeneratorPage() {
       setReviewText(material.extracted_text || "");
       setReviewSummary(material.summary || "");
       setMaterialFile(null);
-      log("✅ File berhasil disimpan dan dibaca. Status: perlu diperiksa orang tua.");
+      log("✅ Teks sumber berhasil disimpan. Status: perlu diperiksa orang tua.");
+      if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (material.extraction_notes?.length) log("⚠️ Catatan pembacaan: " + material.extraction_notes.join(" | "));
     } catch (e: any) {
       log("❌ " + (e?.message || "Gagal memproses materi."));
@@ -488,6 +490,7 @@ export default function GeneratorPage() {
       setReviewText(updated.extracted_text || "");
       setReviewSummary(updated.summary || "");
       log("✅ File asli selesai dibaca ulang. Periksa ringkasan dan seluruh isi sebelum menyetujui.");
+      if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (updated.extraction_notes?.length) log("⚠️ Catatan: " + updated.extraction_notes.join(" · "));
     } catch (e: any) {
       log("❌ " + (e?.message || "Gagal membaca ulang materi."));
