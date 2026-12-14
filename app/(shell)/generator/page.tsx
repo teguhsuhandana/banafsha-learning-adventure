@@ -64,6 +64,7 @@ export default function GeneratorPage() {
   const [materialBusy, setMaterialBusy] = useState(false);
   const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);
   const [reviewText, setReviewText] = useState("");
+  const [reviewSummary, setReviewSummary] = useState("");
   const [newSubject, setNewSubject] = useState("");
   const [newTopic, setNewTopic] = useState("");
   const [topicBusy, setTopicBusy] = useState(false);
@@ -96,7 +97,7 @@ export default function GeneratorPage() {
     let cancelled = false;
     async function loadMaterials() {
       const { data, error } = await supabase.from("material_sources")
-        .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+        .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
         .order("created_at", { ascending: false }).limit(50);
       if (!cancelled && !error) setMaterials(data || []);
     }
@@ -454,6 +455,7 @@ export default function GeneratorPage() {
       setMaterials((prev) => [material, ...prev.filter((item) => item.id !== material.id)]);
       setReviewingMaterial(material);
       setReviewText(material.extracted_text || "");
+      setReviewSummary(material.summary || "");
       setMaterialFile(null);
       log("✅ File berhasil disimpan dan dibaca. Status: perlu diperiksa orang tua.");
       if (material.extraction_notes?.length) log("⚠️ Catatan pembacaan: " + material.extraction_notes.join(" | "));
@@ -471,7 +473,7 @@ export default function GeneratorPage() {
     }
     setMaterialBusy(true);
     const { data, error } = await supabase.from("material_sources")
-      .update({ extracted_text: reviewText.trim().slice(0, 30000), extraction_status: "approved", approved_at: new Date().toISOString() })
+      .update({ extracted_text: reviewText.trim().slice(0, 30000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", approved_at: new Date().toISOString() })
       .eq("id", reviewingMaterial.id)
       .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
       .single();
@@ -480,7 +482,7 @@ export default function GeneratorPage() {
     } else {
       setMaterials((prev) => prev.map((item) => item.id === data.id ? data : item));
       setReviewingMaterial(null);
-      log("✅ Materi disetujui dan sekarang dapat dipakai sebagai sumber generator.");
+      log("✅ Isi materi dan ringkasannya disetujui. Materi sekarang dapat dipakai sebagai sumber generator.");
     }
     setMaterialBusy(false);
   };
@@ -719,19 +721,33 @@ export default function GeneratorPage() {
                 <div><p className="font-semibold">{material.title}</p><p className="text-xs text-muted-foreground">{material.subject} · {material.original_filename}</p></div>
                 <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (material.extraction_status === "approved" ? "bg-green-100 text-green-800" : material.extraction_status === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800")}>{material.extraction_status === "approved" ? "Disetujui" : material.extraction_status === "rejected" ? "Ditolak" : "Perlu diperiksa"}</span>
               </div>
+              {material.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{material.summary}</p>}
+              <p className="mt-1 text-xs text-muted-foreground">{(material.extracted_text || "").length.toLocaleString("id-ID")} karakter isi · {(material.outline || []).length} bagian terdeteksi</p>
               {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 {material.extraction_status === "approved" && <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>}
-                <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Periksa hasil bacaan"}</button>
+                <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); setReviewSummary(material.summary || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Baca & periksa materi"}</button>
               </div>
             </div>
           ))}
         </div>
         {reviewingMaterial && (
           <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50/40 p-4">
-            <div><h3 className="font-bold">Periksa hasil pembacaan: {reviewingMaterial.title}</h3><p className="text-xs text-muted-foreground">Bandingkan dengan dokumen asli. Koreksi teks yang salah atau tandai bagian yang tidak terbaca. Generator hanya menerima materi setelah disetujui.</p></div>
-            <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={12} maxLength={30000} className="w-full rounded-xl border bg-background p-3 text-sm" />
-            <p className="text-xs text-muted-foreground">{reviewText.length.toLocaleString("id-ID")} / 30.000 karakter · {reviewingMaterial.page_count ? reviewingMaterial.page_count + " halaman terdeteksi" : "Jumlah halaman belum dipastikan"}</p>
+            <div><h3 className="font-bold">Periksa hasil pembacaan: {reviewingMaterial.title}</h3><p className="text-xs text-muted-foreground">Periksa dua hal: ringkasan untuk memahami materi, lalu teks lengkap untuk memastikan tidak ada bagian yang terlewat. Bandingkan dengan dokumen asli. Generator hanya menerima materi setelah disetujui.</p></div>
+            <div className="space-y-2 rounded-xl border bg-background p-3">
+              <h4 className="font-bold text-sm">1. Ringkasan materi untuk dibaca</h4>
+              <textarea value={reviewSummary} onChange={(e) => setReviewSummary(e.target.value)} rows={5} maxLength={6000} placeholder="Ringkasan isi materi akan tampil di sini..." className="w-full rounded-xl border bg-card p-3 text-sm" />
+              {(reviewingMaterial.outline || []).length > 0 && <div className="space-y-2"><h5 className="font-semibold text-sm">Peta isi / submateri</h5>{reviewingMaterial.outline.map((part: any, index: number) => <div key={index} className="rounded-lg bg-muted p-2"><p className="text-sm font-semibold">{index + 1}. {part.heading}{part.page_reference ? " · " + part.page_reference : ""}</p><p className="text-sm text-muted-foreground">{part.summary}</p></div>)}</div>}
+              {(reviewingMaterial.learning_objectives || []).length > 0 && <div><h5 className="font-semibold text-sm">Tujuan belajar</h5><ul className="list-disc pl-5 text-sm">{reviewingMaterial.learning_objectives.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul></div>}
+              {(reviewingMaterial.key_concepts || []).length > 0 && <div><h5 className="font-semibold text-sm">Konsep penting</h5><p className="text-sm">{reviewingMaterial.key_concepts.join(" · ")}</p></div>}
+              {(reviewingMaterial.definitions || []).length > 0 && <div><h5 className="font-semibold text-sm">Istilah dan pengertian</h5><ul className="space-y-1 text-sm">{reviewingMaterial.definitions.map((item: any, index: number) => <li key={index}><b>{item.term}:</b> {item.meaning}</li>)}</ul></div>}
+              {(reviewingMaterial.examples || []).length > 0 && <div><h5 className="font-semibold text-sm">Contoh dari materi</h5><ul className="list-disc pl-5 text-sm">{reviewingMaterial.examples.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul></div>}
+            </div>
+            <div className="space-y-2 rounded-xl border bg-background p-3">
+              <h4 className="font-bold text-sm">2. Isi materi yang berhasil dibaca (teks lengkap)</h4>
+              <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={14} maxLength={30000} className="w-full rounded-xl border bg-card p-3 text-sm" />
+              <p className="text-xs text-muted-foreground">{reviewText.length.toLocaleString("id-ID")} / 30.000 karakter · {reviewingMaterial.page_count ? reviewingMaterial.page_count + " halaman terdeteksi" : "Jumlah halaman belum dipastikan"}</p>
+            </div>
             <div className="flex flex-wrap gap-2">
               <button onClick={approveLearningMaterial} disabled={materialBusy || reviewText.trim().length < 80} className="rounded-full bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Setujui materi</button>
               <button onClick={rejectLearningMaterial} disabled={materialBusy} className="rounded-full bg-red-100 px-4 py-2 text-sm font-bold text-red-800 disabled:opacity-50">Tandai tidak layak</button>
