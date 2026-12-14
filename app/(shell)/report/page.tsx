@@ -7,14 +7,16 @@ import { HowToRead, MasteryMap, MasterySummary } from "@/components/kid/mastery-
 import { SubjectIcon } from "@/components/kid/subject-icon";
 import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
+import { resolveActiveStudent } from "@/lib/active-student";
 
-type Attempt = { student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
+type Attempt = { student_id: string; student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
 
 export default function ReportPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [student, setStudent] = useState("");
+  const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
   const [noTable, setNoTable] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState<{ student_name: string; note: string; created_at: string }[]>([]);
@@ -24,6 +26,10 @@ export default function ReportPage() {
 
   useEffect(() => {
     async function load() {
+      const { data: profiles } = await supabase.from("students").select("id, full_name, grade_level").order("created_at", { ascending: true });
+      setStudents(profiles || []);
+      const activeProfile = await resolveActiveStudent(supabase);
+      if (activeProfile) setStudent(activeProfile.id);
       const { data: a, error: attemptsError } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
       if (attemptsError) setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message);
       setAttempts((a || []) as Attempt[]);
@@ -32,14 +38,14 @@ export default function ReportPage() {
       setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
       const res = await supabase
         .from("question_results")
-        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
+        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
         .order("created_at", { ascending: false })
         .limit(5000);
       if (res.error) {
         setNoTable(true);
         setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + res.error.message);
       } else setResults((res.data || []) as ResultRow[]);
-      const nt = await supabase.from("learning_notes").select("student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
+      const nt = await supabase.from("learning_notes").select("student_id, student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
       if (nt.error) setLoadError((old) => old || "Catatan orang tua gagal dibaca: " + nt.error.message);
       else setNotes((nt.data || []) as typeof notes);
       const fl = await supabase.from("question_flags").select("question_id").limit(200);
@@ -55,10 +61,10 @@ export default function ReportPage() {
 
   if (loading) return <div className="mt-10 p-8 text-center">Menyusun laporan...</div>;
 
-  const students = [...new Set([...attempts.map((x) => x.student_name), ...results.map((x) => x.student_name)])].filter(Boolean);
-  const name = student || students[0] || "";
-  const myAttempts = attempts.filter((x) => !name || x.student_name === name);
-  const myResults = results.filter((x) => !name || x.student_name === name);
+  const selectedProfile = students.find((profile) => profile.id === student);
+  const name = selectedProfile?.full_name || "";
+  const myAttempts = attempts.filter((x) => x.student_id === student);
+  const myResults = results.filter((x) => x.student_id === student);
 
   const totalQ = myAttempts.reduce((n, x) => n + x.total_questions, 0);
   const totalOk = myAttempts.reduce((n, x) => n + x.correct_count, 0);
@@ -103,10 +109,10 @@ export default function ReportPage() {
           <p className="text-muted-foreground">Ringkasan untuk orang tua. Dibuat {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}.</p>
         </div>
         <div className="flex items-center gap-2 print:hidden">
-          {students.length > 1 && (
-            <select value={name} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
-              {students.map((n) => (
-                <option key={n} value={n}>{n}</option>
+          {students.length > 0 && (
+            <select aria-label="Pilih profil anak" value={student} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
+              {students.map((profile) => (
+                <option key={profile.id} value={profile.id}>{profile.full_name} · Kelas {profile.grade_level}</option>
               ))}
             </select>
           )}
@@ -234,7 +240,7 @@ export default function ReportPage() {
             type="button"
             disabled={!noteText.trim() || !name}
             onClick={async () => {
-              const { error } = await supabase.from("learning_notes").insert({ student_name: name, note: noteText.trim() });
+              const { error } = await supabase.from("learning_notes").insert({ student_id: student, student_name: name, note: noteText.trim() });
               if (error) {
                 alert("Catatan belum bisa disimpan. Periksa apakah migrasi database BANAFSHA Learning 2.0 sudah dijalankan sesuai panduan setup.");
                 return;
@@ -246,7 +252,7 @@ export default function ReportPage() {
           >
             Simpan catatan
           </button>
-          {notes.filter((n) => !name || n.student_name === name).slice(0, 8).map((n, i) => (
+          {notes.filter((n) => n.student_id === student).slice(0, 8).map((n, i) => (
             <p key={i} className="rounded-2xl bg-muted p-3 text-sm">
               <b>{new Date(n.created_at).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}:</b> {n.note}
             </p>
