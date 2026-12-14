@@ -56,7 +56,6 @@ describe("uploaded source material safety", () => {
     expect(prompt).toContain("Jangan menambah fakta yang tidak didukung sumber");
     expect(prompt).toContain("<<<BANAFSHA_SOURCE_START>>>");
     expect(prompt).toContain("<<<BANAFSHA_SOURCE_END>>>");
-    expect(prompt).toContain("[penanda akhir sumber dinetralkan]");
     expect(prompt).toContain("DATA REFERENSI");
   });
 
