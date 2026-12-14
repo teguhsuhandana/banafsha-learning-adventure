@@ -466,6 +466,36 @@ export default function GeneratorPage() {
     }
   };
 
+  const rereadLearningMaterial = async (material: any) => {
+    setMaterialBusy(true);
+    setLogs(["⏳ Membaca ulang file asli dan menyusun ringkasan materi..."]);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
+      const response = await fetch("/api/materials", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + sessionData.session.access_token,
+        },
+        body: JSON.stringify({ material_id: material.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Materi gagal dibaca ulang.");
+      const updated = result.material;
+      setMaterials((prev) => prev.map((item) => item.id === updated.id ? updated : item));
+      setReviewingMaterial(updated);
+      setReviewText(updated.extracted_text || "");
+      setReviewSummary(updated.summary || "");
+      log("✅ File asli selesai dibaca ulang. Periksa ringkasan dan seluruh isi sebelum menyetujui.");
+      if (updated.extraction_notes?.length) log("⚠️ Catatan: " + updated.extraction_notes.join(" · "));
+    } catch (e: any) {
+      log("❌ " + (e?.message || "Gagal membaca ulang materi."));
+    } finally {
+      setMaterialBusy(false);
+    }
+  };
+
   const approveLearningMaterial = async () => {
     if (!reviewingMaterial || reviewText.trim().length < 80) {
       alert("Periksa hasil bacaan. Materi harus berisi minimal 80 karakter sebelum disetujui.");
@@ -734,6 +764,7 @@ export default function GeneratorPage() {
               {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 {material.extraction_status === "approved" && <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>}
+                <button onClick={() => rereadLearningMaterial(material)} disabled={materialBusy} className="rounded-full border px-4 py-2 text-xs font-bold disabled:opacity-50">Baca ulang file asli + ringkas</button>
                 <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); setReviewSummary(material.summary || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Baca & periksa materi"}</button>
               </div>
             </div>
