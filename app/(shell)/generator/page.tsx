@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
-import { isGoodQuestion, normalizeText, questionKey, templateKey } from "@/lib/question-pool";
+import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, normalizeText, questionKey, templateKey } from "@/lib/question-pool";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
 import { downloadTable } from "@/lib/backup";
@@ -57,6 +57,8 @@ export default function GeneratorPage() {
   const [busy, setBusy] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; samples: string[] } | null>(null);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -247,6 +249,40 @@ export default function GeneratorPage() {
     }
   };
 
+  // Audit bank soal lama secara read-only: tidak mengubah atau menghapus data.
+  const runBankAudit = async () => {
+    setAuditBusy(true);
+    setAuditResult(null);
+    setLogs(["⏳ Audit bank soal dimulai. Data hanya dibaca; tidak ada soal yang diubah."]);
+    try {
+      const rows: any[] = [];
+      for (let from = 0; from < 10000; from += 500) {
+        const { data, error } = await supabase.from("questions")
+          .select("id, subject, skill_id, prompt, options_json, answer, explain, audio, visual")
+          .eq("skill_id", skillCode).range(from, from + 499);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < 500) break;
+      }
+      const validRows = rows.filter((q) => isGoodQuestion(q));
+      const invalidRows = rows.filter((q) => !isGoodQuestion(q));
+      const englishMath = rows.filter((q) => q.subject === "Matematika" && hasEnglishQuestionSentence(String(q.prompt || ""))).length;
+      const uniqueRows = dedupeNearDuplicates(rows);
+      const duplicates = Math.max(0, rows.length - uniqueRows.length);
+      const samples = invalidRows.slice(0, 5).map((q) => String(q.prompt || "").slice(0, 150));
+      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, samples });
+      log("✅ Audit selesai untuk " + rows.length + " soal pada materi ini.");
+      log("Layak secara struktur: " + validRows.length + "; perlu ditinjau: " + invalidRows.length + ".");
+      log("Soal Matematika terdeteksi berbahasa Inggris: " + englishMath + ".");
+      log("Perkiraan soal sangat mirip: " + duplicates + ".");
+      log("Audit ini belum membuktikan kebenaran seluruh kunci jawaban atau pembahasan.");
+    } catch (e: any) {
+      log("❌ Audit gagal: " + (e?.message || "Terjadi kesalahan."));
+    } finally {
+      setAuditBusy(false);
+    }
+  };
+
   const backup = async (table: string, file: string) => {
     setLogs(["⏳ Menyiapkan cadangan " + table + "..."]);
     try {
@@ -403,6 +439,31 @@ export default function GeneratorPage() {
             </div>
           </div>
         </details>
+      </div>
+
+      <div className="space-y-3 rounded-3xl border-2 border-amber-200 bg-card p-6 shadow-sm">
+        <div>
+          <h2 className="text-xl font-bold">🔎 Audit Bank Soal Lama</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Periksa struktur bank soal untuk materi yang sedang dipilih. Audit hanya membaca data; tidak menghapus atau mengubah soal.</p>
+        </div>
+        <button onClick={runBankAudit} disabled={auditBusy || !skillCode} className="w-full rounded-full bg-amber-100 py-3 font-bold text-amber-900 disabled:opacity-50">
+          {auditBusy ? "Sedang mengaudit..." : "Jalankan audit materi ini"}
+        </button>
+        {auditResult && (
+          <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.total}</b><p>Total soal</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.valid}</b><p>Struktur layak</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.invalid}</b><p>Perlu ditinjau</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.englishMath}</b><p>Math berbahasa Inggris</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.duplicates}</b><p>Mirip/duplikat</p></div>
+          </div>
+        )}
+        {auditResult?.samples.length ? (
+          <div className="rounded-xl bg-muted p-3 text-sm"><b>Contoh soal yang perlu ditinjau:</b>
+            <ul className="mt-2 list-disc space-y-1 pl-5">{auditResult.samples.map((sample, i) => <li key={i}>{sample}</li>)}</ul>
+          </div>
+        ) : null}
+        <p className="text-xs text-muted-foreground">Pemeriksaan struktur belum sama dengan verifikasi kunci jawaban, pembahasan, atau kesesuaian materi. Audit isi menyeluruh menjadi tahap berikutnya.</p>
       </div>
 
       <div className="space-y-3 rounded-3xl bg-card p-6 shadow-sm">
