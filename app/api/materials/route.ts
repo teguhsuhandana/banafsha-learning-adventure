@@ -5,7 +5,7 @@ export const runtime = "nodejs";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 30_000;
-const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"]);
+const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp", "text/plain"]);\nconst uploadTimes = new Map<string, number[]>();\n\nfunction hasExpectedSignature(type: string, bytes: Buffer) {\n  if (type === "application/pdf") return bytes.subarray(0, 5).toString("ascii") === "%PDF-";\n  if (type === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;\n  if (type === "image/png") return bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));\n  if (type === "image/webp") return bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP";\n  if (type === "text/plain") return !bytes.includes(0);\n  return false;\n}
 
 function cleanFilename(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 180) || "materi";
@@ -48,6 +48,12 @@ export async function POST(req: Request) {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: "Sesi login tidak valid." }, { status: 401 });
 
+    const now = Date.now();
+    const recent = (uploadTimes.get(authData.user.id) ?? []).filter((time) => now - time < 10 * 60_000);
+    if (recent.length >= 5) return NextResponse.json({ error: "Batas upload sementara tercapai. Maksimal 5 file dalam 10 menit." }, { status: 429 });
+    recent.push(now);
+    uploadTimes.set(authData.user.id, recent);
+
     const form = await req.formData();
     const file = form.get("file");
     const subject = String(form.get("subject") ?? "").trim();
@@ -57,7 +63,7 @@ export async function POST(req: Request) {
     if (file.size < 1 || file.size > MAX_FILE_BYTES) return NextResponse.json({ error: "Ukuran file maksimal 10 MB." }, { status: 413 });
     if (!ALLOWED_TYPES.has(file.type)) return NextResponse.json({ error: "Format yang didukung: PDF, JPG, PNG, WEBP, dan TXT." }, { status: 415 });
 
-    const bytes = Buffer.from(await file.arrayBuffer());
+    const bytes = Buffer.from(await file.arrayBuffer());\n    if (!hasExpectedSignature(file.type, bytes)) return NextResponse.json({ error: "Isi file tidak cocok dengan format yang dipilih atau file rusak." }, { status: 415 });
     let extractedText = "";
     let title = file.name.replace(/\.[^.]+$/, "").slice(0, 200);
     let pageCount: number | undefined;
