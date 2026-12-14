@@ -6,7 +6,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, normalizeText, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
 import { isQuestionAllowedForPath, isSkillAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
@@ -55,6 +55,7 @@ function QuizContent() {
   }, [requestedStudentId]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [shortAnswerDraft, setShortAnswerDraft] = useState("");
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
@@ -387,7 +388,9 @@ function QuizContent() {
     setSelectedAnswer(option);
     setTotalDikerjakan((prev) => prev + 1);
     
-    const isCorrect = option === currentQ.answer;
+    const isCorrect = currentQ.q_type === "SHORT_ANSWER"
+      ? normalizeText(option) === normalizeText(String(currentQ.answer || ""))
+      : option === currentQ.answer;
     if (isCorrect) {
       setScore(score + 1);
     } else {
@@ -421,6 +424,7 @@ function QuizContent() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
+      setShortAnswerDraft("");
     } else {
       setIsFinished(true);
     }
@@ -507,6 +511,28 @@ function QuizContent() {
           <h2 className="mb-4 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
         )}
 
+        {currentQ.q_type === "SHORT_ANSWER" ? (
+          <div className="space-y-3">
+            <label htmlFor="short-answer" className="block text-sm font-bold text-muted-foreground">Tulis jawabanmu di sini</label>
+            <input
+              id="short-answer"
+              type="text"
+              value={shortAnswerDraft}
+              onChange={(event) => setShortAnswerDraft(event.target.value)}
+              disabled={answered}
+              maxLength={160}
+              autoComplete="off"
+              className="w-full rounded-2xl border-2 border-border bg-background p-4 text-lg font-semibold text-foreground outline-none focus:border-primary disabled:opacity-70"
+              placeholder="Ketik jawaban..."
+            />
+            <button
+              type="button"
+              disabled={answered || !shortAnswerDraft.trim()}
+              onClick={() => void handleAnswer(shortAnswerDraft.trim())}
+              className="w-full rounded-2xl bg-primary px-5 py-3 font-bold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >Periksa jawaban</button>
+          </div>
+        ) : (
         <div className={`grid gap-2 ${shortOptions ? "grid-cols-2" : "sm:grid-cols-2"}`}>
           {options.map((opt, idx) => {
             const letter = String.fromCharCode(65 + idx);
@@ -529,6 +555,7 @@ function QuizContent() {
             );
           })}
         </div>
+        )}
       </div>
 
       {answered && (
