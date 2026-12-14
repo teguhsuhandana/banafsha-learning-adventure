@@ -7,15 +7,35 @@ export const SUBJECT_ICON_PATHS = {
   "seni-budaya": "/subjects/seni-budaya.webp",
 } as const;
 
+/**
+ * Resolve database labels and common curriculum variants to the same original
+ * subject artwork. Unknown/custom subjects return null and use a neutral icon.
+ */
 export function getSubjectIconPath(subject: string | null | undefined): string | null {
-  const key = String(subject ?? "").toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, "");
+  const normalized = String(subject ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("id-ID");
+  const key = normalized.replace(/[^a-z0-9]/g, "");
 
-  if (key === "matematika" || key === "math") return SUBJECT_ICON_PATHS.matematika;
-  if (key === "bahasaindonesia" || key === "bindo") return SUBJECT_ICON_PATHS["bahasa-indonesia"];
-  if (key === "english" || key === "bahasainggris" || key === "binggris") return SUBJECT_ICON_PATHS["bahasa-inggris"];
-  if (key === "ipas" || key === "sains") return SUBJECT_ICON_PATHS.ipas;
-  if (key === "pendidikanpancasila" || key === "pancasila" || key === "ppkn") return SUBJECT_ICON_PATHS["pendidikan-pancasila"];
-  if (key === "senibudaya" || key === "senidanbudaya" || key === "seniseni") return SUBJECT_ICON_PATHS["seni-budaya"];
+  if (["matematika", "mathematics", "math"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS.matematika;
+  }
+  if (["bahasaindonesia", "bindo", "indonesian"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS["bahasa-indonesia"];
+  }
+  if (["bahasainggris", "binggris", "english"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS["bahasa-inggris"];
+  }
+  if (["ipas", "sains", "science", "ilmupengetahuanalamsosial"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS.ipas;
+  }
+  if (["pendidikanpancasila", "pancasila", "ppkn", "pkn"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS["pendidikan-pancasila"];
+  }
+  if (["senibudaya", "senidanbudaya", "sbdp"].some((alias) => key.includes(alias))) {
+    return SUBJECT_ICON_PATHS["seni-budaya"];
+  }
 
   return null;
 }
