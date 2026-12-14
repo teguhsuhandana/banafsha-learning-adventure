@@ -514,7 +514,15 @@ export default function GeneratorPage() {
       alert("Materi ini terikat ke topik lain. Pilih topik yang sesuai terlebih dahulu.");
       return;
     }
-    const source = "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title + "\n" + String(material.extracted_text || "");
+    const source = [
+      "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title,
+      "RINGKASAN MATERI: " + String(material.summary || ""),
+      "PETA ISI: " + JSON.stringify(material.outline || []),
+      "TUJUAN BELAJAR: " + JSON.stringify(material.learning_objectives || []),
+      "KONSEP PENTING: " + JSON.stringify(material.key_concepts || []),
+      "ISI SUMBER LENGKAP:",
+      String(material.extracted_text || ""),
+    ].join("\n");
     setExtraText(source.slice(0, 24000));
     setSelectedMaterialId(material.id);
     log("📘 Materi " + material.title + " dimasukkan sebagai sumber generator AI.");
