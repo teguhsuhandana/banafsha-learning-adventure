@@ -12,6 +12,7 @@ import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRo
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
 import { SCOPES, SYSTEM_V3, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
+import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 
 
 function missionReward(correct: number, total: number) {
@@ -28,11 +29,30 @@ function QuizContent() {
   const subjectFilter = searchParams.get("subject") || "Matematika";
   const skillFilter = searchParams.get("skill");
   const limitCount = parseInt(searchParams.get("count") || "10");
-  const studentName = searchParams.get("student") || "Siswa";
+  const requestedStudentId = searchParams.get("studentId");
+  const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
+  const [studentName, setStudentName] = useState("");
   const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
 
   const [questions, setQuestions] = useState<any[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    async function loadStudent() {
+      const profile = await resolveActiveStudent(supabase, requestedStudentId);
+      if (!active) return;
+      if (!profile) {
+        setLoadError("Profil anak tidak ditemukan atau bukan milik akun ini. Kembali ke menu belajar dan pilih profil anak.");
+        setLoading(false);
+        return;
+      }
+      setActiveStudent(profile);
+      setStudentName(profile.full_name);
+    }
+    void loadStudent();
+    return () => { active = false; };
+  }, [requestedStudentId]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
   const [score, setScore] = useState(0);
@@ -59,6 +79,11 @@ function QuizContent() {
     async function fetchQuestions() {
       setLoading(true);
       setLoadError("");
+      if (!activeStudent) {
+        setLoadError("Memastikan profil anak yang sedang belajar...");
+        setLoading(false);
+        return;
+      }
       if (skillFilter && !isSkillAllowedForPath(skillFilter, level)) {
         setLoadError("Keterampilan ini berada di jalur berbeda. Silakan pilih jalur yang sesuai di menu belajar.");
         setQuestions([]);
@@ -210,7 +235,7 @@ function QuizContent() {
       pool = dedupeNearDuplicates(dedupeByPrompt(pool));
 
       // Ingat soal yang sudah pernah muncul di perangkat ini.
-      const storeKey = "banafsha-seen:" + studentName + ":" + subjectFilter;
+      const storeKey = "banafsha-seen:" + activeStudent.id + ":" + subjectFilter;
       let seen: string[] = [];
       try {
         seen = JSON.parse(localStorage.getItem(storeKey) || "[]");
@@ -221,8 +246,8 @@ function QuizContent() {
       // Hitung berapa kali tiap soal sudah muncul: soal yang sering muncul "ditarik", digantikan soal lain.
       const res = await supabase
         .from("question_results")
-        .select("student_name, subject, skill_id, question_id, is_correct, created_at")
-        .eq("student_name", studentName)
+        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+        .eq("student_id", activeStudent.id)
         .eq("subject", subjectFilter)
         .order("created_at", { ascending: false })
         .limit(5000);
@@ -267,7 +292,7 @@ function QuizContent() {
       setLoading(false);
     }
     fetchQuestions();
-  }, [subjectFilter, skillFilter, limitCount, level, mode]);
+  }, [subjectFilter, skillFilter, limitCount, level, mode, activeStudent?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,6 +307,8 @@ function QuizContent() {
           attemptIdRef.current ||= crypto.randomUUID();
           const { error } = await supabase.from("quiz_attempts").upsert({
             id: attemptIdRef.current,
+            parent_id: activeStudent!.parent_id,
+            student_id: activeStudent!.id,
             student_name: studentName,
             subject: subjectFilter,
             total_questions: total,
@@ -297,6 +324,8 @@ function QuizContent() {
           const { error } = await supabase.from("question_results").upsert(
             history.map((h, index) => ({
               id: questionResultIdsRef.current![index],
+              parent_id: activeStudent!.parent_id,
+              student_id: activeStudent!.id,
               student_name: studentName,
               subject: subjectFilter,
               skill_id: h.skillId,
@@ -313,6 +342,8 @@ function QuizContent() {
           mistakeIdsRef.current ||= wrongAnswers.map(() => crypto.randomUUID());
           const { error } = await supabase.from("mistakes").upsert(wrongAnswers.map((h, index) => ({
             id: mistakeIdsRef.current![index],
+            parent_id: activeStudent!.parent_id,
+            student_id: activeStudent!.id,
             student_name: studentName,
             subject: subjectFilter,
             question_prompt: h.prompt,
@@ -375,6 +406,8 @@ function QuizContent() {
     setHistory([...history, answeredResult]);
     const answerSave = await supabase.from("question_results").insert({
       id: answeredResult.resultId,
+      parent_id: activeStudent!.parent_id,
+      student_id: activeStudent!.id,
       student_name: studentName,
       subject: subjectFilter,
       skill_id: answeredResult.skillId,
