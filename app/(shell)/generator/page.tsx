@@ -58,7 +58,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; samples: string[] } | null>(null);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; samples: string[] } | null>(null);\n  const [materials, setMaterials] = useState<any[]>([]);\n  const [materialFile, setMaterialFile] = useState<File | null>(null);\n  const [materialBusy, setMaterialBusy] = useState(false);\n  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);\n  const [reviewText, setReviewText] = useState("");
 
   useEffect(() => {
     async function fetchSkills() {
@@ -75,6 +75,18 @@ export default function GeneratorPage() {
       setLoadingSkills(false);
     }
     fetchSkills();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMaterials() {
+      const { data, error } = await supabase.from("material_sources")
+        .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+        .order("created_at", { ascending: false }).limit(50);
+      if (!cancelled && !error) setMaterials(data || []);
+    }
+    loadMaterials();
+    return () => { cancelled = true; };
   }, []);
 
   // Berapa soal yang sudah ada untuk materi ini, dan berapa pola kalimat yang berbeda.
@@ -283,6 +295,87 @@ export default function GeneratorPage() {
     }
   };
 
+  const uploadLearningMaterial = async () => {
+    if (!materialFile) { alert("Pilih file PDF, foto, atau TXT terlebih dahulu."); return; }
+    setMaterialBusy(true);
+    setLogs(["⏳ Mengunggah dan membaca materi. Mohon tunggu..."]);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
+      const form = new FormData();
+      form.set("file", materialFile);
+      form.set("subject", subject);
+      if (skillCode) form.set("skill_id", skillCode);
+      const response = await fetch("/api/materials", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + sessionData.session.access_token },
+        body: form,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Materi gagal diproses.");
+      const material = result.material;
+      setMaterials((prev) => [material, ...prev.filter((item) => item.id !== material.id)]);
+      setReviewingMaterial(material);
+      setReviewText(material.extracted_text || "");
+      setMaterialFile(null);
+      log("✅ File berhasil disimpan dan dibaca. Status: perlu diperiksa orang tua.");
+      if (material.extraction_notes?.length) log("⚠️ Catatan pembacaan: " + material.extraction_notes.join(" | "));
+    } catch (e: any) {
+      log("❌ " + (e?.message || "Gagal memproses materi."));
+    } finally {
+      setMaterialBusy(false);
+    }
+  };
+
+  const approveLearningMaterial = async () => {
+    if (!reviewingMaterial || reviewText.trim().length < 80) {
+      alert("Periksa hasil bacaan. Materi harus berisi minimal 80 karakter sebelum disetujui.");
+      return;
+    }
+    setMaterialBusy(true);
+    const { data, error } = await supabase.from("material_sources")
+      .update({ extracted_text: reviewText.trim().slice(0, 30000), extraction_status: "approved", approved_at: new Date().toISOString() })
+      .eq("id", reviewingMaterial.id)
+      .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+      .single();
+    if (error) {
+      log("❌ Gagal menyetujui materi: " + error.message);
+    } else {
+      setMaterials((prev) => prev.map((item) => item.id === data.id ? data : item));
+      setReviewingMaterial(null);
+      log("✅ Materi disetujui dan sekarang dapat dipakai sebagai sumber generator.");
+    }
+    setMaterialBusy(false);
+  };
+
+  const rejectLearningMaterial = async () => {
+    if (!reviewingMaterial) return;
+    setMaterialBusy(true);
+    const { data, error } = await supabase.from("material_sources")
+      .update({ extraction_status: "rejected", approved_at: null })
+      .eq("id", reviewingMaterial.id)
+      .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, page_count, created_at")
+      .single();
+    if (error) log("❌ Gagal menandai materi: " + error.message);
+    else {
+      setMaterials((prev) => prev.map((item) => item.id === data.id ? data : item));
+      setReviewingMaterial(null);
+      log("Materi ditandai tidak layak. Materi tidak digunakan oleh generator.");
+    }
+    setMaterialBusy(false);
+  };
+
+  const useApprovedMaterial = (material: any) => {
+    if (material.extraction_status !== "approved") return;
+    if (material.subject !== subject) {
+      alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
+      return;
+    }
+    const source = "SUMBER MATERI YANG SUDAH DIPERIKSA ORANG TUA: " + material.title + "\\n" + String(material.extracted_text || "");
+    setExtraText(source.slice(0, 24000));
+    log("📘 Materi " + material.title + " dimasukkan sebagai sumber generator AI.");
+  };
+
   const backup = async (table: string, file: string) => {
     setLogs(["⏳ Menyiapkan cadangan " + table + "..."]);
     try {
@@ -439,6 +532,50 @@ export default function GeneratorPage() {
             </div>
           </div>
         </details>
+      </div>
+
+      <div className="space-y-4 rounded-3xl border-2 border-sky-200 bg-card p-6 shadow-sm">
+        <div>
+          <h2 className="text-xl font-bold">📚 Perpustakaan Materi</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Tambahkan PDF, foto halaman buku, atau file teks. Hasil pembacaan wajib diperiksa dan disetujui orang tua sebelum dapat dipakai generator.</p>
+        </div>
+        <div className="rounded-2xl bg-muted p-3 text-sm">
+          <p><b>Tujuan penyimpanan:</b> {subject} · {skills.find((item) => item.skill_id === skillCode)?.name || "Pilih materi"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Format: PDF, JPG, PNG, WEBP, TXT · Maksimal 10 MB per file. DOC/DOCX belum didukung.</p>
+        </div>
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,application/pdf,image/jpeg,image/png,image/webp,text/plain" onChange={(e) => setMaterialFile(e.target.files?.[0] || null)} className="block w-full rounded-xl border bg-background p-3 text-sm" />
+        {materialFile && <p className="text-sm">File dipilih: <b>{materialFile.name}</b> ({(materialFile.size / 1024 / 1024).toFixed(2)} MB)</p>}
+        <button onClick={uploadLearningMaterial} disabled={materialBusy || !materialFile} className="w-full rounded-full bg-primary py-3 font-bold text-primary-foreground disabled:opacity-50">
+          {materialBusy ? "Memproses materi..." : "⬆️ Upload dan baca materi"}
+        </button>
+        <div className="space-y-2">
+          <h3 className="font-bold">Materi tersimpan ({materials.length})</h3>
+          {materials.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada materi yang diunggah.</p> : materials.map((material) => (
+            <div key={material.id} className="rounded-xl border p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><p className="font-semibold">{material.title}</p><p className="text-xs text-muted-foreground">{material.subject} · {material.original_filename}</p></div>
+                <span className={"rounded-full px-3 py-1 text-xs font-semibold " + (material.extraction_status === "approved" ? "bg-green-100 text-green-800" : material.extraction_status === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800")}>{material.extraction_status === "approved" ? "Disetujui" : material.extraction_status === "rejected" ? "Ditolak" : "Perlu diperiksa"}</span>
+              </div>
+              {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
+              <div className="mt-2 flex flex-wrap gap-2">
+                {material.extraction_status === "approved" && <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>}
+                {material.extraction_status !== "rejected" && <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">Periksa hasil bacaan</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+        {reviewingMaterial && (
+          <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50/40 p-4">
+            <div><h3 className="font-bold">Periksa hasil pembacaan: {reviewingMaterial.title}</h3><p className="text-xs text-muted-foreground">Bandingkan dengan dokumen asli. Koreksi teks yang salah atau tandai bagian yang tidak terbaca. Generator hanya menerima materi setelah disetujui.</p></div>
+            <textarea value={reviewText} onChange={(e) => setReviewText(e.target.value)} rows={12} maxLength={30000} className="w-full rounded-xl border bg-background p-3 text-sm" />
+            <p className="text-xs text-muted-foreground">{reviewText.length.toLocaleString("id-ID")} / 30.000 karakter · {reviewingMaterial.page_count ? reviewingMaterial.page_count + " halaman terdeteksi" : "Jumlah halaman belum dipastikan"}</p>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={approveLearningMaterial} disabled={materialBusy || reviewText.trim().length < 80} className="rounded-full bg-green-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Setujui materi</button>
+              <button onClick={rejectLearningMaterial} disabled={materialBusy} className="rounded-full bg-red-100 px-4 py-2 text-sm font-bold text-red-800 disabled:opacity-50">Tandai tidak layak</button>
+              <button onClick={() => setReviewingMaterial(null)} disabled={materialBusy} className="rounded-full bg-secondary px-4 py-2 text-sm font-bold">Tutup</button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="space-y-3 rounded-3xl border-2 border-amber-200 bg-card p-6 shadow-sm">
