@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { authClient } from "@/kit/auth/auth-client"
 
 import { AuthHeader } from "./auth-shell"
-import { PasswordInput } from "./password-input"
+import { Kata sandiInput } from "./password-input"
 import { SocialButtons } from "./social-buttons"
 import { useAuthHref } from "./auth-variant"
 import { emailError, messageOf } from "./validate"
@@ -24,14 +24,14 @@ export function SignInForm() {
   const router = useRouter()
   const authHref = useAuthHref()
   const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+  const [password, setKata sandi] = useState("")
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string>()
   const [pending, setPending] = useState(false)
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const found: Errors = { email: emailError(email), password: password ? undefined : "Enter your password." }
+    const found: Errors = { email: emailError(email), password: password ? undefined : "Masukkan kata sandi." }
     setErrors(found)
     setFormError(undefined)
     if (found.email || found.password) {
@@ -40,7 +40,7 @@ export function SignInForm() {
     }
     setPending(true)
     try {
-      // The demo client asks for a second step; BANAFSHA's free edition has no code screen, so it goes straight in.
+      // Authenticate against the configured Supabase Auth project.
       await authClient.signIn(email.trim(), password)
       router.push("/")
     } catch (error) {
@@ -52,12 +52,12 @@ export function SignInForm() {
   return (
     <>
       <AuthHeader
-        title="Sign in to BANAFSHA"
+        title="Masuk ke BANAFSHA"
         description={
           <>
-            New here?{" "}
+            Belum punya akun?{" "}
             <Link href={authHref("sign-up")} className="font-medium text-primary underline-offset-4 hover:underline">
-              Create an account
+              Buat akun
             </Link>
           </>
         }
@@ -93,18 +93,18 @@ export function SignInForm() {
           </Field>
           <Field data-invalid={!!errors.password || undefined}>
             <div className="flex items-center justify-between">
-              <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
+              <FieldLabel htmlFor="sign-in-password">Kata sandi</FieldLabel>
               <Link href={authHref("forgot-password")} className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-                Forgot password?
+                Lupa kata sandi?
               </Link>
             </div>
-            <PasswordInput
+            <Kata sandiInput
               id="sign-in-password"
               name="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => {
-                setPassword(event.target.value)
+                setKata sandi(event.target.value)
                 setErrors((current) => ({ ...current, password: undefined }))
               }}
               aria-invalid={!!errors.password || undefined}
@@ -114,7 +114,7 @@ export function SignInForm() {
           </Field>
           <Button type="submit" size="lg" className="h-9 w-full" disabled={pending}>
             {pending && <Spinner data-icon="inline-start" />}
-            {pending ? "Signing in" : "Sign in"}
+            {pending ? "Sedang masuk" : "Masuk"}
           </Button>
         </FieldGroup>
       </form>
