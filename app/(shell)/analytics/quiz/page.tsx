@@ -114,6 +114,13 @@ function QuizContent() {
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
       if (skillFilter && pool.length < limitCount) {
         const info = MATERI[skillFilter];
+        const { data: curriculumUnit } = await supabase
+          .from("curriculum_unit_content")
+          .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
+          .eq("subject", subjectFilter)
+          .contains("skill_ids", [skillFilter])
+          .limit(1)
+          .maybeSingle();
         const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
         if (kinds.length > 0) {
           const existing = new Set(all.map((q) => questionKey(q)));
@@ -135,6 +142,8 @@ function QuizContent() {
               id: "AUTO-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
               skill_id: skillFilter,
               subject: subjectFilter,
+              curriculum_unit_id: curriculumUnit?.id ?? null,
+              curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
               q_type: "MCQ",
               difficulty: q.difficulty,
               prompt: q.prompt,
@@ -160,13 +169,6 @@ function QuizContent() {
           // Prefer the maintained prompt map, but fall back to the actual curriculum unit
           // so newly added skills do not become dead ends just because a static map is older.
           const mappedScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
-          const { data: curriculumUnit } = await supabase
-            .from("curriculum_unit_content")
-            .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
-            .eq("subject", subjectFilter)
-            .contains("skill_ids", [skillFilter])
-            .limit(1)
-            .maybeSingle();
           const dynamicScopeText = curriculumUnit ? [
             curriculumUnit.content_summary,
             JSON.stringify(curriculumUnit.learning_objectives ?? []),
@@ -224,6 +226,8 @@ function QuizContent() {
                 id: "AI-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
                 skill_id: skillFilter,
                 subject: subjectFilter,
+                curriculum_unit_id: curriculumUnit?.id ?? null,
+                curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
                 q_type: "MCQ",
                 difficulty: mapDifficulty(q.difficulty, "Campuran"),
                 prompt: q.prompt,
