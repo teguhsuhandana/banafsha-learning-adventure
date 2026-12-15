@@ -82,6 +82,25 @@ describe("Question variety and similarity quality control", () => {
 });
 
 
+describe("phonics case-sensitive answer options", () => {
+  it("keeps uppercase and lowercase letter choices distinct", () => {
+    expect(isGoodQuestion({
+      id: "phonics-case-1",
+      subject: "English",
+      prompt: "Choose the lowercase form of O.",
+      options_json: ["o", "O", "p", "z"],
+      answer: "o",
+    })).toBe(true);
+    expect(isGoodQuestion({
+      id: "phonics-case-2",
+      subject: "English",
+      prompt: "Choose the uppercase form of v.",
+      options_json: ["V", "v", "W", "A"],
+      answer: "V",
+    })).toBe(true);
+  });
+});
+
 describe("short-answer assessment support", () => {
   it("accepts short-answer items without multiple-choice options", () => {
     expect(isGoodQuestion({
