@@ -77,32 +77,40 @@ export default function ReportPage() {
   const myAttempts = attempts.filter((x) => x.student_id === student);
   const myResults = results.filter((x) => x.student_id === student);
 
-  const totalQ = myAttempts.reduce((n, x) => n + x.total_questions, 0);
-  const totalOk = myAttempts.reduce((n, x) => n + x.correct_count, 0);
+  // Per-question answer records are the source of truth for accuracy and mastery.
+  // Session summaries are shown separately and may differ if a session was interrupted.
+  const totalQ = myResults.length;
+  const totalOk = myResults.filter((x) => x.is_correct).length;
   const masteries = computeMastery(myResults);
   const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy);
   const strong = masteries.filter((m) => m.level === "dikuasai");
   const due = masteries.filter((m) => m.dueNow && m.level !== "baru");
   const nm = (id: string) => skillLabel(id, skillNames);
 
-  // Persen per mapel dihitung dari jumlah soal, bukan rata-rata nilai tiap latihan.
+  // Akurasi mapel dan tren harian dihitung dari setiap jawaban tersimpan,
+  // bukan agregat sesi, sehingga angka selaras dengan peta penguasaan.
   const bySubject = new Map<string, { c: number; t: number; n: number }>();
+  myResults.forEach((x) => {
+    if (!x.subject || x.subject === "ALL") return;
+    const v = bySubject.get(x.subject) ?? { c: 0, t: 0, n: 0 };
+    v.c += x.is_correct ? 1 : 0;
+    v.t += 1;
+    bySubject.set(x.subject, v);
+  });
   myAttempts.forEach((x) => {
     if (!x.subject || x.subject === "ALL") return;
     const v = bySubject.get(x.subject) ?? { c: 0, t: 0, n: 0 };
-    v.c += x.correct_count;
-    v.t += x.total_questions;
     v.n += 1;
     bySubject.set(x.subject, v);
   });
 
-  // Perkembangan harian (14 hari belajar terakhir): persen benar per hari.
+  // Perkembangan harian (14 hari belajar terakhir): persen jawaban benar per hari.
   const perDay = new Map<string, { c: number; t: number }>();
-  myAttempts.forEach((x) => {
+  myResults.forEach((x) => {
     const k = dayKey(new Date(x.created_at));
     const v = perDay.get(k) ?? { c: 0, t: 0 };
-    v.c += x.correct_count;
-    v.t += x.total_questions;
+    v.c += x.is_correct ? 1 : 0;
+    v.t += 1;
     perDay.set(k, v);
   });
   const dayKeys = [...perDay.keys()].sort().slice(-14);
