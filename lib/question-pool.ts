@@ -116,7 +116,7 @@ export function hasEnglishQuestionSentence(text: string): boolean {
   const normalized = normalizeText(text);
   if (!normalized) return false;
   const strongOpeners = [
-    /\bin [a-z]+(?:s)? singapore math practice\b/,
+    /\bin [a-z]+(?: s)? singapore math practice\b/,
     /\bwhich (?:shape|number|one|of|operation|letter|tool|unit|is)\b/,
     /\bwhat (?:is|are|number|shape|time|fraction|color|colour|result)\b/,
     /\bhow many\b/,
