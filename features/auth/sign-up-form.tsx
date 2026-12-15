@@ -14,7 +14,7 @@ import { authClient } from "@/kit/auth/auth-client"
 import { StrengthMeter } from "@/kit/auth/password-strength"
 
 import { AuthHeader } from "./auth-shell"
-import { Kata sandiInput } from "./password-input"
+import { PasswordInput } from "./password-input"
 import { SocialButtons } from "./social-buttons"
 import { useAuthHref } from "./auth-variant"
 import { emailError, messageOf, PASSWORD_MINIMUM, passwordError } from "./validate"
@@ -132,7 +132,7 @@ export function SignUpForm() {
           </Field>
           <Field data-invalid={!!errors.password || undefined}>
             <FieldLabel htmlFor="sign-up-password">Kata sandi</FieldLabel>
-            <Kata sandiInput
+            <PasswordInput
               id="sign-up-password"
               name="password"
               autoComplete="new-password"
