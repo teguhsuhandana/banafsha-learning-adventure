@@ -91,6 +91,20 @@ function QuizContent() {
         setLoading(false);
         return;
       }
+
+      if (skillFilter) {
+        const { data: selectedSkill, error: selectedSkillError } = await supabase
+          .from("skills")
+          .select("subject")
+          .eq("skill_id", skillFilter)
+          .maybeSingle();
+        if (selectedSkillError || !selectedSkill || selectedSkill.subject !== subjectFilter) {
+          setLoadError("Mapel dan keterampilan tidak cocok. Pilih keterampilan dari mapel yang benar.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+      }
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
       const all: any[] = [];
       for (let from = 0; from < 20000; from += 1000) {
@@ -134,6 +148,7 @@ function QuizContent() {
               answer: q.answer,
               audio: q.audio,
               visual: q.visual,
+              explain: q.explain,
             })
           );
           if (generated.length > 0) {
@@ -195,7 +210,10 @@ function QuizContent() {
               const prompt = buildGenerationPrompt({
                 subject: subjectFilter,
                 scopes: infoScopes,
-                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ".",
+                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ". " +
+                  (subjectFilter === "English"
+                    ? "Seluruh pertanyaan, pilihan, jawaban, dan penjelasan wajib menggunakan bahasa Inggris yang sederhana dan sesuai usia."
+                    : "Seluruh pertanyaan, pilihan jawaban, kunci, dan penjelasan wajib menggunakan bahasa Indonesia. Dilarang membuat soal berkalimat bahasa Inggris untuk mapel ini; istilah asing hanya boleh dipakai jika benar-benar diperlukan dan diberi padanan bahasa Indonesia."),
                 difficulty: "Campuran",
                 count: countNeeded,
                 avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).slice(-100).join("\n").slice(0, 6000),
@@ -218,7 +236,7 @@ function QuizContent() {
               const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
                 if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
                 if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
-                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || "") };
+                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || ""), explain: String(q.explanation || "") };
                 if (!isGoodQuestion(candidate)) return false;
                 if (subjectFilter === "Matematika" && checkMath(candidate.prompt, candidate.answer, maxNumber) !== "ok") return false;
                 return true;
