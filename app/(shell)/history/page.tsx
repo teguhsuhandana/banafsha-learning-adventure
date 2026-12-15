@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { HowToRead, LearningJournal, MasteryMap } from "@/components/kid/mastery-panels";
 import { computeMastery, LEVEL_INFO } from "@/lib/mastery";
+import { curriculumPathForSkill } from "@/lib/curriculum";
 import { resolveActiveStudent } from "@/lib/active-student";
 import Link from "next/link";
 import type { ResultRow } from "@/lib/mastery";
@@ -95,7 +96,7 @@ export default function HistoryPage() {
               const info = LEVEL_INFO[m.level];
               const label = skillNames[m.skillId] || m.skillId;
               const reason = m.level === "perlu" ? "Perlu latihan tambahan" : m.dueNow ? "Waktunya mengulang" : m.level === "baru" ? "Mulai kenali materi" : "Lanjutkan latihan";
-              const href = "/analytics/quiz?subject=" + encodeURIComponent(m.subject) + "&skill=" + encodeURIComponent(m.skillId) + "&count=10&student=" + encodeURIComponent(selectedProfile?.full_name || "") + "&studentId=" + encodeURIComponent(student) + "&level=inti&mode=pintar";
+              const href = "/analytics/quiz?subject=" + encodeURIComponent(m.subject) + "&skill=" + encodeURIComponent(m.skillId) + "&count=10&student=" + encodeURIComponent(selectedProfile?.full_name || "") + "&studentId=" + encodeURIComponent(student) + "&level=" + curriculumPathForSkill(m.skillId) + "&mode=pintar";
               return (
                 <article key={m.subject + m.skillId} className="rounded-2xl border border-indigo-100 bg-white p-4">
                   <p className="text-xs font-bold text-indigo-700">{m.subject}</p>
