@@ -176,7 +176,7 @@ function QuizContent() {
             JSON.stringify(curriculumUnit.teaching_sequence ?? []),
             JSON.stringify(curriculumUnit.worked_examples ?? []),
             JSON.stringify(curriculumUnit.practice_types ?? []),
-          ].filter(Boolean).join("\\n") : "";
+          ].filter(Boolean).join("\n") : "";
           const infoScopes = mappedScopes.length > 0
             ? mappedScopes
             : curriculumUnit && dynamicScopeText.trim()
