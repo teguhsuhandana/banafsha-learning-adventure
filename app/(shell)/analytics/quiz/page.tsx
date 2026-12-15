@@ -150,6 +150,9 @@ function QuizContent() {
               options_json: q.options,
               answer: q.answer,
               explain: q.explain,
+              assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
+              cognitive_level: q.difficulty === "Mudah" ? "Remember/Understand" : q.difficulty === "HOTS" ? "Analyze" : "Apply",
+              quality_status: "legacy_mapped_pending_review",
               ...(q.audio ? { audio: q.audio } : {}),
               ...(q.visual ? { visual: q.visual } : {}),
             }));
@@ -234,6 +237,9 @@ function QuizContent() {
                 options_json: q.options.map((option: unknown) => String(option)),
                 answer: String(q.answer),
                 explain: String(q.explanation || "Mari kita periksa kembali langkah-langkahnya."),
+                assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
+                cognitive_level: mapDifficulty(q.difficulty, "Campuran") === "Mudah" ? "Remember/Understand" : mapDifficulty(q.difficulty, "Campuran") === "HOTS" ? "Analyze" : "Apply",
+                quality_status: "legacy_mapped_pending_review",
               }));
               const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
               if (insertError) throw new Error("Soal AI gagal disimpan: " + insertError.message);
