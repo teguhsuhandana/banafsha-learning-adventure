@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { authClient } from "@/kit/auth/auth-client"
 
 import { AuthHeader } from "./auth-shell"
-import { Kata sandiInput } from "./password-input"
+import { PasswordInput } from "./password-input"
 import { SocialButtons } from "./social-buttons"
 import { useAuthHref } from "./auth-variant"
 import { emailError, messageOf } from "./validate"
@@ -24,7 +24,7 @@ export function SignInForm() {
   const router = useRouter()
   const authHref = useAuthHref()
   const [email, setEmail] = useState("")
-  const [password, setKata sandi] = useState("")
+  const [password, setPassword] = useState("")
   const [errors, setErrors] = useState<Errors>({})
   const [formError, setFormError] = useState<string>()
   const [pending, setPending] = useState(false)
@@ -98,13 +98,13 @@ export function SignInForm() {
                 Lupa kata sandi?
               </Link>
             </div>
-            <Kata sandiInput
+            <PasswordInput
               id="sign-in-password"
               name="password"
               autoComplete="current-password"
               value={password}
               onChange={(event) => {
-                setKata sandi(event.target.value)
+                setPassword(event.target.value)
                 setErrors((current) => ({ ...current, password: undefined }))
               }}
               aria-invalid={!!errors.password || undefined}
