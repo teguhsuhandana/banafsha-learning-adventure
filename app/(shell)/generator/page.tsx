@@ -114,6 +114,7 @@ export default function GeneratorPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadCurriculumOutcomes() {
+      setSelectedOutcomeId("");
       const grade = targetGrade;
       const { data, error } = await supabase.from("curriculum_outcomes").select("*")
         .eq("subject", subject).lte("grade_min", grade).gte("grade_max", grade)
@@ -214,6 +215,14 @@ export default function GeneratorPage() {
   // ---------- Cara 1: otomatis (kunci pasti benar) ----------
   const runAuto = async () => {
     if (autoKinds.length === 0) return;
+    if (selectedMaterialId) {
+      const selectedSource = materials.find((item: any) => item.id === selectedMaterialId);
+      if (!selectedSource || selectedSource.subject !== subject || (selectedSource.grade_min && selectedSource.grade_max && (targetGrade < selectedSource.grade_min || targetGrade > selectedSource.grade_max))) {
+        alert("Sumber materi yang dipilih tidak sesuai dengan mata pelajaran atau kelas sasaran. Pilih ulang sumbernya.");
+        return;
+      }
+    }
+
     if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
     setBusy(true);
     setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
@@ -255,6 +264,13 @@ export default function GeneratorPage() {
 
   // ---------- Cara 2: AI + dua pemeriksaan ----------
   const runAI = async () => {
+    if (selectedMaterialId) {
+      const selectedSource = materials.find((item: any) => item.id === selectedMaterialId);
+      if (!selectedSource || selectedSource.subject !== subject || (selectedSource.grade_min && selectedSource.grade_max && (targetGrade < selectedSource.grade_min || targetGrade > selectedSource.grade_max))) {
+        alert("Sumber materi yang dipilih tidak sesuai dengan mata pelajaran atau kelas sasaran. Pilih ulang sumbernya.");
+        return;
+      }
+    }
     if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
     if (needsText && !extraText.trim()) {
       alert("Materi ini belum punya cakupan buku. Tulis materinya di 'Pengaturan lanjutan'.");
