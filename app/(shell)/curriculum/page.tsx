@@ -18,6 +18,7 @@ type Material = {
 };
 type Alignment = { id: string; material_id: string; outcome_id: string; alignment_type: string; coverage_status: string; rationale: string; source_section: string; confidence: number | null };
 type OutcomeProgress = { answered: number; correct: number };
+type ReferenceBook = { id: string; subject: string; grade_min: number; grade_max: number; title: string; publisher: string; isbn: string | null; edition: string | null; document_type: string; source_url: string; notes: string };
 
 const SUBJECTS = ["Matematika", "Bahasa Indonesia", "Pendidikan Pancasila", "IPAS", "English", "Seni & Budaya"];
 const phaseForGrade = (grade: number) => grade <= 2 ? "A" : grade <= 4 ? "B" : "C";
@@ -32,6 +33,7 @@ export default function CurriculumPage() {
   const [alignments, setAlignments] = useState<Alignment[]>([]);
   const [progressByOutcome, setProgressByOutcome] = useState<Record<string, OutcomeProgress>>({});
   const [studentName, setStudentName] = useState("");
+  const [referenceBooks, setReferenceBooks] = useState<ReferenceBook[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -39,16 +41,18 @@ export default function CurriculumPage() {
     let active = true;
     async function load() {
       setLoading(true);
-      const [o, m, a] = await Promise.all([
+      const [o, m, a, b] = await Promise.all([
         supabase.from("curriculum_outcomes").select("*").order("subject").order("phase"),
         supabase.from("material_sources").select("id,subject,title,original_filename,extraction_status,grade_min,grade_max,material_role,source_authority,source_is_official,alignment_status,extraction_notes").order("created_at", { ascending: false }).limit(100),
         supabase.from("material_curriculum_alignments").select("*").order("created_at"),
+        supabase.from("curriculum_reference_books").select("*").order("subject"),
       ]);
       if (!active) return;
-      if (o.error || m.error || a.error) setError((o.error || m.error || a.error)?.message || "Data kurikulum belum dapat dimuat.");
+      if (o.error || m.error || a.error || b.error) setError((o.error || m.error || a.error || b.error)?.message || "Data kurikulum belum dapat dimuat.");
       setOutcomes((o.data || []) as Outcome[]);
       setMaterials((m.data || []) as Material[]);
       setAlignments((a.data || []) as Alignment[]);
+      setReferenceBooks((b.data || []) as ReferenceBook[]);
 
       const profile = await resolveActiveStudent(supabase);
       if (profile && active) {
@@ -138,6 +142,25 @@ export default function CurriculumPage() {
               </div>) : <p className="mt-2 text-sm text-muted-foreground">{subject === "English" && grade <= 2 ? "CP Bahasa Inggris nasional dimulai Fase B (kelas III). Untuk kelas ini, materi English hanya jalur pengayaan/opsional dan tidak menggantikan literasi Bahasa Indonesia." : subject === "IPAS" && grade <= 2 ? "IPAS pada CP SD/MI mulai Fase B. Materi sains awal di kelas ini perlu diperlakukan sebagai pengayaan atau integrasi tematik, bukan diklaim sebagai CP IPAS Fase A." : "Pemetaan capaian untuk kelas ini belum tersedia pada basis data."}</p>}
             </article>;
           })}
+        </div>
+      </section>
+
+      <section className="rounded-3xl border bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-2"><BookOpenCheck size={21} /><h2 className="text-xl font-extrabold">Rujukan buku sekolah resmi yang ditemukan</h2></div>
+        <p className="mt-1 text-sm text-muted-foreground">Daftar katalog resmi SIBI/Pusat Perbukuan untuk kelas yang dipilih. Ini rujukan nasional, belum otomatis berarti sekolah anak menggunakan edisi yang sama; cocokkan dengan buku dan ATP dari sekolah.</p>
+        <div className="mt-4 space-y-3">
+          {referenceBooks.filter((book) => book.grade_min <= grade && book.grade_max >= grade).map((book) => (
+            <article key={book.id} className="rounded-2xl border p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div><p className="font-bold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.subject} · {book.document_type === "teacher_guide" ? "Panduan guru" : "Buku siswa"} · {book.publisher}</p></div>
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Katalog resmi</span>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">ISBN: {book.isbn || "Tidak tercantum"} · {book.edition || "Edisi tidak tercantum"}</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">{book.notes}</p>
+              <a href={book.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Buka katalog / sumber resmi <ExternalLink size={12} /></a>
+            </article>
+          ))}
+          {!referenceBooks.some((book) => book.grade_min <= grade && book.grade_max >= grade) && <p className="text-sm text-muted-foreground">Belum ada judul buku rujukan yang dimasukkan untuk kelas ini.</p>}
         </div>
       </section>
 
