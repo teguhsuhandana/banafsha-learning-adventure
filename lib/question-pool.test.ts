@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, needsVisualOrAudio, questionFormKey } from "./question-pool";
 
-describe("Matematika question language quality gate", () => {
+describe("Non-English subject language quality gate", () => {
   it("detects common English question sentences", () => {
     expect(hasEnglishQuestionSentence("Which shape has 3 straight sides and 3 corners?")).toBe(true);
     expect(hasEnglishQuestionSentence("How many apples are there?")).toBe(true);
     expect(hasEnglishQuestionSentence("Bangun datar manakah yang memiliki 3 sisi lurus dan 3 sudut?")).toBe(false);
+    expect(hasEnglishQuestionSentence("In Alya's Singapore Math practice: Calculate 100 + 100.")).toBe(true);
+    expect(hasEnglishQuestionSentence("Budi walks 2 steps forward and then turns right.")).toBe(true);
   });
 
   it("rejects legacy bilingual or English Math questions from the playable pool", () => {
@@ -60,6 +62,23 @@ describe("Question variety and similarity quality control", () => {
     const existing = { id: "recent-0", prompt: "Ibu membeli 12 apel merah di pasar untuk membuat jus buah." };
     const candidate = { id: "candidate-0", prompt: "Ibu membeli 15 apel merah di pasar untuk membuat jus buah." };
     expect(dedupeNearDuplicates([existing, candidate]).map((q) => q.id)).toEqual(["recent-0"]);
+  });
+
+  it("rejects English content in every non-English subject, including Singapore Math templates", () => {
+    expect(isGoodQuestion({
+      id: "candidate-sg-math",
+      subject: "Matematika",
+      prompt: "In Alya's Singapore Math practice: Calculate 100 + 100.",
+      options_json: ["200", "201", "199"],
+      answer: "200",
+    })).toBe(false);
+    expect(isGoodQuestion({
+      id: "candidate-ipas",
+      subject: "IPAS",
+      prompt: "Which animal lives in water?",
+      options_json: ["Ikan", "Kucing", "Ayam"],
+      answer: "Ikan",
+    })).toBe(false);
   });
 
   it("rejects generated English Math even when validating a new candidate", () => {
@@ -139,6 +158,55 @@ describe("external media reference quality gate", () => {
     expect(needsVisualOrAudio("Lihat tabel di bawah ini, lalu pilih jawaban.")).toBe(true);
     expect(needsVisualOrAudio("Dengarkan audio berikut dan jawab pertanyaannya.")).toBe(true);
     expect(needsVisualOrAudio("Look at the picture and choose the correct shape.")).toBe(true);
+  });
+
+  it("rejects explicit picture questions when the visual is absent or not renderable", () => {
+    const missing = {
+      id: "missing-picture",
+      subject: "Matematika",
+      prompt: "Perhatikan gambar berikut. Bangun apakah itu?",
+      options_json: ["Segitiga", "Persegi", "Lingkaran"],
+      answer: "Segitiga",
+    };
+    const broken = { ...missing, visual: { t: "image" } };
+    const rendered = {
+      ...missing,
+      prompt: "Gambar di atas berbentuk apa?",
+      visual: { t: "shape", name: "persegi" },
+    };
+    expect(isGoodQuestion(missing)).toBe(false);
+    expect(isGoodQuestion(broken)).toBe(false);
+    expect(isGoodQuestion(rendered)).toBe(true);
+  });
+
+  it("rejects listening prompts without audio and accepts text-to-speech audio", () => {
+    const missing = {
+      id: "missing-audio",
+      subject: "English",
+      prompt: "Dengarkan kalimat berikut.",
+      options_json: ["cat", "dog", "bird"],
+      answer: "cat",
+    };
+    expect(isGoodQuestion(missing)).toBe(false);
+    expect(isGoodQuestion({ ...missing, audio: "The cat is under the chair." })).toBe(true);
+  });
+
+  it("accepts pictogram prompts only with a renderable pictogram payload", () => {
+    const question = {
+      id: "pictogram-1",
+      subject: "Matematika",
+      prompt: "Piktogram berikut menunjukkan data buah. Berapa jumlah apel?",
+      options_json: ["4", "5", "6"],
+      answer: "5",
+      visual: {
+        t: "pictogram",
+        items: [
+          { emoji: "🍎", label: "Apel", n: 5 },
+          { emoji: "🍌", label: "Pisang", n: 3 },
+        ],
+      },
+    };
+    expect(isGoodQuestion(question)).toBe(true);
   });
 
   it("keeps ordinary art, classroom, and listening vocabulary eligible", () => {
