@@ -81,6 +81,8 @@ export function hasEnglishQuestionSentence(text: string): boolean {
 export function isGoodQuestion(q: PoolQuestion): boolean {
   const prompt = (q.prompt ?? "").trim();
   if (prompt.length < 8 || prompt.length > 260) return false;
+  // Items explicitly flagged by the bank audit must never enter a child's quiz.
+  if (String(q.quality_status ?? "").startsWith("needs_revision")) return false;
   // Bank lama ikut disaring: soal Matematika berkalimat Inggris tidak ditampilkan lagi.
   if (String(q.subject ?? "") === "Matematika" && hasEnglishQuestionSentence(prompt)) return false;
   if (/```|\*\*|^berikut|^tentu|json/i.test(prompt)) return false;
