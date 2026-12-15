@@ -21,7 +21,7 @@ type OutcomeProgress = { answered: number; correct: number };
 type ReferenceBook = { id: string; subject: string; grade_min: number; grade_max: number; title: string; publisher: string; isbn: string | null; edition: string | null; document_type: string; source_url: string; notes: string };
 type CurriculumUnit = {
   id: string; framework_id: string; outcome_id: string; subject: string; grade_level: number; unit_code: string;
-  unit_order: number; unit_title: string; learning_track: string; primary_skill_id: string | null; skill_ids: string[];
+  unit_order: number; unit_title: string; learning_track: string; primary_skill_id: string | null; skill_ids: string[]; prerequisite_skill_ids: string[];
   source_basis: string; content_summary: string; learning_objectives: string[]; key_concepts: string[];
   teaching_sequence: { phase: string; teacher_action: string; child_action: string }[];
   worked_examples: { problem: string; solution: string; explanation: string }[];
@@ -55,6 +55,7 @@ export default function CurriculumPage() {
   const [studentName, setStudentName] = useState("");
   const [referenceBooks, setReferenceBooks] = useState<ReferenceBook[]>([]);
   const [units, setUnits] = useState<CurriculumUnit[]>([]);
+  const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -118,6 +119,8 @@ export default function CurriculumPage() {
       if (!active) return;
       if (error) setError(error.message);
       setUnits((data || []) as CurriculumUnit[]);
+      const { data: skillRows } = await supabase.from("skills").select("skill_id,name");
+      if (active) setSkillNames(Object.fromEntries((skillRows || []).map((row: any) => [row.skill_id, row.name])));
     }
     loadUnits();
     return () => { active = false; };
@@ -199,6 +202,8 @@ export default function CurriculumPage() {
                 <div className="mt-3 space-y-3 text-sm">
                   <div><p className="font-bold">Tujuan belajar</p><ul className="mt-1 list-disc space-y-1 pl-5">{(unit.learning_objectives || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
                   <div><p className="font-bold">Konsep kunci</p><div className="mt-1 flex flex-wrap gap-1.5">{(unit.key_concepts || []).map((x, i) => <span key={i} className="rounded-full bg-background px-2 py-1 text-xs">{x}</span>)}</div></div>
+                  <div><p className="font-bold">Kompetensi terukur</p><ul className="mt-1 space-y-1">{(unit.skill_ids || []).map((id) => <li key={id} className="text-xs"><span className="font-mono font-semibold">{id}</span> — {skillNames[id] || "Nama kompetensi"}</li>)}</ul></div>
+                  {!!(unit.prerequisite_skill_ids || []).length && <div><p className="font-bold">Prasyarat sebelum unit</p><ul className="mt-1 list-disc space-y-1 pl-5">{unit.prerequisite_skill_ids.map((id) => <li key={id}>{skillNames[id] || id}</li>)}</ul></div>}
                   <div><p className="font-bold">Urutan pembelajaran</p><ol className="mt-1 list-decimal space-y-2 pl-5">{(unit.teaching_sequence || []).map((x, i) => <li key={i}><b>{x.phase}:</b> {x.teacher_action}<p className="mt-1 text-xs text-muted-foreground">Peran anak: {x.child_action}</p></li>)}</ol></div>
                   <div><p className="font-bold">Contoh kerja</p>{(unit.worked_examples || []).map((x, i) => <div key={i} className="mt-1 rounded-lg border bg-background p-2"><p>{x.problem}</p><p className="font-semibold">{x.solution}</p><p className="text-xs text-muted-foreground">{x.explanation}</p></div>)}</div>
                   <div><p className="font-bold">Variasi latihan</p><ul className="mt-1 list-disc pl-5">{(unit.practice_types || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
