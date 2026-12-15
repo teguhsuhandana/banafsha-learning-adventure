@@ -146,7 +146,7 @@ export function hasEnglishQuestionSentence(text: string): boolean {
     "after", "before", "first", "then", "more", "less", "equal", "same", "left", "right", "forward",
     "step", "steps", "hundreds", "tens", "ones", "digit", "expanded", "form", "operation", "result",
     "practice", "hundred", "circular", "surface", "divided", "shared", "heavier", "lighter", "weighs",
-    "ribbon", "calculate", "add", "subtract", "plus", "minus", "a", "an", "can", "will", "be", "of",
+    "ribbon", "calculate", "add", "subtract", "plus", "minus", "can", "will", "be", "of",
     "for", "not", "one", "two", "three", "all", "when", "whose", "look", "around", "through", "between",
     "under", "over", "up", "down", "greater", "smaller", "largest", "smallest",
   ]);
