@@ -133,6 +133,7 @@ export default function CurriculumPage() {
               {rows.length ? rows.map((item) => <div key={item.id} className="mt-3 border-t pt-3">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-sm">{item.outcome_title}</span><span className={"rounded-full px-2 py-1 text-[10px] font-bold " + (item.is_official ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800")}>{item.is_official ? "Acuan resmi" : "Rancangan BANAFSHA"}</span></div>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.outcome_summary}</p>
+                {item.source_page && <p className="mt-1 text-xs text-muted-foreground">Rujukan bagian: {item.source_page}</p>}
                 <div className="mt-3 rounded-xl bg-muted/60 p-3 text-xs">
                   <p className="font-bold">Bukti latihan {studentName ? "· " + studentName : "siswa aktif"}</p>
                   {progressByOutcome[item.id] ? <p className="mt-1">{progressByOutcome[item.id].answered} soal berbeda · {progressByOutcome[item.id].correct} benar · {Math.round((progressByOutcome[item.id].correct / Math.max(1, progressByOutcome[item.id].answered)) * 100)}% ketepatan.</p> : <p className="mt-1 text-muted-foreground">Belum ada bukti latihan yang tertaut pada kompetensi ini.</p>}
