@@ -20,6 +20,7 @@ export default function HistoryPage() {
   const [history, setHistory] = useState<any[]>([]);
   const [mistakes, setMistakes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [playableSkillIds, setPlayableSkillIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     async function fetchHistory() {
@@ -49,15 +50,38 @@ export default function HistoryPage() {
       const { data: skills } = await supabase.from("skills").select("skill_id, name");
       setSkillNames(Object.fromEntries((skills || []).map((k: any) => [k.skill_id, k.name])));
 
-      const res = await supabase
-        .from("question_results")
-        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (res.error) {
-        setNoTable(true);
-        setLoadError((old) => old || "Rincian jawaban gagal dimuat: " + res.error.message);
-      } else setResults((res.data || []) as ResultRow[]);
+      // A recommendation is shown only when the skill has a playable reviewed bank
+      // or a ready curriculum unit that the quiz generator can use as a fallback.
+      const playable = new Set<string>();
+      for (let from = 0; from < 50000; from += 1000) {
+        const { data: bank, error: bankError } = await supabase.from("questions")
+          .select("skill_id").eq("quality_status", "reviewed_pass").range(from, from + 999);
+        if (bankError || !bank) break;
+        bank.forEach((q: { skill_id: string | null }) => { if (q.skill_id) playable.add(q.skill_id); });
+        if (bank.length < 1000) break;
+      }
+      const { data: readyUnits, error: unitError } = await supabase.from("curriculum_unit_content")
+        .select("primary_skill_id, skill_ids").eq("content_status", "ready");
+      if (!unitError) (readyUnits || []).forEach((unit: any) => {
+        if (unit.primary_skill_id) playable.add(unit.primary_skill_id);
+        (Array.isArray(unit.skill_ids) ? unit.skill_ids : []).forEach((id: string) => playable.add(id));
+      });
+      setPlayableSkillIds(playable);
+
+      const allResults: ResultRow[] = [];
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error: resultError } = await supabase.from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (resultError) {
+          setNoTable(true);
+          setLoadError((old) => old || "Rincian jawaban gagal dimuat: " + resultError.message);
+          break;
+        }
+        allResults.push(...((batch || []) as ResultRow[]));
+        if (!batch || batch.length < 1000) break;
+      }
+      setResults(allResults);
 
       setLoading(false);
     }
@@ -69,6 +93,7 @@ export default function HistoryPage() {
   const shownMistakes = mistakes.filter((x) => x.student_id === student);
   const selectedProfile = students.find((profile) => profile.id === student);
   const recommendations = computeMastery(shown)
+    .filter((m) => playableSkillIds.has(m.skillId) && Boolean(skillNames[m.skillId]))
     .sort((a, b) => {
       const rank = (m: typeof a) => m.level === "perlu" ? 0 : m.dueNow ? 1 : m.level === "berkembang" ? 2 : m.level === "baru" ? 3 : 4;
       return rank(a) - rank(b) || a.recentAccuracy - b.recentAccuracy;
