@@ -564,6 +564,7 @@ export default function GeneratorPage() {
     }
     const reviewFlags = Array.isArray(reviewingMaterial.extraction_notes) ? reviewingMaterial.extraction_notes : [];
     const blockingFlags = reviewFlags.filter((note: string) => /(terpotong|dipotong|MAX_TOKENS|tidak terbaca|belum lengkap|PERIKSA KLASIFIKASI)/i.test(String(note)));
+    if (reviewingMaterial.alignment_status === "blocked_incomplete") blockingFlags.push("Sumber ini ditandai tidak lengkap dan tidak boleh disetujui.");
     if (blockingFlags.length) {
       alert("Materi belum aman disetujui. Perbaiki catatan pembacaan/klasifikasi terlebih dahulu: " + blockingFlags.join(" · "));
       return;
