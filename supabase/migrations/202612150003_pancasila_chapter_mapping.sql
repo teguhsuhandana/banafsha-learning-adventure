@@ -30,3 +30,9 @@ when 'GEYL-L5' then 'Level 5A–5B · hlm. 5'
 when 'GEYL-L6' then 'Level 6A–6B · hlm. 5'
 else source_section end
 where material_id='40be20a4-34a3-4ab8-be44-a71c8c32f199' and outcome_id like 'GEYL-L%';
+
+update public.curriculum_frameworks set notes='Halaman resmi LIA menyatakan GEYL untuk SD kelas 1–6; Level 1–3 untuk kelas 1–3 dan Level 4–6 untuk kelas 4–6; mengintegrasikan listening, speaking, reading, writing; memakai Share With Friends dan Quest Learning; setiap level 3 bulan/22 sesi; ada mid-test tiap 3 bulan, final test tiap 6 bulan, performance harian, serta tes penempatan sebelum mulai. Ini informasi program publik, bukan silabus unit/buku lengkap.'
+where id='LIA-GEYL-PUBLIC-2026';
+insert into public.curriculum_reference_books(id,subject,grade_min,grade_max,title,publisher,isbn,edition,document_type,source_url,is_official,notes)
+values('LIA-GEYL-SHARE-WITH-FRIENDS','English',1,6,'Share With Friends – seri bahan ajar program GEYL','Macmillan Education',null,'Diadopsi LB LIA pada 2026','official_learning_resource','https://lia.or.id/2026/05/lembaga-bahasa-lia-jalin-kerja-sama-dengan-periplus-untuk-adopsi-buku-share-with-friends-pada-program-geyl/',true,'Yayasan LIA mengumumkan Share With Friends menggantikan Story Central untuk program GEYL pada 25 Mei 2026. Ini bahan ajar kursus LIA, bukan buku teks kurikulum nasional dan bukan silabus rinci semua unit.')
+on conflict(id) do update set title=excluded.title,publisher=excluded.publisher,edition=excluded.edition,document_type=excluded.document_type,source_url=excluded.source_url,is_official=excluded.is_official,notes=excluded.notes;
