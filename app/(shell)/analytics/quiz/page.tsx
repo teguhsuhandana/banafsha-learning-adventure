@@ -214,7 +214,7 @@ function QuizContent() {
               const match = String(responseData.text || "").match(/\[[\s\S]*\]/);
               if (!match) throw new Error("Format soal dari AI tidak valid.");
               const aiRows = JSON.parse(match[0]);
-              const maxNumber = infoScopes.map((scope) => scope.maxNumber).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
+              const maxNumber = infoScopes.map((scope) => ("maxNumber" in scope ? scope.maxNumber : undefined)).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
               const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
                 if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
                 if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
