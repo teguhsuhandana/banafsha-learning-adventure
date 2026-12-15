@@ -82,7 +82,7 @@ export default function GeneratorPage() {
   const [logs, setLogs] = useState<string[]>([]);
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
-  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[]; byDifficulty: string[]; byType: string[] } | null>(null);
+  const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; unitMapped: number; unitGenerated: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[]; byDifficulty: string[]; byType: string[] } | null>(null);
   const [materials, setMaterials] = useState<any[]>([]);
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [materialBusy, setMaterialBusy] = useState(false);
@@ -431,7 +431,7 @@ export default function GeneratorPage() {
       let reachedLimit = false;
       for (let from = 0; from < auditLimit; from += pageSize) {
         const { data, error } = await supabase.from("questions")
-          .select("id, subject, skill_id, q_type, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, created_by, created_at")
+          .select("id, subject, skill_id, q_type, prompt, options_json, answer, explain, difficulty, audio, visual, source_material_id, curriculum_unit_id, curriculum_unit_link_type, created_by, created_at")
           .order("created_at", { ascending: true })
           .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -483,7 +483,7 @@ export default function GeneratorPage() {
       exactDuplicateIds.forEach((id) => nearDuplicateIds.delete(id));
       const nearDuplicates = nearDuplicateIds.size;
       const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
-      const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;
+      const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;\n      const unitMapped = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "mapped").length;\n      const unitGenerated = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "generated_from").length;
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
@@ -505,13 +505,13 @@ export default function GeneratorPage() {
         const prompt = String(q.prompt || "");
         return /\d+\s*[+\-×x*]\s*\d+\s*=/.test(prompt) && checkMath(prompt, String(q.answer || "")) === "salah";
       }).slice(0, 5).map((q) => "[" + q.skill_id + "] " + String(q.prompt || "").slice(0, 150) + " → " + String(q.answer || ""));
-      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, exactDuplicates, nearDuplicates, sourceDerived, missingExplanation, wrongMath, missingDifficulty, samples, englishSamples, wrongMathSamples, bySubject, byDifficulty, byType });
+      setAuditResult({ total: rows.length, valid: validRows.length, invalid: invalidRows.length, englishMath, duplicates, exactDuplicates, nearDuplicates, sourceDerived, unitMapped, unitGenerated, missingExplanation, wrongMath, missingDifficulty, samples, englishSamples, wrongMathSamples, bySubject, byDifficulty, byType });
       log("✅ Audit selesai untuk seluruh bank: " + rows.length + " soal.");
       log("Struktur layak: " + validRows.length + "; perlu ditinjau: " + invalidRows.length + ".");
       log("Math terdeteksi berbahasa Inggris: " + englishMath + "; hitungan sederhana tidak cocok: " + wrongMath + ".");
       log("Tanpa pembahasan: " + missingExplanation + "; tanpa tingkat kesulitan: " + missingDifficulty + ".");
       log("Duplikat persis: " + exactDuplicates + "; mirip (perkiraan): " + nearDuplicates + "; gabungan unik: " + duplicates + ".");
-      log("Soal yang bersumber dari materi unggahan: " + sourceDerived + ".");
+      log("Soal yang bersumber dari materi unggahan: " + sourceDerived + ".");\n      log("Soal dipetakan ke unit kurikulum: " + unitMapped + "; dibuat langsung dari unit: " + unitGenerated + ".");
       if (reachedLimit) log("⚠️ Batas keamanan 200.000 baris tercapai. Data setelah batas ini belum dipindai.");
       log("Audit hitungan hanya memeriksa ekspresi aritmetika sederhana; soal konseptual masih perlu verifikasi isi.");
     } catch (e: any) {
@@ -1040,7 +1040,7 @@ export default function GeneratorPage() {
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.duplicates}</b><p>Gabungan duplikat/mirip</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.exactDuplicates}</b><p>Duplikat persis</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.nearDuplicates}</b><p>Mirip (perkiraan)</p></div>
-            <div className="rounded-xl bg-muted p-3"><b>{auditResult.sourceDerived}</b><p>Bersumber dari unggahan</p></div>
+            <div className="rounded-xl bg-muted p-3"><b>{auditResult.sourceDerived}</b><p>Bersumber dari unggahan</p></div>\n            <div className="rounded-xl bg-muted p-3"><b>{auditResult.unitMapped}</b><p>Dipetakan ke unit</p></div>\n            <div className="rounded-xl bg-muted p-3"><b>{auditResult.unitGenerated}</b><p>Dibuat dari unit</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.wrongMath}</b><p>Hitungan Math tidak cocok</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.missingExplanation}</b><p>Tanpa pembahasan</p></div>
             <div className="rounded-xl bg-muted p-3"><b>{auditResult.missingDifficulty}</b><p>Tanpa tingkat kesulitan</p></div>
