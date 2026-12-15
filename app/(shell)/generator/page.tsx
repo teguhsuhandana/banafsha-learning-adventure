@@ -260,10 +260,14 @@ export default function GeneratorPage() {
       const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("created_at", { ascending: false }).limit(50);
       const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
 
+      const chosenOutcome = curriculumOutcomes.find((item) => item.id === selectedOutcomeId);
+      const curriculumInstruction = chosenOutcome
+        ? "KOMPETENSI TARGET: " + chosenOutcome.outcome_title + "\\nRINGKASAN KOMPETENSI: " + chosenOutcome.outcome_summary + "\\nPastikan setiap soal benar-benar mengukur kompetensi target ini."
+        : "KOMPETENSI TARGET BELUM DIPETAKAN KE CP RESMI UNTUK KELAS INI. Perlakukan soal sebagai penguatan/pengayaan, jangan mengklaim sebagai capaian inti sekolah.";
       const prompt = buildGenerationPrompt({
         subject,
         scopes,
-        extraText,
+        extraText: [extraText, curriculumInstruction].filter(Boolean).join("\\n\\n"),
         difficulty,
         count: aiCount + 6,
         avoidList,
@@ -331,13 +335,13 @@ export default function GeneratorPage() {
         options_json: q.options,
         answer: q.answer,
         explain: q.explanation || q.explain || null,
-        ...(selectedMaterialId ? { source_material_id: selectedMaterialId } : {}),
       }));
       const { error } = await supabase.from("questions").insert(payload);
       if (error) throw error;
       log("🎉 SUKSES! " + payload.length + " soal baru lolos 2 pemeriksaan dan tersimpan.");
       setExtraText("");
       setSelectedMaterialId(null);
+      setSelectedMaterialSectionLabel("");
     } catch (e: any) {
       log("❌ " + (e?.message || "Terjadi kesalahan."));
     } finally {
@@ -545,7 +549,6 @@ export default function GeneratorPage() {
       alert("Periksa hasil bacaan. Materi harus berisi minimal 80 karakter sebelum disetujui.");
       return;
     }
-    setMaterialBusy(true);
     const reviewFlags = Array.isArray(reviewingMaterial.extraction_notes) ? reviewingMaterial.extraction_notes : [];
     const blockingFlags = reviewFlags.filter((note: string) => /(terpotong|dipotong|MAX_TOKENS|tidak terbaca|belum lengkap|PERIKSA KLASIFIKASI)/i.test(String(note)));
     if (blockingFlags.length) {
@@ -556,6 +559,7 @@ export default function GeneratorPage() {
       alert("Ringkasan dan peta bab belum lengkap. Jalankan Baca ulang file asli + ringkas sebelum menyetujui.");
       return;
     }
+    setMaterialBusy(true);
     const { data, error } = await supabase.from("material_sources")
       .update({ extracted_text: reviewText.trim().slice(0, 100000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", alignment_status: "needs_alignment", approved_at: new Date().toISOString() })
       .eq("id", reviewingMaterial.id)
@@ -739,6 +743,15 @@ export default function GeneratorPage() {
           </div>
         )}
 
+        <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm">
+          <label className="block font-bold text-indigo-950">🎯 Kompetensi kurikulum yang dituju</label>
+          <select value={selectedOutcomeId} onChange={(e) => setSelectedOutcomeId(e.target.value)} className="w-full rounded-xl border bg-background p-3">
+            <option value="">-- Belum dipetakan / pengayaan --</option>
+            {curriculumOutcomes.map((item: any) => <option key={item.id} value={item.id}>{item.is_official ? "CP resmi" : "Peta BANAFSHA"} · {item.outcome_title}</option>)}
+          </select>
+          {selectedOutcomeId ? <p className="text-xs leading-5 text-indigo-900">{curriculumOutcomes.find((item: any) => item.id === selectedOutcomeId)?.outcome_summary}</p> : <p className="text-xs leading-5 text-amber-800">Belum ada kompetensi yang dipilih. Soal akan ditandai belum terpetakan. Untuk English kelas 1–2 dan IPAS kelas 1–2, jangan menyebutnya CP inti nasional.</p>}
+        </div>
+
         <div className="space-y-2 rounded-2xl bg-muted p-4 text-sm">
           <p>
             <b>📘 Cakupan:</b>{" "}
@@ -836,6 +849,16 @@ export default function GeneratorPage() {
           <p><b>Tujuan penyimpanan:</b> {subject} · {skills.find((item) => item.skill_id === skillCode)?.name || "Pilih materi"}</p>
           <p className="mt-1 text-xs text-muted-foreground">Format: PDF, JPG, PNG, WEBP, TXT · Maksimal 10 MB per file. DOC/DOCX belum didukung.</p>
         </div>
+        <div className="space-y-1">
+          <label className="text-sm font-bold">Jenis sumber materi</label>
+          <select value={materialRole} onChange={(e) => setMaterialRole(e.target.value)} className="w-full rounded-xl border bg-background p-3 text-sm">
+            <option value="school_core">Materi inti sekolah</option>
+            <option value="school_support">Penguatan / remedial sekolah</option>
+            <option value="enrichment">Pengayaan / materi tambahan</option>
+            <option value="teacher_reference">Referensi pendidik</option>
+          </select>
+          <p className="text-xs text-muted-foreground">GEYL LIA, latihan tambahan, dan materi internasional sebaiknya diberi label Pengayaan, bukan materi inti sekolah.</p>
+        </div>
         <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.txt,application/pdf,image/jpeg,image/png,image/webp,text/plain" onChange={(e) => setMaterialFile(e.target.files?.[0] || null)} className="block w-full rounded-xl border bg-background p-3 text-sm" />
         {materialFile && <p className="text-sm">File dipilih: <b>{materialFile.name}</b> ({(materialFile.size / 1024 / 1024).toFixed(2)} MB)</p>}
         <button onClick={uploadLearningMaterial} disabled={materialBusy || !materialFile} className="w-full rounded-full bg-primary py-3 font-bold text-primary-foreground disabled:opacity-50">
@@ -851,6 +874,7 @@ export default function GeneratorPage() {
               </div>
               {material.summary && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{material.summary}</p>}
               <p className="mt-1 text-xs text-muted-foreground">{(material.extracted_text || "").length.toLocaleString("id-ID")} karakter isi · {(material.outline || []).length} bagian terdeteksi</p>
+              <p className="mt-1 text-xs text-muted-foreground">Kelas: {material.grade_min && material.grade_max ? material.grade_min + (material.grade_max !== material.grade_min ? "–" + material.grade_max : "") : "belum ditentukan"} · Jalur: {material.material_role || "belum ditentukan"} · Pemetaan: {material.alignment_status || "belum dipetakan"}</p>
               {material.extraction_notes?.length > 0 && <p className="mt-2 text-xs text-amber-700">Catatan: {material.extraction_notes.join(" · ")}</p>}
               <div className="mt-2 flex flex-wrap gap-2">
                 {material.extraction_status === "approved" && (material.outline || []).length > 0 ? (
