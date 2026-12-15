@@ -27,7 +27,7 @@ export function SocialButtons({ disabled, onError }: { disabled?: boolean; onErr
       await authClient.signInWith(provider)
       router.push("/")
     } catch (error) {
-      onError(error instanceof Error ? error.message : "That did not work. Try again.")
+      onError(error instanceof Error ? error.message : "Proses masuk gagal. Silakan coba lagi.")
       setPending(null)
     }
   }
@@ -42,7 +42,7 @@ export function SocialButtons({ disabled, onError }: { disabled?: boolean; onErr
           </Button>
         ))}
       </div>
-      <FieldSeparator className="my-6">or with email</FieldSeparator>
+      <FieldSeparator className="my-6">atau gunakan email</FieldSeparator>
     </>
   )
 }
