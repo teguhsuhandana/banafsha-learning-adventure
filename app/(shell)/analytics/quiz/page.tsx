@@ -106,7 +106,9 @@ function QuizContent() {
       }
 
       // Hanya soal yang lolos pemeriksaan mutu boleh dimainkan. Soal rusak tidak menjadi fallback.
-      let pool = dedupeByPrompt(all.filter(isGoodQuestion)).filter((q) => isQuestionAllowedForPath(q, level));
+      // Only independently reviewed bank items are eligible as stored questions.
+      // Questions generated in this request are added separately after their own validation.
+      let pool = dedupeByPrompt(all.filter((q) => q.quality_status === "reviewed_pass" && isGoodQuestion(q))).filter((q) => isQuestionAllowedForPath(q, level));
 
       // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
