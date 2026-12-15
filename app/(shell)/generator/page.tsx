@@ -70,6 +70,10 @@ export default function GeneratorPage() {
   const [topicBusy, setTopicBusy] = useState(false);
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
   const [selectedMaterialSections, setSelectedMaterialSections] = useState<Record<string, string>>({});
+  const [selectedMaterialSectionLabel, setSelectedMaterialSectionLabel] = useState("");
+  const [curriculumOutcomes, setCurriculumOutcomes] = useState<any[]>([]);
+  const [selectedOutcomeId, setSelectedOutcomeId] = useState("");
+  const [materialRole, setMaterialRole] = useState("school_core");
 
   useEffect(() => {
     async function fetchSkills() {
@@ -80,7 +84,7 @@ export default function GeneratorPage() {
       const { data: customData } = await supabase.from("custom_learning_topics").select("*").order("created_at", { ascending: false });
       const custom = (customData || []).map((item: any) => ({
         skill_id: item.id, subject: item.subject, domain: "Materi tambahan",
-        name: item.name, grade_level: item.grade_level, is_custom: true,
+        name: item.name, grade_level: item.grade_level, grade_min: item.grade_min, grade_max: item.grade_max, learning_track: item.learning_track, placement_required: item.placement_required, is_custom: true,
       }));
       const catalogue = [...(data || []), ...custom];
       if (catalogue.length > 0) {
@@ -98,13 +102,30 @@ export default function GeneratorPage() {
     let cancelled = false;
     async function loadMaterials() {
       const { data, error } = await supabase.from("material_sources")
-        .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
+        .select("id, subject, skill_id, title, original_filename, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, grade_min, grade_max, material_role, source_authority, source_url, source_document_title, source_is_official, framework_id, alignment_status, created_at")
         .order("created_at", { ascending: false }).limit(50);
       if (!cancelled && !error) setMaterials(data || []);
     }
     loadMaterials();
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadCurriculumOutcomes() {
+      const chosenSkill = skills.find((item) => item.skill_id === skillCode);
+      const grade = Number(chosenSkill?.grade_level || chosenSkill?.grade_min || 2);
+      const { data, error } = await supabase.from("curriculum_outcomes").select("*")
+        .eq("subject", subject).lte("grade_min", grade).gte("grade_max", grade)
+        .order("sort_order", { ascending: true });
+      if (cancelled) return;
+      const rows = error ? [] : (data || []);
+      setCurriculumOutcomes(rows);
+      setSelectedOutcomeId((current) => rows.some((item: any) => item.id === current) ? current : "");
+    }
+    if (subject && skillCode && skills.length) loadCurriculumOutcomes();
+    return () => { cancelled = true; };
+  }, [subject, skillCode, skills]);
 
   // Berapa soal yang sudah ada untuk materi ini, dan berapa pola kalimat yang berbeda.
   useEffect(() => {
@@ -142,7 +163,7 @@ export default function GeneratorPage() {
     if (error) {
       log("❌ Gagal menambahkan materi: " + error.message + ". Pastikan migrasi perpustakaan materi sudah diterapkan.");
     } else {
-      const item = { skill_id: data.id, subject: data.subject, domain: "Materi tambahan", name: data.name, grade_level: data.grade_level, is_custom: true };
+      const item = { skill_id: data.id, subject: data.subject, domain: "Materi tambahan", name: data.name, grade_level: data.grade_level, grade_min: data.grade_min, grade_max: data.grade_max, learning_track: data.learning_track, placement_required: data.placement_required, is_custom: true };
       setSkills((prev) => [...prev, item]);
       setSubject(data.subject);
       setSkillCode(data.id);
@@ -195,6 +216,7 @@ export default function GeneratorPage() {
           id: "AUTO-" + stamp + "-" + i,
           skill_id: skillCode,
           subject,
+          curriculum_outcome_id: selectedOutcomeId || null,
           q_type: "MCQ",
           difficulty: q.difficulty,
           prompt: q.prompt,
@@ -301,6 +323,8 @@ export default function GeneratorPage() {
         id: "AI-" + stamp + "-" + i + "-" + Math.random().toString(36).slice(2, 6),
         skill_id: skillCode,
         subject,
+        curriculum_outcome_id: selectedOutcomeId || null,
+        ...(selectedMaterialId ? { source_material_id: selectedMaterialId, source_section: selectedMaterialSectionLabel || null } : {}),
         q_type: "MCQ",
         difficulty: mapDifficulty(q.difficulty, difficulty),
         prompt: String(q.prompt).trim(),
@@ -451,6 +475,9 @@ export default function GeneratorPage() {
             mime_type: materialFile.type,
             subject,
             skill_id: skillCode || null,
+            grade_min: targetGradeMin,
+            grade_max: targetGradeMax,
+            material_role: materialRole,
           }),
         });
       } catch (requestError) {
@@ -485,6 +512,9 @@ export default function GeneratorPage() {
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
+      const chosenSkill = skills.find((item) => item.skill_id === skillCode);
+      const targetGradeMin = Number(chosenSkill?.grade_min || chosenSkill?.grade_level || 2);
+      const targetGradeMax = Number(chosenSkill?.grade_max || chosenSkill?.grade_level || targetGradeMin);
       const response = await fetch("/api/materials", {
         method: "POST",
         headers: {
@@ -516,10 +546,20 @@ export default function GeneratorPage() {
       return;
     }
     setMaterialBusy(true);
+    const reviewFlags = Array.isArray(reviewingMaterial.extraction_notes) ? reviewingMaterial.extraction_notes : [];
+    const blockingFlags = reviewFlags.filter((note: string) => /(terpotong|dipotong|MAX_TOKENS|tidak terbaca|belum lengkap|PERIKSA KLASIFIKASI)/i.test(String(note)));
+    if (blockingFlags.length) {
+      alert("Materi belum aman disetujui. Perbaiki catatan pembacaan/klasifikasi terlebih dahulu: " + blockingFlags.join(" · "));
+      return;
+    }
+    if (reviewSummary.trim().length < 80 || !Array.isArray(reviewingMaterial.outline) || reviewingMaterial.outline.length === 0) {
+      alert("Ringkasan dan peta bab belum lengkap. Jalankan Baca ulang file asli + ringkas sebelum menyetujui.");
+      return;
+    }
     const { data, error } = await supabase.from("material_sources")
-      .update({ extracted_text: reviewText.trim().slice(0, 100000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", approved_at: new Date().toISOString() })
+      .update({ extracted_text: reviewText.trim().slice(0, 100000), summary: reviewSummary.trim().slice(0, 6000), extraction_status: "approved", alignment_status: "needs_alignment", approved_at: new Date().toISOString() })
       .eq("id", reviewingMaterial.id)
-      .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, created_at")
+      .select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extraction_status, extraction_notes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, page_count, grade_min, grade_max, material_role, source_authority, source_url, source_document_title, source_is_official, framework_id, alignment_status, created_at")
       .single();
     if (error) {
       log("❌ Gagal menyetujui materi: " + error.message);
@@ -552,6 +592,12 @@ export default function GeneratorPage() {
     if (material.extraction_status !== "approved") return;
     if (material.subject !== subject) {
       alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
+      return;
+    }
+    const selectedSkill = skills.find((item) => item.skill_id === skillCode);
+    const targetGrade = Number(selectedSkill?.grade_level || selectedSkill?.grade_min || 2);
+    if (material.grade_min && material.grade_max && (targetGrade < material.grade_min || targetGrade > material.grade_max)) {
+      alert("Rentang kelas sumber tidak sesuai dengan tingkat kelas materi yang dipilih.");
       return;
     }
     if (material.skill_id && material.skill_id !== skillCode) {
@@ -597,6 +643,7 @@ export default function GeneratorPage() {
     ].filter(Boolean).join("\n");
     setExtraText(source.slice(0, 24000));
     setSelectedMaterialId(material.id);
+    setSelectedMaterialSectionLabel(sectionLabel);
     log("📘 " + material.title + " · " + sectionLabel + " dimasukkan sebagai sumber generator AI." +
       (source.length > 24000 ? " Bagian sumber dibatasi 24.000 karakter untuk satu permintaan soal." : ""));
   };
