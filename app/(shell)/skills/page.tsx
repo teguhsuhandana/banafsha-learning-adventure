@@ -53,23 +53,26 @@ export default function SkillsPage() {
         setStudentId(child.id);
       }
 
-      const [{ data: skillData, error: skillError }, { data: resultData, error: resultError }] = await Promise.all([
-        supabase.from("skills")
-          .select("skill_id, subject, name, domain, grade_level")
-          .order("subject")
-          .order("skill_id"),
-        supabase.from("question_results")
-          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
-          .eq("student_id", child.id)
-          .order("created_at", { ascending: false })
-          .limit(5000),
-      ]);
+      const { data: skillData, error: skillError } = await supabase.from("skills")
+        .select("skill_id, subject, name, domain, grade_level")
+        .order("subject").order("skill_id");
 
       if (!active) return;
       if (skillError) {
         setErrorText("Katalog keterampilan belum dapat dibaca: " + skillError.message);
         setLoading(false);
         return;
+      }
+      const allResults: ResultRow[] = [];
+      let resultError: { message: string } | null = null;
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error } = await supabase.from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .eq("student_id", child.id)
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (error) { resultError = error; break; }
+        allResults.push(...((batch || []) as ResultRow[]));
+        if (!batch || batch.length < 1000) break;
       }
 
       const questionRows: { skill_id: string | null }[] = [];
@@ -88,7 +91,7 @@ export default function SkillsPage() {
       questionRows.forEach((row) => {
         if (row.skill_id) counts.set(row.skill_id, (counts.get(row.skill_id) || 0) + 1);
       });
-      const masteryRows = resultError ? [] : (resultData || []) as ResultRow[];
+      const masteryRows = resultError ? [] : allResults;
       const masteryBySkill = new Map(computeMastery(masteryRows).map((item) => [item.skillId, item]));
       const enriched = (skillData || []).map((skill: any) => ({
         ...skill,
