@@ -155,9 +155,31 @@ function QuizContent() {
         // Keterampilan yang tidak punya pola deterministik memakai generator AI dengan batas materi katalog.
         if (pool.length < limitCount) {
           const skill = (await supabase.from("skills").select("name, grade_level").eq("skill_id", skillFilter).maybeSingle()).data;
-          const infoScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
+          // Prefer the maintained prompt map, but fall back to the actual curriculum unit
+          // so newly added skills do not become dead ends just because a static map is older.
+          const mappedScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
+          const { data: curriculumUnit } = await supabase
+            .from("curriculum_unit_content")
+            .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
+            .eq("subject", subjectFilter)
+            .contains("skill_ids", [skillFilter])
+            .limit(1)
+            .maybeSingle();
+          const dynamicScopeText = curriculumUnit ? [
+            curriculumUnit.content_summary,
+            JSON.stringify(curriculumUnit.learning_objectives ?? []),
+            JSON.stringify(curriculumUnit.key_concepts ?? []),
+            JSON.stringify(curriculumUnit.teaching_sequence ?? []),
+            JSON.stringify(curriculumUnit.worked_examples ?? []),
+            JSON.stringify(curriculumUnit.practice_types ?? []),
+          ].filter(Boolean).join("\\n") : "";
+          const infoScopes = mappedScopes.length > 0
+            ? mappedScopes
+            : curriculumUnit && dynamicScopeText.trim()
+              ? [{ id: curriculumUnit.id, subject: subjectFilter, label: curriculumUnit.unit_title, text: dynamicScopeText }]
+              : [];
           if (!skill || infoScopes.length === 0) {
-            setLoadError("Keterampilan ini belum memiliki cakupan materi yang bisa dipakai untuk membuat soal.");
+            setLoadError("Keterampilan ini belum terhubung ke materi pembelajaran yang dapat digunakan untuk membuat soal. Periksa pemetaan katalog materi.");
           } else {
             try {
               const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -332,6 +354,10 @@ function QuizContent() {
               skill_id: h.skillId,
               question_id: h.questionId,
               is_correct: h.isCorrect,
+              curriculum_unit_id: h.curriculumUnitId,
+              difficulty: h.difficulty,
+              cognitive_level: h.cognitiveLevel,
+              assessment_indicator: h.assessmentIndicator,
             })),
             { onConflict: "id", ignoreDuplicates: true },
           );
@@ -404,7 +430,11 @@ function QuizContent() {
       isCorrect: isCorrect,
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
-      explain: currentQ.explain || "Tidak ada penjelasan."
+      explain: currentQ.explain || "Tidak ada penjelasan.",
+      curriculumUnitId: currentQ.curriculum_unit_id ?? null,
+      difficulty: currentQ.difficulty ?? null,
+      cognitiveLevel: currentQ.cognitive_level ?? null,
+      assessmentIndicator: currentQ.assessment_indicator ?? null,
     };
     setHistory([...history, answeredResult]);
     const answerSave = await supabase.from("question_results").insert({
@@ -416,6 +446,10 @@ function QuizContent() {
       skill_id: answeredResult.skillId,
       question_id: answeredResult.questionId,
       is_correct: answeredResult.isCorrect,
+      curriculum_unit_id: answeredResult.curriculumUnitId,
+      difficulty: answeredResult.difficulty,
+      cognitive_level: answeredResult.cognitiveLevel,
+      assessment_indicator: answeredResult.assessmentIndicator,
     });
     setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
   }
