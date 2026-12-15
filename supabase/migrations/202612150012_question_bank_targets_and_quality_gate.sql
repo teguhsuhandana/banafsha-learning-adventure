@@ -28,7 +28,7 @@ insert into public.curriculum_question_bank_targets
 select id,100,40,40,20,8,'planned'
 from public.curriculum_unit_content
 where grade_level=2
-  and id <> 'PYP-G2-INQUIRY'
+  and id not in ('PYP-G2-INQUIRY','CAM-ESL-S2-LIS','CAM-ESL-S2-SPK','CAM-ESL-S2-WRITE')
 on conflict(unit_id) do update set
   target_questions=excluded.target_questions,
   easy_target=excluded.easy_target,
@@ -44,6 +44,7 @@ as
 select
   u.id as unit_id,
   u.subject,
+  u.grade_level,
   u.unit_title,
   u.learning_track,
   t.target_questions,
@@ -65,4 +66,4 @@ select
 from public.curriculum_unit_content u
 join public.curriculum_question_bank_targets t on t.unit_id=u.id
 left join public.questions q on q.curriculum_unit_id=u.id
-group by u.id,u.subject,u.unit_title,u.learning_track,t.target_questions,t.required_indicators;
+group by u.id,u.subject,u.grade_level,u.unit_title,u.learning_track,t.target_questions,t.required_indicators;
