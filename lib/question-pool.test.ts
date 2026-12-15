@@ -216,6 +216,17 @@ describe("external media reference quality gate", () => {
     expect(needsVisualOrAudio("Cucu menyimak cerita nenek dengan baik.")).toBe(false);
   });
 
+  it("does not mistake Indonesian A-B-A-B pattern notation for English", () => {
+    expect(isGoodQuestion({
+      id: "arts-pattern-abab",
+      subject: "Seni & Budaya",
+      prompt: "Eksperimen pola dan tekstur Alya: Pola ABAB yang berulang dapat dilanjutkan dengan ...",
+      options_json: ["A", "C", "D", "E"],
+      answer: "A",
+      explain: "Setelah A-B-A-B, urutan kembali ke A.",
+    })).toBe(true);
+  });
+
   it("allows ordinary drawing and art appreciation questions through the playable quality gate", () => {
     const arts = {
       id: "arts-drawing-1",
