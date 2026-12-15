@@ -215,6 +215,7 @@ export default function GeneratorPage() {
   // ---------- Cara 1: otomatis (kunci pasti benar) ----------
   const runAuto = async () => {
     if (autoKinds.length === 0) return;
+    if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
     setBusy(true);
     setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
     try {
@@ -255,6 +256,7 @@ export default function GeneratorPage() {
 
   // ---------- Cara 2: AI + dua pemeriksaan ----------
   const runAI = async () => {
+    if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
     if (needsText && !extraText.trim()) {
       alert("Materi ini belum punya cakupan buku. Tulis materinya di 'Pengaturan lanjutan'.");
       return;
