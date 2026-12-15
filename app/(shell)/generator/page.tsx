@@ -74,6 +74,7 @@ export default function GeneratorPage() {
   const [curriculumOutcomes, setCurriculumOutcomes] = useState<any[]>([]);
   const [selectedOutcomeId, setSelectedOutcomeId] = useState("");
   const [materialRole, setMaterialRole] = useState("school_core");
+  const [targetGrade, setTargetGrade] = useState(2);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -114,7 +115,7 @@ export default function GeneratorPage() {
     let cancelled = false;
     async function loadCurriculumOutcomes() {
       const chosenSkill = skills.find((item) => item.skill_id === skillCode);
-      const grade = Number(chosenSkill?.grade_level || chosenSkill?.grade_min || 2);
+      const grade = targetGrade;
       const { data, error } = await supabase.from("curriculum_outcomes").select("*")
         .eq("subject", subject).lte("grade_min", grade).gte("grade_max", grade)
         .order("sort_order", { ascending: true });
@@ -125,7 +126,18 @@ export default function GeneratorPage() {
     }
     if (subject && skillCode && skills.length) loadCurriculumOutcomes();
     return () => { cancelled = true; };
-  }, [subject, skillCode, skills]);
+  }, [subject, skillCode, skills, targetGrade]);
+
+  useEffect(() => {
+    const chosenSkill = skills.find((item) => item.skill_id === skillCode);
+    if (chosenSkill?.learning_track === "enrichment" || ((subject === "English" || subject === "IPAS") && targetGrade <= 2)) {
+      setMaterialRole("enrichment");
+    } else if (chosenSkill?.learning_track === "school_support") {
+      setMaterialRole("school_support");
+    } else {
+      setMaterialRole("school_core");
+    }
+  }, [skillCode, skills, subject, targetGrade]);
 
   // Berapa soal yang sudah ada untuk materi ini, dan berapa pola kalimat yang berbeda.
   useEffect(() => {
@@ -517,8 +529,8 @@ export default function GeneratorPage() {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
       const chosenSkill = skills.find((item) => item.skill_id === skillCode);
-      const targetGradeMin = Number(chosenSkill?.grade_min || chosenSkill?.grade_level || 2);
-      const targetGradeMax = Number(chosenSkill?.grade_max || chosenSkill?.grade_level || targetGradeMin);
+      const targetGradeMin = Number(chosenSkill?.grade_min || targetGrade);
+      const targetGradeMax = Number(chosenSkill?.grade_max || targetGrade);
       const response = await fetch("/api/materials", {
         method: "POST",
         headers: {
@@ -599,7 +611,6 @@ export default function GeneratorPage() {
       return;
     }
     const selectedSkill = skills.find((item) => item.skill_id === skillCode);
-    const targetGrade = Number(selectedSkill?.grade_level || selectedSkill?.grade_min || 2);
     if (material.grade_min && material.grade_max && (targetGrade < material.grade_min || targetGrade > material.grade_max)) {
       alert("Rentang kelas sumber tidak sesuai dengan tingkat kelas materi yang dipilih.");
       return;
@@ -680,6 +691,13 @@ export default function GeneratorPage() {
       {/* LANGKAH 1 */}
       <div className="space-y-4 rounded-3xl bg-card p-6 shadow-sm">
         <h2 className="text-xl font-bold">1️⃣ Pilih materi</h2>
+        <div className="space-y-1">
+          <label className="text-sm font-bold">Kelas sasaran belajar</label>
+          <select value={targetGrade} onChange={(e) => setTargetGrade(Number(e.target.value))} className="w-full rounded-2xl border bg-card p-3">
+            {[1,2,3,4,5,6].map((grade) => <option key={grade} value={grade}>Kelas {grade}</option>)}
+          </select>
+          <p className="text-xs text-muted-foreground">Pemetaan CP otomatis mengikuti fase kelas: A (1–2), B (3–4), C (5–6). Untuk materi pengayaan, pilih tingkat yang benar-benar sesuai kemampuan anak.</p>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div className="space-y-1">
             <label className="text-sm font-bold">Mata pelajaran</label>
