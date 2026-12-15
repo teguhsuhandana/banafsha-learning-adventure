@@ -198,7 +198,7 @@ export async function POST(req: Request) {
         "Kembalikan JSON valid dengan title, extracted_text (isi materi selengkap mungkin, jangan hanya judul), page_count (angka jika dapat dipastikan, selain itu null), dan notes (array peringatan).",
         "Jangan membuat ringkasan pada tahap transkripsi. Pertahankan urutan materi, subjudul, isi paragraf, daftar, tabel, rumus, contoh dan latihan.",
         "Jika output terlalu panjang, prioritaskan isi pelajaran berurutan dan jangan memotong di tengah kalimat tanpa memberi catatan.",
-        "Batas extracted_text 30.000 karakter. Bahasa sumber harus dipertahankan.",
+        "Batas extracted_text 100.000 karakter. Bahasa sumber harus dipertahankan.",
       ].join("\n");
       const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
         method: "POST",
@@ -222,16 +222,34 @@ export async function POST(req: Request) {
       extractedText = parsed.extracted_text;
       title = parsed.title || title;
       pageCount = parsed.page_count;
-      notes = parsed.notes;
+      notes = [...notes, ...parsed.notes];
       if (!extractedText) throw new Error("Teks materi kosong. File mungkin berupa scan yang terlalu buram atau tidak didukung.");
     }
 
     if (extractedText.length < 80) notes.push("Hasil ekstraksi sangat singkat. Pastikan semua halaman dan isi materi sudah terbaca.");
+    const classificationText = (originalFilename + " " + title + " " + extractedText.slice(0, 5000)).toLocaleLowerCase("id");
+    if (subject === "English" && /(pendidikan.?pancasila|lambang garuda|sila.?sila pancasila)/i.test(classificationText)) {
+      notes.push("PERIKSA KLASIFIKASI: nama atau isi file mengindikasikan Pendidikan Pancasila, tetapi mata pelajaran yang dipilih adalah English. Koreksi mata pelajaran sebelum menyetujui.");
+    }
+    if (subject === "Pendidikan Pancasila" && /(english for nusantara|english course|grammar|vocabulary)/i.test(classificationText)) {
+      notes.push("PERIKSA KLASIFIKASI: isi file mengandung petunjuk materi English. Pastikan mata pelajaran yang dipilih benar.");
+    }
+    const gradeMinRaw = existingMaterial?.grade_min ?? body?.grade_min;
+    const gradeMaxRaw = existingMaterial?.grade_max ?? body?.grade_max;
+    const gradeMin = Number.isInteger(Number(gradeMinRaw)) && Number(gradeMinRaw) >= 1 && Number(gradeMinRaw) <= 6 ? Number(gradeMinRaw) : null;
+    const gradeMax = Number.isInteger(Number(gradeMaxRaw)) && Number(gradeMaxRaw) >= (gradeMin ?? 1) && Number(gradeMaxRaw) <= 6 ? Number(gradeMaxRaw) : gradeMin;
+    const allowedRoles = new Set(["school_core", "school_support", "enrichment", "teacher_reference"]);
+    const requestedRole = String(existingMaterial?.material_role ?? body?.material_role ?? "school_core");
+    const materialRole = allowedRoles.has(requestedRole) ? requestedRole : "school_core";
     // Persist the source text before calling the summarizer. A later AI failure must
     // never discard a successful upload or the extracted learning content.
     const baseFields = {
       subject,
       skill_id: skillId,
+      grade_min: gradeMin,
+      grade_max: gradeMax,
+      material_role: materialRole,
+      alignment_status: "needs_alignment",
       title,
       original_filename: originalFilename,
       mime_type: mimeType,
@@ -252,7 +270,7 @@ export async function POST(req: Request) {
     const saveQuery = existingMaterial
       ? supabase.from("material_sources").update(baseFields).eq("id", existingMaterial.id)
       : supabase.from("material_sources").insert({ ...baseFields, owner_id: authData.user.id });
-    const { data: saved, error: insertError } = await saveQuery.select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, created_at").single();
+    const { data: saved, error: insertError } = await saveQuery.select("id, subject, skill_id, title, original_filename, mime_type, file_size_bytes, extracted_text, summary, outline, learning_objectives, key_concepts, definitions, examples, extraction_status, extraction_notes, page_count, grade_min, grade_max, material_role, source_authority, source_url, source_document_title, source_is_official, framework_id, alignment_status, created_at").single();
     if (insertError || !saved) throw new Error(insertError?.message || "Materi hasil ekstraksi gagal disimpan.");
 
     // The private storage object and faithful extracted text are now durable.
