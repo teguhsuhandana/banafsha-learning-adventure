@@ -494,6 +494,9 @@ export default function GeneratorPage() {
         upsert: false,
       });
       if (storageError) throw new Error("Gagal mengunggah file ke penyimpanan pribadi: " + storageError.message);
+      const chosenSkill = skills.find((item) => item.skill_id === skillCode);
+      const targetGradeMin = Number(chosenSkill?.grade_min || targetGrade);
+      const targetGradeMax = Number(chosenSkill?.grade_max || targetGrade);
       let response: Response;
       try {
         response = await fetch("/api/materials", {
