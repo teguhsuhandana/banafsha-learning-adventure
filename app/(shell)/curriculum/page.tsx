@@ -18,6 +18,12 @@ type Material = {
 };
 type Alignment = { id: string; material_id: string; outcome_id: string; alignment_type: string; coverage_status: string; rationale: string; source_section: string; confidence: number | null };
 type OutcomeProgress = { answered: number; correct: number };
+type QuestionBankProgress = {
+  unit_id: string; subject: string; grade_level: number; unit_title: string;
+  target_questions: number; current_questions: number; unique_questions: number;
+  approved_questions: number; flagged_questions: number; indicator_count: number;
+  easy_count: number; medium_count: number; challenge_count: number; readiness: string;
+};
 type ReferenceBook = { id: string; subject: string; grade_min: number; grade_max: number; title: string; publisher: string; isbn: string | null; edition: string | null; document_type: string; source_url: string; notes: string };
 type CurriculumUnit = {
   id: string; framework_id: string; outcome_id: string; subject: string; grade_level: number; unit_code: string;
@@ -55,6 +61,7 @@ export default function CurriculumPage() {
   const [studentName, setStudentName] = useState("");
   const [referenceBooks, setReferenceBooks] = useState<ReferenceBook[]>([]);
   const [units, setUnits] = useState<CurriculumUnit[]>([]);
+  const [bankProgress, setBankProgress] = useState<QuestionBankProgress[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -113,14 +120,19 @@ export default function CurriculumPage() {
   useEffect(() => {
     let active = true;
     async function loadUnits() {
-      const { data, error } = await supabase.from("curriculum_unit_content").select("*")
-        .eq("grade_level", grade).eq("content_status", "ready")
-        .order("subject").order("unit_order");
+      const [unitResult, bankResult, skillResult] = await Promise.all([
+        supabase.from("curriculum_unit_content").select("*")
+          .eq("grade_level", grade).eq("content_status", "ready")
+          .order("subject").order("unit_order"),
+        supabase.from("curriculum_question_bank_progress").select("*")
+          .eq("grade_level", grade).order("subject").order("unit_title"),
+        supabase.from("skills").select("skill_id,name"),
+      ]);
       if (!active) return;
-      if (error) setError(error.message);
-      setUnits((data || []) as CurriculumUnit[]);
-      const { data: skillRows } = await supabase.from("skills").select("skill_id,name");
-      if (active) setSkillNames(Object.fromEntries((skillRows || []).map((row: any) => [row.skill_id, row.name])));
+      if (unitResult.error || bankResult.error) setError((unitResult.error || bankResult.error)?.message || "Data bank soal belum dapat dimuat.");
+      setUnits((unitResult.data || []) as CurriculumUnit[]);
+      setBankProgress((bankResult.data || []) as QuestionBankProgress[]);
+      if (active) setSkillNames(Object.fromEntries((skillResult.data || []).map((row: any) => [row.skill_id, row.name])));
     }
     loadUnits();
     return () => { active = false; };
@@ -220,6 +232,40 @@ export default function CurriculumPage() {
           {!visibleUnits.length && <p className="text-sm text-muted-foreground">Materi terkurasi untuk kelas ini belum tersedia.</p>}
         </div>
         <p className="mt-4 rounded-xl bg-muted p-3 text-xs leading-5 text-muted-foreground">Catatan: peta Yudhistira mengikuti foto/daftar topik yang tersedia; ISBN, edisi, nomor halaman dan judul cetak setiap bab tetap perlu dicocokkan dengan buku fisik. Singapore Math dan Cambridge ESL ditempatkan sebagai pengayaan bertahap setelah prasyarat inti dikuasai. IB PYP dipakai sebagai pendekatan proyek/inquiry, bukan silabus bab.</p>
+      </section>
+
+      <section className="rounded-3xl border bg-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold">Kesiapan bank soal per bab · Kelas {grade}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Target minimum 100 soal unik yang lolos pemeriksaan per unit, dengan delapan indikator terukur. Angka ini memantau kelengkapan bank, bukan nilai kemampuan anak.</p>
+          </div>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-bold">{bankProgress.filter((item) => item.grade_level === grade && item.readiness === "ready").length}/{bankProgress.filter((item) => item.grade_level === grade).length} unit siap</span>
+        </div>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {bankProgress.filter((item) => item.grade_level === grade).map((item) => (
+            <article key={item.unit_id} className="rounded-2xl border p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-semibold text-muted-foreground">{item.subject}</p><h3 className="mt-1 font-bold">{item.unit_title}</h3></div>
+                <span className={"shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold " + (item.readiness === "ready" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>{item.readiness === "ready" ? "Siap" : "Belum lengkap"}</span>
+              </div>
+              <p className="mt-3 text-sm font-semibold">{item.approved_questions} / {item.target_questions} soal lolos audit</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: Math.min(100, item.approved_questions / Math.max(1, item.target_questions) * 100) + "%" }} />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+                <span>{item.unique_questions} soal unik</span><span>·</span><span>{item.indicator_count} indikator</span><span>·</span><span>{item.flagged_questions} ditandai untuk revisi</span>
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg bg-muted/60 p-2"><b>{item.easy_count}</b><p className="text-muted-foreground">Mudah</p></div>
+                <div className="rounded-lg bg-muted/60 p-2"><b>{item.medium_count}</b><p className="text-muted-foreground">Sedang</p></div>
+                <div className="rounded-lg bg-muted/60 p-2"><b>{item.challenge_count}</b><p className="text-muted-foreground">Tantangan</p></div>
+              </div>
+            </article>
+          ))}
+          {!bankProgress.some((item) => item.grade_level === grade) && <p className="text-sm text-muted-foreground">Target bank soal untuk kelas ini belum ditetapkan.</p>}
+        </div>
+        <p className="mt-3 rounded-xl bg-muted p-3 text-xs leading-5 text-muted-foreground">Catatan penilaian: Listening, Speaking, dan Writing Cambridge tidak dipaksakan menjadi pilihan ganda. Ketiganya membutuhkan audio atau bukti performa dengan rubrik tersendiri, sehingga tidak dihitung sebagai bank soal MCQ yang siap.</p>
       </section>
 
       <section className="rounded-3xl border bg-card p-5 sm:p-6">
