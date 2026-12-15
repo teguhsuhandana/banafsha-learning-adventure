@@ -152,6 +152,8 @@ function LessonContent() {
   const keyConcepts = Array.isArray(curriculumUnit?.key_concepts) ? curriculumUnit.key_concepts.map(String) : [];
   const teachingSteps = Array.isArray(curriculumUnit?.teaching_sequence) ? curriculumUnit.teaching_sequence.map(String) : [];
   const unitActivities = Array.isArray(curriculumUnit?.home_activities) ? curriculumUnit.home_activities.map(String) : [];
+  const unitPracticeTypes = Array.isArray(curriculumUnit?.practice_types) ? curriculumUnit.practice_types.map(String) : [];
+  const performanceOnly = ["ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"].includes(skillId);
   const path = curriculumPathForSkill(skillId);
   const quizParams = new URLSearchParams({
     subject: skill?.subject || "",
@@ -226,9 +228,16 @@ function LessonContent() {
       <section className="rounded-3xl border border-indigo-100 bg-indigo-50 p-5 sm:p-6">
         <p className="flex items-center gap-2 text-sm font-black text-indigo-950"><Sparkles className="size-4" /> Setelah belajar</p>
         <p className="mt-2 text-sm leading-6 text-indigo-900">Kerjakan 10 soal latihan untuk memeriksa pemahaman. Hasil benar/salah disimpan pada keterampilan ini dan memperbarui progress serta pengulangan pintar.</p>
-        <Link href={"/analytics/quiz?" + quizParams.toString()} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-md hover:bg-indigo-700">
-          Saya siap latihan <CheckCircle2 className="size-5" />
-        </Link>
+        {unitPracticeTypes.length > 0 && <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-indigo-900">{unitPracticeTypes.map((task, i) => <li key={i}>{task}</li>)}</ul>}
+        {performanceOnly ? (
+          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+            Keterampilan ini dinilai melalui praktik menyimak, berbicara, atau menulis, bukan kuis pilihan ganda. Aktivitas di atas dapat dilakukan bersama orang tua. Nilai penguasaan otomatis belum dihitung untuk tugas ini sampai rubrik performa terhubung ke pencatatan hasil.
+          </p>
+        ) : (
+          <Link href={"/analytics/quiz?" + quizParams.toString()} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-md hover:bg-indigo-700">
+            Saya siap latihan <CheckCircle2 className="size-5" />
+          </Link>
+        )}
       </section>
     </main>
   );
