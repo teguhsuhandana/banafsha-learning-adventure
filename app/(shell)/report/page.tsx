@@ -30,21 +30,32 @@ export default function ReportPage() {
       setStudents(profiles || []);
       const activeProfile = await resolveActiveStudent(supabase);
       if (activeProfile) setStudent(activeProfile.id);
-      const { data: a, error: attemptsError } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
-      if (attemptsError) setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message);
-      setAttempts((a || []) as Attempt[]);
+      const allAttempts: Attempt[] = [];
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error: attemptsError } = await supabase.from("quiz_attempts").select("*")
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (attemptsError) { setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message); break; }
+        allAttempts.push(...((batch || []) as Attempt[]));
+        if (!batch || batch.length < 1000) break;
+      }
+      setAttempts(allAttempts);
       const { data: sk, error: skillsError } = await supabase.from("skills").select("skill_id, name");
       if (skillsError) setLoadError((old) => old || "Katalog keterampilan gagal dibaca: " + skillsError.message);
       setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
-      const res = await supabase
-        .from("question_results")
-        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (res.error) {
-        setNoTable(true);
-        setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + res.error.message);
-      } else setResults((res.data || []) as ResultRow[]);
+      const allResults: ResultRow[] = [];
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error: resultError } = await supabase.from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (resultError) {
+          setNoTable(true);
+          setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + resultError.message);
+          break;
+        }
+        allResults.push(...((batch || []) as ResultRow[]));
+        if (!batch || batch.length < 1000) break;
+      }
+      setResults(allResults);
       const nt = await supabase.from("learning_notes").select("student_id, student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
       if (nt.error) setLoadError((old) => old || "Catatan orang tua gagal dibaca: " + nt.error.message);
       else setNotes((nt.data || []) as typeof notes);
