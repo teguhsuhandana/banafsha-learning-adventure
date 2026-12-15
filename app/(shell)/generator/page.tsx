@@ -483,7 +483,8 @@ export default function GeneratorPage() {
       exactDuplicateIds.forEach((id) => nearDuplicateIds.delete(id));
       const nearDuplicates = nearDuplicateIds.size;
       const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
-      const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;\n      const unitMapped = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "mapped").length;\n      const unitGenerated = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "generated_from").length;
+      const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;
+      const unitMapped = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "mapped").length;\n      const unitGenerated = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "generated_from").length;
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
@@ -511,7 +512,8 @@ export default function GeneratorPage() {
       log("Math terdeteksi berbahasa Inggris: " + englishMath + "; hitungan sederhana tidak cocok: " + wrongMath + ".");
       log("Tanpa pembahasan: " + missingExplanation + "; tanpa tingkat kesulitan: " + missingDifficulty + ".");
       log("Duplikat persis: " + exactDuplicates + "; mirip (perkiraan): " + nearDuplicates + "; gabungan unik: " + duplicates + ".");
-      log("Soal yang bersumber dari materi unggahan: " + sourceDerived + ".");\n      log("Soal dipetakan ke unit kurikulum: " + unitMapped + "; dibuat langsung dari unit: " + unitGenerated + ".");
+      log("Soal yang bersumber dari materi unggahan: " + sourceDerived + ".");
+      log("Soal dipetakan ke unit kurikulum: " + unitMapped + "; dibuat langsung dari unit: " + unitGenerated + ".");
       if (reachedLimit) log("⚠️ Batas keamanan 200.000 baris tercapai. Data setelah batas ini belum dipindai.");
       log("Audit hitungan hanya memeriksa ekspresi aritmetika sederhana; soal konseptual masih perlu verifikasi isi.");
     } catch (e: any) {
