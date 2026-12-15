@@ -484,7 +484,8 @@ export default function GeneratorPage() {
       const nearDuplicates = nearDuplicateIds.size;
       const duplicates = new Set([...exactDuplicateIds, ...nearDuplicateIds]).size;
       const sourceDerived = rows.filter((q) => Boolean(q.source_material_id)).length;
-      const unitMapped = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "mapped").length;\n      const unitGenerated = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "generated_from").length;
+      const unitMapped = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "mapped").length;
+      const unitGenerated = rows.filter((q) => Boolean(q.curriculum_unit_id) && q.curriculum_unit_link_type === "generated_from").length;
       const bySubjectMap = new Map<string, number>();
       rows.forEach((q) => bySubjectMap.set(String(q.subject || "Tanpa mapel"), (bySubjectMap.get(String(q.subject || "Tanpa mapel")) || 0) + 1));
       const bySubject = Array.from(bySubjectMap.entries()).sort((a,b) => a[0].localeCompare(b[0])).map(([name,count]) => name + ": " + count + " soal");
