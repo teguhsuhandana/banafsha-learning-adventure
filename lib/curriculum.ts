@@ -2,9 +2,25 @@ export type CurriculumBand = "inti" | "pengayaan" | "tambahan" | "belum-diklasif
 export type CurriculumPath = "inti" | "pengayaan" | "semua";
 
 const CORE_SKILLS = new Set<string>([
+  // Legacy Grade 2 skills retained so existing history never loses its identity.
   "MTH-01", "MTH-02", "MTH-03", "MTH-04", "MTH-06",
   "MTH-08", "MTH-09", "MTH-10", "MTH-11", "MTH-12",
+  "MTH-ADD-01", "MTH-ADD-02", "MTH-ADD-03", "MTH-SUB-01", "MTH-SUB-02",
+  "MTH-ALG-01", "MTH-WPR-01",
+  "MTH-NUM-01", "MTH-NUM-02", "MTH-NUM-03", "MTH-NUM-04", "MTH-NUM-05",
+  "MTH-NUM-06", "MTH-NUM-07", "MTH-NUM-08", "MTH-NUM-09", "MTH-NUM-10",
+  "MTH-PAT-01", "MTH-PAT-02",
+  "MTH-FRA-01", "MTH-FRA-02",
+  "MTH-GEO-01", "MTH-GEO-02", "MTH-GEO-03", "MTH-GEO-04",
+  "MTH-MEA-01", "MTH-MEA-02", "MTH-MEA-03", "MTH-MEA-04",
+  "MTH-DAT-01", "MTH-DAT-02", "MTH-DAT-03",
+  // Yudhistira Grade 2 English lessons: core pathway, not unclassified.
   "ENG-PH-01", "ENG-U1-01", "ENG-U1-02", "ENG-U2-01", "ENG-U3-01",
+  "ENG-S1-U01-01", "ENG-S1-U01-02", "ENG-S1-U02-01", "ENG-S1-U02-02",
+  "ENG-S1-U03-01", "ENG-S1-U03-02", "ENG-S1-U04-01", "ENG-S1-U04-02",
+  "ENG-S1-U05-01", "ENG-S1-U05-02", "ENG-S2-U06-01", "ENG-S2-U06-02",
+  "ENG-S2-U07-01", "ENG-S2-U07-02", "ENG-S2-U08-01", "ENG-S2-U08-02",
+  "ENG-S2-U09-01", "ENG-S2-U09-02", "ENG-S2-U10-01", "ENG-S2-U10-02",
   ...Array.from({ length: 8 }, (_, i) => `IND-${i + 1}`),
   ...Array.from({ length: 4 }, (_, i) => `PPK-${i + 1}`),
   ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
@@ -14,7 +30,10 @@ const CORE_SKILLS = new Set<string>([
 const ENRICHMENT_SKILLS = new Set<string>([
   "MTH-05", "MTH-07", "MTH-13",
   "MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05",
+  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-03", "MTH-SG-P2-04", "MTH-SG-P2-05",
   "ENG-I01", "ENG-I02", "ENG-I03",
+  "ENG-PHO-01", "ENG-PHO-02", "ENG-PHO-03", "ENG-PHO-04", "ENG-PHO-05", "ENG-PHO-06",
+  "ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-READ", "ENG-CAM-S2-WRITE", "ENG-CAM-S2-USE",
 ]);
 
 export function getCurriculumBand(skillId: string | null | undefined): CurriculumBand {
