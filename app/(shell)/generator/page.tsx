@@ -114,7 +114,6 @@ export default function GeneratorPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadCurriculumOutcomes() {
-      const chosenSkill = skills.find((item) => item.skill_id === skillCode);
       const grade = targetGrade;
       const { data, error } = await supabase.from("curriculum_outcomes").select("*")
         .eq("subject", subject).lte("grade_min", grade).gte("grade_max", grade)
@@ -612,7 +611,6 @@ export default function GeneratorPage() {
       alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
       return;
     }
-    const selectedSkill = skills.find((item) => item.skill_id === skillCode);
     if (material.grade_min && material.grade_max && (targetGrade < material.grade_min || targetGrade > material.grade_max)) {
       alert("Rentang kelas sumber tidak sesuai dengan tingkat kelas materi yang dipilih.");
       return;
