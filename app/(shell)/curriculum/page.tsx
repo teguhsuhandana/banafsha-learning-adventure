@@ -19,8 +19,28 @@ type Material = {
 type Alignment = { id: string; material_id: string; outcome_id: string; alignment_type: string; coverage_status: string; rationale: string; source_section: string; confidence: number | null };
 type OutcomeProgress = { answered: number; correct: number };
 type ReferenceBook = { id: string; subject: string; grade_min: number; grade_max: number; title: string; publisher: string; isbn: string | null; edition: string | null; document_type: string; source_url: string; notes: string };
+type CurriculumUnit = {
+  id: string; framework_id: string; outcome_id: string; subject: string; grade_level: number; unit_code: string;
+  unit_order: number; unit_title: string; learning_track: string; primary_skill_id: string | null; skill_ids: string[]; prerequisite_skill_ids: string[];
+  source_basis: string; content_summary: string; learning_objectives: string[]; key_concepts: string[];
+  teaching_sequence: { phase: string; teacher_action: string; child_action: string }[];
+  worked_examples: { problem: string; solution: string; explanation: string }[];
+  practice_types: string[]; common_misconceptions: { misconception: string; repair: string }[];
+  home_activities: string[]; mastery_evidence: string[]; source_url: string | null;
+};
+const frameworkLabel = (id: string) => {
+  if (id === "ID-CP-SD-046-2025") return "CP Nasional";
+  if (id.startsWith("BANAFSHA-YUDHISTIRA")) return "Peta buku Yudhistira";
+  if (id.startsWith("SG-MOE")) return "Singapore MOE · Pengayaan";
+  if (id.startsWith("CAMBRIDGE")) return "Cambridge ESL · Pengayaan";
+  if (id.startsWith("IB-PYP")) return "Pendekatan IB PYP";
+  if (id.startsWith("LIA-GEYL")) return "Program GEYL LIA";
+  if (id.startsWith("BANAFSHA-SCHOOLBOOK")) return "Peta buku pemerintah";
+  if (id.startsWith("BANAFSHA")) return "Adaptasi BANAFSHA";
+  return "Acuan kurikulum";
+};
 
-const SUBJECTS = ["Matematika", "Bahasa Indonesia", "Pendidikan Pancasila", "IPAS", "English", "Seni & Budaya"];
+const SUBJECTS = ["Matematika", "Bahasa Indonesia", "Pendidikan Pancasila", "IPAS", "English", "Seni & Budaya", "Lintas Mata Pelajaran"];
 const phaseForGrade = (grade: number) => grade <= 2 ? "A" : grade <= 4 ? "B" : "C";
 const phaseLabel = (grade: number) => grade <= 2 ? "Fase A" : grade <= 4 ? "Fase B" : "Fase C";
 const roleLabel: Record<string, string> = { school_core: "Materi inti sekolah", school_support: "Penguatan sekolah", enrichment: "Pengayaan", teacher_reference: "Referensi pendidik" };
@@ -34,6 +54,8 @@ export default function CurriculumPage() {
   const [progressByOutcome, setProgressByOutcome] = useState<Record<string, OutcomeProgress>>({});
   const [studentName, setStudentName] = useState("");
   const [referenceBooks, setReferenceBooks] = useState<ReferenceBook[]>([]);
+  const [units, setUnits] = useState<CurriculumUnit[]>([]);
+  const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -88,8 +110,25 @@ export default function CurriculumPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    async function loadUnits() {
+      const { data, error } = await supabase.from("curriculum_unit_content").select("*")
+        .eq("grade_level", grade).eq("content_status", "ready")
+        .order("subject").order("unit_order");
+      if (!active) return;
+      if (error) setError(error.message);
+      setUnits((data || []) as CurriculumUnit[]);
+      const { data: skillRows } = await supabase.from("skills").select("skill_id,name");
+      if (active) setSkillNames(Object.fromEntries((skillRows || []).map((row: any) => [row.skill_id, row.name])));
+    }
+    loadUnits();
+    return () => { active = false; };
+  }, [grade]);
+
   const phase = phaseForGrade(grade);
   const visibleOutcomes = useMemo(() => outcomes.filter((item) => item.grade_min <= grade && item.grade_max >= grade), [outcomes, grade]);
+  const visibleUnits = useMemo(() => units.filter((item) => item.grade_level === grade), [units, grade]);
   const approved = materials.filter((item) => item.extraction_status === "approved").length;
   const pending = materials.filter((item) => item.extraction_status === "needs_review").length;
   const mappedMaterialIds = new Set(alignments.map((item) => item.material_id));
@@ -131,7 +170,7 @@ export default function CurriculumPage() {
             return <article key={subject} className="rounded-2xl border p-4">
               <h3 className="font-extrabold">{subject}</h3>
               {rows.length ? rows.map((item) => <div key={item.id} className="mt-3 border-t pt-3">
-                <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-sm">{item.outcome_title}</span><span className={"rounded-full px-2 py-1 text-[10px] font-bold " + (item.is_official ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800")}>{item.is_official ? "Acuan resmi" : "Rancangan BANAFSHA"}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-sm">{item.outcome_title}</span><span className={"rounded-full px-2 py-1 text-[10px] font-bold " + (item.is_official ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800")}>{frameworkLabel(item.framework_id)}</span></div>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.outcome_summary}</p>
                 {item.source_page && <p className="mt-1 text-xs text-muted-foreground">Rujukan bagian: {item.source_page}</p>}
                 <div className="mt-3 rounded-xl bg-muted/60 p-3 text-xs">
@@ -147,14 +186,51 @@ export default function CurriculumPage() {
       </section>
 
       <section className="rounded-3xl border bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-2"><Sparkles size={21} /><h2 className="text-xl font-extrabold">Materi belajar rinci kelas {grade}</h2></div>
+        <p className="mt-1 text-sm text-muted-foreground">Setiap unit memuat tujuan, konsep, urutan mengajar, contoh orisinal, bentuk latihan, miskonsepsi, aktivitas rumah, dan bukti penguasaan. Materi inti Yudhistira dipisahkan dari pengayaan internasional.</p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {visibleUnits.map((unit) => (
+            <article key={unit.id} className="rounded-2xl border p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={"rounded-full px-2.5 py-1 text-[10px] font-bold " + (unit.learning_track === "school_core" ? "bg-blue-100 text-blue-800" : unit.learning_track === "enrichment" ? "bg-violet-100 text-violet-800" : "bg-amber-100 text-amber-800")}>{roleLabel[unit.learning_track] || unit.learning_track}</span>
+                <span className="text-[10px] font-bold text-muted-foreground">{frameworkLabel(unit.framework_id)}</span>
+              </div>
+              <h3 className="mt-2 font-extrabold">{unit.unit_title}</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{unit.content_summary}</p>
+              <details className="mt-3 rounded-xl bg-muted/50 p-3">
+                <summary className="cursor-pointer text-sm font-bold">Buka materi, contoh, dan indikator lengkap</summary>
+                <div className="mt-3 space-y-3 text-sm">
+                  <div><p className="font-bold">Tujuan belajar</p><ul className="mt-1 list-disc space-y-1 pl-5">{(unit.learning_objectives || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <div><p className="font-bold">Konsep kunci</p><div className="mt-1 flex flex-wrap gap-1.5">{(unit.key_concepts || []).map((x, i) => <span key={i} className="rounded-full bg-background px-2 py-1 text-xs">{x}</span>)}</div></div>
+                  <div><p className="font-bold">Kompetensi terukur</p><ul className="mt-1 space-y-1">{(unit.skill_ids || []).map((id) => <li key={id} className="text-xs"><span className="font-mono font-semibold">{id}</span> — {skillNames[id] || "Nama kompetensi"}</li>)}</ul></div>
+                  {!!(unit.prerequisite_skill_ids || []).length && <div><p className="font-bold">Prasyarat sebelum unit</p><ul className="mt-1 list-disc space-y-1 pl-5">{unit.prerequisite_skill_ids.map((id) => <li key={id}>{skillNames[id] || id}</li>)}</ul></div>}
+                  <div><p className="font-bold">Urutan pembelajaran</p><ol className="mt-1 list-decimal space-y-2 pl-5">{(unit.teaching_sequence || []).map((x, i) => <li key={i}><b>{x.phase}:</b> {x.teacher_action}<p className="mt-1 text-xs text-muted-foreground">Peran anak: {x.child_action}</p></li>)}</ol></div>
+                  <div><p className="font-bold">Contoh kerja</p>{(unit.worked_examples || []).map((x, i) => <div key={i} className="mt-1 rounded-lg border bg-background p-2"><p>{x.problem}</p><p className="font-semibold">{x.solution}</p><p className="text-xs text-muted-foreground">{x.explanation}</p></div>)}</div>
+                  <div><p className="font-bold">Variasi latihan</p><ul className="mt-1 list-disc pl-5">{(unit.practice_types || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <div><p className="font-bold">Miskonsepsi dan perbaikan</p>{(unit.common_misconceptions || []).map((x, i) => <div key={i} className="mt-1"><p className="text-amber-800">Risiko: {x.misconception}</p><p className="text-muted-foreground">Perbaikan: {x.repair}</p></div>)}</div>
+                  <div><p className="font-bold">Aktivitas rumah</p><ul className="mt-1 list-disc pl-5">{(unit.home_activities || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <div><p className="font-bold">Bukti penguasaan</p><ul className="mt-1 list-disc pl-5">{(unit.mastery_evidence || []).map((x, i) => <li key={i}>{x}</li>)}</ul></div>
+                  <p className="border-t pt-2 text-xs text-muted-foreground">{unit.source_basis}</p>
+                  {unit.source_url && <a href={unit.source_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Buka sumber rujukan <ExternalLink size={12} /></a>}
+                </div>
+              </details>
+              {unit.primary_skill_id && <Link href={`/generator?subject=${encodeURIComponent(unit.subject)}&skill=${encodeURIComponent(unit.primary_skill_id)}&unit=${encodeURIComponent(unit.id)}`} className="mt-3 inline-flex rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">Buat soal dari unit ini</Link>}
+            </article>
+          ))}
+          {!visibleUnits.length && <p className="text-sm text-muted-foreground">Materi terkurasi untuk kelas ini belum tersedia.</p>}
+        </div>
+        <p className="mt-4 rounded-xl bg-muted p-3 text-xs leading-5 text-muted-foreground">Catatan: peta Yudhistira mengikuti foto/daftar topik yang tersedia; ISBN, edisi, nomor halaman dan judul cetak setiap bab tetap perlu dicocokkan dengan buku fisik. Singapore Math dan Cambridge ESL ditempatkan sebagai pengayaan bertahap setelah prasyarat inti dikuasai. IB PYP dipakai sebagai pendekatan proyek/inquiry, bukan silabus bab.</p>
+      </section>
+
+      <section className="rounded-3xl border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-2"><BookOpenCheck size={21} /><h2 className="text-xl font-extrabold">Rujukan buku dan program resmi yang ditemukan</h2></div>
-        <p className="mt-1 text-sm text-muted-foreground">Daftar rujukan resmi SIBI/Pusat Perbukuan dan bahan ajar program LIA untuk kelas yang dipilih. Buku program LIA berbeda dari buku teks kurikulum nasional; cocokkan buku sekolah anak dengan edisi dan ATP yang benar-benar digunakan sekolah.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Rujukan dipisahkan menjadi buku sekolah Yudhistira, sumber nasional pemerintah, dan kerangka internasional. Kerangka internasional adalah pengayaan, bukan pengganti CP nasional atau urutan buku sekolah.</p>
         <div className="mt-4 space-y-3">
           {referenceBooks.filter((book) => book.grade_min <= grade && book.grade_max >= grade).map((book) => (
             <article key={book.id} className="rounded-2xl border p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div><p className="font-bold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.subject} · {book.document_type === "teacher_guide" ? "Panduan guru" : book.document_type === "student_textbook" ? "Buku siswa" : "Bahan ajar program"} · {book.publisher}</p></div>
-                <span className={"rounded-full px-3 py-1 text-xs font-bold " + (book.id.startsWith("LIA-") ? "bg-violet-100 text-violet-800" : "bg-emerald-100 text-emerald-800")}>{book.id.startsWith("LIA-") ? "Program resmi LIA" : "Katalog resmi SIBI"}</span>
+                <span className={"rounded-full px-3 py-1 text-xs font-bold " + (book.id.startsWith("LIA-") ? "bg-violet-100 text-violet-800" : "bg-emerald-100 text-emerald-800")}>{book.id.startsWith("YUDH-") ? "Penerbit Yudhistira" : book.id.startsWith("SG-") ? "Singapore MOE" : book.id.startsWith("CAM-") ? "Cambridge International" : book.id.startsWith("IB-") ? "IB PYP" : book.id.startsWith("LIA-") ? "Program resmi LIA" : "Katalog resmi SIBI"}</span>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">ISBN: {book.isbn || "Tidak tercantum"} · {book.edition || "Edisi tidak tercantum"}</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{book.notes}</p>
