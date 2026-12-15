@@ -147,14 +147,14 @@ export default function CurriculumPage() {
       </section>
 
       <section className="rounded-3xl border bg-card p-5 sm:p-6">
-        <div className="flex items-center gap-2"><BookOpenCheck size={21} /><h2 className="text-xl font-extrabold">Rujukan buku sekolah resmi yang ditemukan</h2></div>
-        <p className="mt-1 text-sm text-muted-foreground">Daftar katalog resmi SIBI/Pusat Perbukuan untuk kelas yang dipilih. Ini rujukan nasional, belum otomatis berarti sekolah anak menggunakan edisi yang sama; cocokkan dengan buku dan ATP dari sekolah.</p>
+        <div className="flex items-center gap-2"><BookOpenCheck size={21} /><h2 className="text-xl font-extrabold">Rujukan buku dan program resmi yang ditemukan</h2></div>
+        <p className="mt-1 text-sm text-muted-foreground">Daftar rujukan resmi SIBI/Pusat Perbukuan dan bahan ajar program LIA untuk kelas yang dipilih. Buku program LIA berbeda dari buku teks kurikulum nasional; cocokkan buku sekolah anak dengan edisi dan ATP yang benar-benar digunakan sekolah.</p>
         <div className="mt-4 space-y-3">
           {referenceBooks.filter((book) => book.grade_min <= grade && book.grade_max >= grade).map((book) => (
             <article key={book.id} className="rounded-2xl border p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div><p className="font-bold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.subject} · {book.document_type === "teacher_guide" ? "Panduan guru" : "Buku siswa"} · {book.publisher}</p></div>
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Katalog resmi</span>
+                <div><p className="font-bold">{book.title}</p><p className="mt-1 text-xs text-muted-foreground">{book.subject} · {book.document_type === "teacher_guide" ? "Panduan guru" : book.document_type === "student_textbook" ? "Buku siswa" : "Bahan ajar program"} · {book.publisher}</p></div>
+                <span className={"rounded-full px-3 py-1 text-xs font-bold " + (book.id.startsWith("LIA-") ? "bg-violet-100 text-violet-800" : "bg-emerald-100 text-emerald-800")}>{book.id.startsWith("LIA-") ? "Program resmi LIA" : "Katalog resmi SIBI"}</span>
               </div>
               <p className="mt-2 text-xs text-muted-foreground">ISBN: {book.isbn || "Tidak tercantum"} · {book.edition || "Edisi tidak tercantum"}</p>
               <p className="mt-1 text-xs leading-5 text-muted-foreground">{book.notes}</p>
