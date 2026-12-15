@@ -62,9 +62,12 @@ export default function HistoryPage() {
       }
       const { data: readyUnits, error: unitError } = await supabase.from("curriculum_unit_content")
         .select("primary_skill_id, skill_ids").eq("content_status", "ready");
+      const performanceOnlySkills = new Set(["ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"]);
       if (!unitError) (readyUnits || []).forEach((unit: any) => {
-        if (unit.primary_skill_id) playable.add(unit.primary_skill_id);
-        (Array.isArray(unit.skill_ids) ? unit.skill_ids : []).forEach((id: string) => playable.add(id));
+        if (unit.primary_skill_id && !performanceOnlySkills.has(unit.primary_skill_id)) playable.add(unit.primary_skill_id);
+        (Array.isArray(unit.skill_ids) ? unit.skill_ids : []).forEach((id: string) => {
+          if (!performanceOnlySkills.has(id)) playable.add(id);
+        });
       });
       setPlayableSkillIds(playable);
 
