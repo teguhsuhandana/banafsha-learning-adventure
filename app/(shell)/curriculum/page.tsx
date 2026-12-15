@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { resolveActiveStudent } from "@/lib/active-student";
 import { BookOpenCheck, ExternalLink, GraduationCap, ShieldAlert, Sparkles } from "lucide-react";
 
 type Outcome = {
@@ -16,6 +17,7 @@ type Material = {
   source_is_official: boolean; alignment_status: string; extraction_notes: string[] | null;
 };
 type Alignment = { id: string; material_id: string; outcome_id: string; alignment_type: string; coverage_status: string; rationale: string; source_section: string; confidence: number | null };
+type OutcomeProgress = { answered: number; correct: number };
 
 const SUBJECTS = ["Matematika", "Bahasa Indonesia", "Pendidikan Pancasila", "IPAS", "English", "Seni & Budaya"];
 const phaseForGrade = (grade: number) => grade <= 2 ? "A" : grade <= 4 ? "B" : "C";
@@ -28,6 +30,8 @@ export default function CurriculumPage() {
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [alignments, setAlignments] = useState<Alignment[]>([]);
+  const [progressByOutcome, setProgressByOutcome] = useState<Record<string, OutcomeProgress>>({});
+  const [studentName, setStudentName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -45,6 +49,35 @@ export default function CurriculumPage() {
       setOutcomes((o.data || []) as Outcome[]);
       setMaterials((m.data || []) as Material[]);
       setAlignments((a.data || []) as Alignment[]);
+
+      const profile = await resolveActiveStudent(supabase);
+      if (profile && active) {
+        setStudentName(profile.full_name);
+        setGrade(Number(profile.grade_level || 2));
+        const { data: resultRows } = await supabase.from("question_results")
+          .select("question_id,is_correct,created_at")
+          .eq("student_id", profile.id)
+          .order("created_at", { ascending: false })
+          .limit(10000);
+        const latestByQuestion = new Map<string, boolean>();
+        (resultRows || []).forEach((row: any) => {
+          if (row.question_id && !latestByQuestion.has(String(row.question_id))) latestByQuestion.set(String(row.question_id), Boolean(row.is_correct));
+        });
+        const questionIds = [...latestByQuestion.keys()];
+        const progress: Record<string, OutcomeProgress> = {};
+        for (let offset = 0; offset < questionIds.length; offset += 500) {
+          const batch = questionIds.slice(offset, offset + 500);
+          const { data: questionRows } = await supabase.from("questions").select("id,curriculum_outcome_id").in("id", batch);
+          (questionRows || []).forEach((question: any) => {
+            if (!question.curriculum_outcome_id) return;
+            const item = progress[question.curriculum_outcome_id] || { answered: 0, correct: 0 };
+            item.answered += 1;
+            if (latestByQuestion.get(String(question.id))) item.correct += 1;
+            progress[question.curriculum_outcome_id] = item;
+          });
+        }
+        if (active) setProgressByOutcome(progress);
+      }
       setLoading(false);
     }
     load();
@@ -96,6 +129,11 @@ export default function CurriculumPage() {
               {rows.length ? rows.map((item) => <div key={item.id} className="mt-3 border-t pt-3">
                 <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-sm">{item.outcome_title}</span><span className={"rounded-full px-2 py-1 text-[10px] font-bold " + (item.is_official ? "bg-emerald-100 text-emerald-800" : "bg-violet-100 text-violet-800")}>{item.is_official ? "Acuan resmi" : "Rancangan BANAFSHA"}</span></div>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{item.outcome_summary}</p>
+                <div className="mt-3 rounded-xl bg-muted/60 p-3 text-xs">
+                  <p className="font-bold">Bukti latihan {studentName ? "· " + studentName : "siswa aktif"}</p>
+                  {progressByOutcome[item.id] ? <p className="mt-1">{progressByOutcome[item.id].answered} soal berbeda · {progressByOutcome[item.id].correct} benar · {Math.round((progressByOutcome[item.id].correct / Math.max(1, progressByOutcome[item.id].answered)) * 100)}% ketepatan.</p> : <p className="mt-1 text-muted-foreground">Belum ada bukti latihan yang tertaut pada kompetensi ini.</p>}
+                  {progressByOutcome[item.id] && progressByOutcome[item.id].answered < 5 ? <p className="mt-1 text-amber-700">Bukti masih sedikit; belum cukup untuk menyimpulkan penguasaan.</p> : progressByOutcome[item.id] && <p className="mt-1 text-muted-foreground">Ini indikator latihan, bukan keputusan mastery tunggal. Evaluasi juga variasi soal dan penerapan mandiri.</p>}
+                </div>
                 {item.source_url && <a href={item.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Sumber / dokumen <ExternalLink size={12} /></a>}
               </div>) : <p className="mt-2 text-sm text-muted-foreground">{subject === "English" && grade <= 2 ? "CP Bahasa Inggris nasional dimulai Fase B (kelas III). Untuk kelas ini, materi English hanya jalur pengayaan/opsional dan tidak menggantikan literasi Bahasa Indonesia." : subject === "IPAS" && grade <= 2 ? "IPAS pada CP SD/MI mulai Fase B. Materi sains awal di kelas ini perlu diperlakukan sebagai pengayaan atau integrasi tematik, bukan diklaim sebagai CP IPAS Fase A." : "Pemetaan capaian untuk kelas ini belum tersedia pada basis data."}</p>}
             </article>;
