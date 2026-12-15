@@ -276,12 +276,12 @@ export default function GeneratorPage() {
 
       const chosenOutcome = curriculumOutcomes.find((item) => item.id === selectedOutcomeId);
       const curriculumInstruction = chosenOutcome
-        ? "KOMPETENSI TARGET: " + chosenOutcome.outcome_title + "\\nRINGKASAN KOMPETENSI: " + chosenOutcome.outcome_summary + "\\nPastikan setiap soal benar-benar mengukur kompetensi target ini."
+        ? "KOMPETENSI TARGET: " + chosenOutcome.outcome_title + "\nRINGKASAN KOMPETENSI: " + chosenOutcome.outcome_summary + "\nPastikan setiap soal benar-benar mengukur kompetensi target ini."
         : "KOMPETENSI TARGET BELUM DIPETAKAN KE CP RESMI UNTUK KELAS INI. Perlakukan soal sebagai penguatan/pengayaan, jangan mengklaim sebagai capaian inti sekolah.";
       const prompt = buildGenerationPrompt({
         subject,
         scopes,
-        extraText: [extraText, curriculumInstruction].filter(Boolean).join("\\n\\n"),
+        extraText: [extraText, curriculumInstruction].filter(Boolean).join("\n\n"),
         difficulty,
         count: aiCount + 6,
         avoidList,
