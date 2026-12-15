@@ -8,6 +8,7 @@ import {
   SparklesIcon,
   PrinterIcon,
   FileTextIcon,
+  GraduationCapIcon,
 } from "lucide-react"
 
 import { BRAND } from "@/config/brand"
@@ -24,10 +25,11 @@ export const NAV: NavGroup[] = [
   {
     label: "Menu Belajar",
     items: [
-      { title: "Katalog Keterampilan", href: "/skills", icon: LibraryIcon, shortcut: "k" }, 
+      { title: "Katalog Keterampilan", href: "/skills", icon: LibraryIcon, shortcut: "k" },
+      { title: "Peta Kurikulum", href: "/curriculum", icon: GraduationCapIcon, shortcut: "c" },
       { title: "Bank Soal", href: "/tasks", icon: BookOpenIcon, shortcut: "t" },
       { title: "Profil Siswa", href: "/users", icon: UsersIcon, shortcut: "u" },
-      { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" }, 
+      { title: "Riwayat Belajar", href: "/history", icon: HistoryIcon, shortcut: "h" },
       { title: "Laporan Orang Tua", href: "/report", icon: FileTextIcon, shortcut: "r" },
       { title: "Buat Soal Baru", href: "/generator", icon: SparklesIcon, shortcut: "g" },
       { title: "Cetak Lembar Soal", href: "/print", icon: PrinterIcon, shortcut: "p" },
