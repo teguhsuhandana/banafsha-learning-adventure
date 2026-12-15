@@ -129,7 +129,7 @@ export default function GeneratorPage() {
 
   useEffect(() => {
     const chosenSkill = skills.find((item) => item.skill_id === skillCode);
-    if (chosenSkill?.learning_track === "enrichment" || ((subject === "English" || subject === "IPAS") && targetGrade <= 2)) {
+    if (chosenSkill?.learning_track === "enrichment" || String(chosenSkill?.domain || "").toLocaleLowerCase().includes("pengayaan") || ((subject === "English" || subject === "IPAS") && targetGrade <= 2)) {
       setMaterialRole("enrichment");
     } else if (chosenSkill?.learning_track === "school_support") {
       setMaterialRole("school_support");
