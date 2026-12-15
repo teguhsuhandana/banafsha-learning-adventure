@@ -77,6 +77,7 @@ export default function SkillsPage() {
         const { data: batch, error: questionError } = await supabase
           .from("questions")
           .select("skill_id")
+          .eq("quality_status", "reviewed_pass")
           .range(from, from + 999);
         if (questionError || !batch) break;
         questionRows.push(...batch);
