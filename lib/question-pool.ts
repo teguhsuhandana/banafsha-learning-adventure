@@ -97,7 +97,13 @@ export function isGoodQuestion(q: PoolQuestion): boolean {
 
   if (options.length < 3 || options.length > 4) return false;
   if (options.some((o) => o.length === 0 || o.length > 70)) return false;
-  if (new Set(options.map((o) => normalizeText(o) || o)).size !== options.length) return false;
+  // Letter-case is meaningful in phonics: "a" and "A" are different answers.
+  // Preserve case only for explicit upper/lowercase discrimination; normalize other options normally.
+  const caseSensitive = /\\b(?:uppercase|lowercase|capital letter|small letter|huruf besar|huruf kecil)\\b/i.test(prompt);
+  const optionKey = (option: string) => caseSensitive
+    ? option.normalize("NFKC").replace(/\\s+/g, " ").trim()
+    : normalizeText(option) || option;
+  if (new Set(options.map(optionKey)).size !== options.length) return false;
   return options.includes(answer);
 }
 
