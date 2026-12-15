@@ -332,6 +332,13 @@ function QuizContent() {
               skill_id: h.skillId,
               question_id: h.questionId,
               is_correct: h.isCorrect,
+              attempt_id: attemptIdRef.current,
+              selected_answer: h.userAnswer,
+              correct_answer: h.correctAnswer,
+              curriculum_unit_id: h.curriculumUnitId ?? null,
+              difficulty: h.difficulty ?? null,
+              cognitive_level: h.cognitiveLevel ?? null,
+              assessment_indicator: h.assessmentIndicator ?? null,
             })),
             { onConflict: "id", ignoreDuplicates: true },
           );
@@ -396,6 +403,7 @@ function QuizContent() {
     } else {
     }
 
+    attemptIdRef.current ||= crypto.randomUUID();
     const answeredResult = {
       resultId: crypto.randomUUID(),
       prompt: currentQ.prompt,
@@ -404,6 +412,10 @@ function QuizContent() {
       isCorrect: isCorrect,
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
+      curriculumUnitId: currentQ.curriculum_unit_id ?? null,
+      difficulty: currentQ.difficulty ?? null,
+      cognitiveLevel: currentQ.cognitive_level ?? null,
+      assessmentIndicator: currentQ.assessment_indicator ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan."
     };
     setHistory([...history, answeredResult]);
@@ -416,6 +428,13 @@ function QuizContent() {
       skill_id: answeredResult.skillId,
       question_id: answeredResult.questionId,
       is_correct: answeredResult.isCorrect,
+      attempt_id: attemptIdRef.current,
+      selected_answer: answeredResult.userAnswer,
+      correct_answer: answeredResult.correctAnswer,
+      curriculum_unit_id: answeredResult.curriculumUnitId,
+      difficulty: answeredResult.difficulty,
+      cognitive_level: answeredResult.cognitiveLevel,
+      assessment_indicator: answeredResult.assessmentIndicator,
     });
     setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
   }
