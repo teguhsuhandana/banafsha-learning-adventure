@@ -43,6 +43,30 @@ function parseArray(text: string): any[] {
   return value;
 }
 
+function formatCurriculumUnitForQuestionGeneration(unit: any) {
+  const lines = [
+    "MATERI TERKURASI BANAFSHA — gunakan sebagai sumber utama untuk soal orisinal.",
+    "UNIT: " + String(unit.unit_title || ""),
+    "RINGKASAN: " + String(unit.content_summary || ""),
+    "TUJUAN BELAJAR:",
+    ...(unit.learning_objectives || []).map((x: string) => "- " + x),
+    "KONSEP KUNCI:",
+    ...(unit.key_concepts || []).map((x: string) => "- " + x),
+    "URUTAN PEMBELAJARAN:",
+    ...(unit.teaching_sequence || []).map((x: any) => "- " + x.phase + ": " + x.teacher_action + " Peran anak: " + x.child_action),
+    "CONTOH ORISINAL:",
+    ...(unit.worked_examples || []).map((x: any) => "- " + x.problem + " Jawaban/model: " + x.solution + " Penjelasan: " + x.explanation),
+    "VARIASI LATIHAN:",
+    ...(unit.practice_types || []).map((x: string) => "- " + x),
+    "MISKONSEPSI DAN PERBAIKAN:",
+    ...(unit.common_misconceptions || []).map((x: any) => "- Risiko: " + x.misconception + " Perbaikan: " + x.repair),
+    "BUKTI PENGUASAAN:",
+    ...(unit.mastery_evidence || []).map((x: string) => "- " + x),
+    "ATURAN PENULISAN: buat soal baru dengan konteks dan angka/nama yang bervariasi; jangan menyalin teks buku berhak cipta; hindari pola template berulang; sertakan penjelasan jawaban yang ramah anak."
+  ];
+  return lines.join("\n");
+}
+
 export default function GeneratorPage() {
   const [skills, setSkills] = useState<any[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
@@ -73,6 +97,7 @@ export default function GeneratorPage() {
   const [selectedMaterialSectionLabel, setSelectedMaterialSectionLabel] = useState("");
   const [curriculumOutcomes, setCurriculumOutcomes] = useState<any[]>([]);
   const [selectedOutcomeId, setSelectedOutcomeId] = useState("");
+  const [selectedCurriculumUnit, setSelectedCurriculumUnit] = useState<any | null>(null);
   const [materialRole, setMaterialRole] = useState("school_core");
   const [targetGrade, setTargetGrade] = useState(2);
 
@@ -81,6 +106,7 @@ export default function GeneratorPage() {
       const params = new URLSearchParams(window.location.search);
       const requestedSubject = params.get("subject");
       const requestedSkill = params.get("skill");
+      const requestedUnit = params.get("unit");
       const { data } = await supabase.from("skills").select("*").order("skill_id", { ascending: true });
       const { data: customData } = await supabase.from("custom_learning_topics").select("*").order("created_at", { ascending: false });
       const custom = (customData || []).map((item: any) => ({
@@ -93,6 +119,18 @@ export default function GeneratorPage() {
         const chosen = catalogue.find((s: any) => s.skill_id === requestedSkill) || catalogue.find((s: any) => s.subject === requestedSubject) || catalogue[0];
         setSubject(chosen.subject);
         setSkillCode(chosen.skill_id);
+      }
+      if (requestedUnit) {
+        const { data: unit } = await supabase.from("curriculum_unit_content").select("*").eq("id", requestedUnit).eq("content_status", "ready").maybeSingle();
+        if (unit) {
+          setSelectedCurriculumUnit(unit);
+          setSubject(unit.subject);
+          if (unit.primary_skill_id) setSkillCode(unit.primary_skill_id);
+          setTargetGrade(Number(unit.grade_level || 2));
+          setSelectedOutcomeId(unit.outcome_id);
+          setExtraText(formatCurriculumUnitForQuestionGeneration(unit));
+          setMaterialRole(unit.learning_track === "school_core" ? "school_core" : "enrichment");
+        }
       }
       setLoadingSkills(false);
     }
@@ -114,7 +152,6 @@ export default function GeneratorPage() {
   useEffect(() => {
     let cancelled = false;
     async function loadCurriculumOutcomes() {
-      setSelectedOutcomeId("");
       const grade = targetGrade;
       const { data, error } = await supabase.from("curriculum_outcomes").select("*")
         .eq("subject", subject).lte("grade_min", grade).gte("grade_max", grade)
@@ -122,11 +159,13 @@ export default function GeneratorPage() {
       if (cancelled) return;
       const rows = error ? [] : (data || []);
       setCurriculumOutcomes(rows);
-      setSelectedOutcomeId((current) => rows.some((item: any) => item.id === current) ? current : "");
+      setSelectedOutcomeId((current) => rows.some((item: any) => item.id === current)
+        ? current
+        : rows.some((item: any) => item.id === selectedCurriculumUnit?.outcome_id) ? selectedCurriculumUnit.outcome_id : "");
     }
     if (subject && skillCode && skills.length) loadCurriculumOutcomes();
     return () => { cancelled = true; };
-  }, [subject, skillCode, skills, targetGrade]);
+  }, [subject, skillCode, skills, targetGrade, selectedCurriculumUnit]);
 
   useEffect(() => {
     const chosenSkill = skills.find((item) => item.skill_id === skillCode);
@@ -238,6 +277,7 @@ export default function GeneratorPage() {
           skill_id: skillCode,
           subject,
           curriculum_outcome_id: selectedOutcomeId || null,
+          ...(selectedCurriculumUnit ? { curriculum_unit_id: selectedCurriculumUnit.id, curriculum_unit_link_type: "generated_from", source_section: selectedCurriculumUnit.unit_title } : {}),
           q_type: "MCQ",
           difficulty: q.difficulty,
           prompt: q.prompt,
@@ -358,6 +398,7 @@ export default function GeneratorPage() {
         subject,
         curriculum_outcome_id: selectedOutcomeId || null,
         ...(selectedMaterialId ? { source_material_id: selectedMaterialId, source_section: selectedMaterialSectionLabel || null } : {}),
+        ...(selectedCurriculumUnit ? { curriculum_unit_id: selectedCurriculumUnit.id, curriculum_unit_link_type: "generated_from", source_section: selectedCurriculumUnit.unit_title } : {}),
         q_type: "MCQ",
         difficulty: mapDifficulty(q.difficulty, difficulty),
         prompt: String(q.prompt).trim(),
@@ -368,7 +409,7 @@ export default function GeneratorPage() {
       const { error } = await supabase.from("questions").insert(payload);
       if (error) throw error;
       log("🎉 SUKSES! " + payload.length + " soal baru lolos 2 pemeriksaan dan tersimpan.");
-      setExtraText("");
+      if (!selectedCurriculumUnit) setExtraText("");
       setSelectedMaterialId(null);
       setSelectedMaterialSectionLabel("");
     } catch (e: any) {
@@ -713,7 +754,7 @@ export default function GeneratorPage() {
         <h2 className="text-xl font-bold">1️⃣ Pilih materi</h2>
         <div className="space-y-1">
           <label className="text-sm font-bold">Kelas sasaran belajar</label>
-          <select value={targetGrade} onChange={(e) => setTargetGrade(Number(e.target.value))} className="w-full rounded-2xl border bg-card p-3">
+          <select value={targetGrade} onChange={(e) => { const next = Number(e.target.value); setTargetGrade(next); if (selectedCurriculumUnit && selectedCurriculumUnit.grade_level !== next) setSelectedCurriculumUnit(null); }} className="w-full rounded-2xl border bg-card p-3">
             {[1,2,3,4,5,6].map((grade) => <option key={grade} value={grade}>Kelas {grade}</option>)}
           </select>
           <p className="text-xs text-muted-foreground">Pemetaan CP otomatis mengikuti fase kelas: A (1–2), B (3–4), C (5–6). Untuk materi pengayaan, pilih tingkat yang benar-benar sesuai kemampuan anak.</p>
@@ -727,6 +768,7 @@ export default function GeneratorPage() {
                 setSubject(e.target.value);
                 setBabId("");
                 setSelectedMaterialId(null);
+                setSelectedCurriculumUnit(null);
                 setExtraText("");
                 const first = skills.find((s) => s.subject === e.target.value);
                 setSkillCode(first ? first.skill_id : "");
@@ -740,7 +782,7 @@ export default function GeneratorPage() {
           </div>
           <div className="space-y-1">
             <label className="text-sm font-bold">Materi</label>
-            <select value={skillCode} onChange={(e) => { setSkillCode(e.target.value); setBabId(""); setExtraText(""); setSelectedMaterialId(null); }} className="w-full rounded-2xl border bg-card p-3">
+            <select value={skillCode} onChange={(e) => { setSkillCode(e.target.value); setBabId(""); setExtraText(""); setSelectedMaterialId(null); setSelectedCurriculumUnit(null); }} className="w-full rounded-2xl border bg-card p-3">
               {skillsOfSubject.map((s) => (
                 <option key={s.skill_id} value={s.skill_id}>
                   {s.name}{MATERI[s.skill_id]?.beyondBook ? " (pengayaan)" : ""}
@@ -780,6 +822,12 @@ export default function GeneratorPage() {
             </select>
           </div>
         )}
+
+        {selectedCurriculumUnit && <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm">
+          <p className="font-bold text-sky-950">Materi terkurasi dipakai sebagai sumber soal</p>
+          <p className="mt-1 text-sky-900">{selectedCurriculumUnit.unit_title} · {selectedCurriculumUnit.learning_track === "school_core" ? "Materi inti buku sekolah" : "Pengayaan bertahap"}</p>
+          <p className="mt-1 text-xs leading-5 text-sky-800">Tujuan, konsep, contoh, miskonsepsi dan indikator penguasaan sudah dimasukkan ke instruksi generator. Soal baru akan ditautkan ke unit ini sebagai sumber pembuatannya.</p>
+        </div>}
 
         <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm">
           <label className="block font-bold text-indigo-950">🎯 Kompetensi kurikulum yang dituju</label>
