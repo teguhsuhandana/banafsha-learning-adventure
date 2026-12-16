@@ -18,6 +18,9 @@ type Material = {
 };
 type Alignment = { id: string; material_id: string; outcome_id: string; alignment_type: string; coverage_status: string; rationale: string; source_section: string; confidence: number | null };
 type OutcomeProgress = { answered: number; correct: number };
+type QuestionResultRecord = { question_id: string | null; is_correct: boolean | null; created_at: string };
+type QuestionOutcomeRecord = { id: string; curriculum_outcome_id: string | null };
+type SkillNameRecord = { skill_id: string; name: string };
 type ReferenceBook = { id: string; subject: string; grade_min: number; grade_max: number; title: string; publisher: string; isbn: string | null; edition: string | null; document_type: string; source_url: string; notes: string };
 type CurriculumUnit = {
   id: string; framework_id: string; outcome_id: string; subject: string; grade_level: number; unit_code: string;
@@ -32,7 +35,8 @@ const frameworkLabel = (id: string) => {
   if (id === "ID-CP-SD-046-2025") return "CP Nasional";
   if (id.startsWith("BANAFSHA-YUDHISTIRA")) return "Peta buku Yudhistira";
   if (id.startsWith("SG-MOE")) return "Singapore MOE · Pengayaan";
-  if (id.startsWith("CAMBRIDGE")) return "Cambridge ESL · Pengayaan";
+  if (id.includes("MATH")) return id.includes("LEGACY") ? "Cambridge Mathematics 0845 · Legacy" : "Cambridge Mathematics 0096 · Overview";
+  if (id.startsWith("CAMBRIDGE")) return "Cambridge English · Pengayaan";
   if (id.startsWith("IB-PYP")) return "Pendekatan IB PYP";
   if (id.startsWith("LIA-GEYL")) return "Program GEYL LIA";
   if (id.startsWith("BANAFSHA-SCHOOLBOOK")) return "Peta buku pemerintah";
@@ -44,11 +48,15 @@ const SUBJECTS = ["Matematika", "Bahasa Indonesia", "Pendidikan Pancasila", "IPA
 const phaseForGrade = (grade: number) => grade <= 2 ? "A" : grade <= 4 ? "B" : "C";
 const phaseLabel = (grade: number) => grade <= 2 ? "Fase A" : grade <= 4 ? "Fase B" : "Fase C";
 const roleLabel: Record<string, string> = { school_core: "Materi inti sekolah", school_support: "Penguatan sekolah", enrichment: "Pengayaan", teacher_reference: "Referensi pendidik" };
-const statusLabel: Record<string, string> = { approved: "Disetujui", needs_review: "Perlu diperiksa", rejected: "Ditolak" };
+const statusLabel: Record<string, string> = { approved: "Disetujui", needs_review: "Perlu diperiksa", rejected: "Ditolak", legacy: "Edisi lama", overview_only: "Ringkasan publik", verified: "Terverifikasi" };
+type Framework = { id: string; title: string; authority: string; version_label: string; source_status: string; source_url: string; notes: string; is_official: boolean };
+type FrameworkOutcome = { id: string; framework_id: string; source_stage: string | null; domain: string; outcome_title: string; mapping_status: string };
 
 export default function CurriculumPage() {
   const [grade, setGrade] = useState(2);
   const [outcomes, setOutcomes] = useState<Outcome[]>([]);
+  const [frameworks, setFrameworks] = useState<Framework[]>([]);
+  const [frameworkOutcomes, setFrameworkOutcomes] = useState<FrameworkOutcome[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [alignments, setAlignments] = useState<Alignment[]>([]);
   const [progressByOutcome, setProgressByOutcome] = useState<Record<string, OutcomeProgress>>({});
@@ -63,15 +71,19 @@ export default function CurriculumPage() {
     let active = true;
     async function load() {
       setLoading(true);
-      const [o, m, a, b] = await Promise.all([
+      const [o, f, fo, m, a, b] = await Promise.all([
         supabase.from("curriculum_outcomes").select("*").order("subject").order("phase"),
+        supabase.from("curriculum_frameworks").select("id,title,authority,version_label,source_status,source_url,notes,is_official").order("title"),
+        supabase.from("curriculum_framework_outcomes").select("id,framework_id,source_stage,domain,outcome_title,mapping_status").order("domain"),
         supabase.from("material_sources").select("id,subject,title,original_filename,extraction_status,grade_min,grade_max,material_role,source_authority,source_is_official,alignment_status,extraction_notes").order("created_at", { ascending: false }).limit(100),
         supabase.from("material_curriculum_alignments").select("*").order("created_at"),
         supabase.from("curriculum_reference_books").select("*").order("subject"),
       ]);
       if (!active) return;
-      if (o.error || m.error || a.error || b.error) setError((o.error || m.error || a.error || b.error)?.message || "Data kurikulum belum dapat dimuat.");
+      if (o.error || f.error || fo.error || m.error || a.error || b.error) setError((o.error || f.error || fo.error || m.error || a.error || b.error)?.message || "Data kurikulum belum dapat dimuat.");
       setOutcomes((o.data || []) as Outcome[]);
+      setFrameworks((f.data || []) as Framework[]);
+      setFrameworkOutcomes((fo.data || []) as FrameworkOutcome[]);
       setMaterials((m.data || []) as Material[]);
       setAlignments((a.data || []) as Alignment[]);
       setReferenceBooks((b.data || []) as ReferenceBook[]);
@@ -86,7 +98,7 @@ export default function CurriculumPage() {
           .order("created_at", { ascending: false })
           .limit(10000);
         const latestByQuestion = new Map<string, boolean>();
-        (resultRows || []).forEach((row: any) => {
+        (resultRows || []).forEach((row: QuestionResultRecord) => {
           if (row.question_id && !latestByQuestion.has(String(row.question_id))) latestByQuestion.set(String(row.question_id), Boolean(row.is_correct));
         });
         const questionIds = [...latestByQuestion.keys()];
@@ -94,7 +106,7 @@ export default function CurriculumPage() {
         for (let offset = 0; offset < questionIds.length; offset += 500) {
           const batch = questionIds.slice(offset, offset + 500);
           const { data: questionRows } = await supabase.from("questions").select("id,curriculum_outcome_id").in("id", batch);
-          (questionRows || []).forEach((question: any) => {
+          (questionRows || []).forEach((question: QuestionOutcomeRecord) => {
             if (!question.curriculum_outcome_id) return;
             const item = progress[question.curriculum_outcome_id] || { answered: 0, correct: 0 };
             item.answered += 1;
@@ -120,7 +132,7 @@ export default function CurriculumPage() {
       if (error) setError(error.message);
       setUnits((data || []) as CurriculumUnit[]);
       const { data: skillRows } = await supabase.from("skills").select("skill_id,name");
-      if (active) setSkillNames(Object.fromEntries((skillRows || []).map((row: any) => [row.skill_id, row.name])));
+      if (active) setSkillNames(Object.fromEntries((skillRows || []).map((row: SkillNameRecord) => [row.skill_id, row.name])));
     }
     loadUnits();
     return () => { active = false; };
@@ -131,7 +143,7 @@ export default function CurriculumPage() {
   const visibleUnits = useMemo(() => units.filter((item) => item.grade_level === grade), [units, grade]);
   const approved = materials.filter((item) => item.extraction_status === "approved").length;
   const pending = materials.filter((item) => item.extraction_status === "needs_review").length;
-  const mappedMaterialIds = new Set(alignments.map((item) => item.material_id));
+  const mappedMaterialIds = new Set(alignments.filter((item) => item.coverage_status === "approved").map((item) => item.material_id));
   const unmapped = materials.filter((item) => item.extraction_status === "approved" && !mappedMaterialIds.has(item.id)).length;
 
   return (
@@ -145,6 +157,28 @@ export default function CurriculumPage() {
           <a href="https://kurikulum.kemendikdasmen.go.id/file/1753929861_manage_file.pdf" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white">Dokumen CP resmi <ExternalLink size={14} /></a>
         </div>
       </header>
+
+      <section className="rounded-3xl border bg-card p-5 sm:p-6">
+        <h2 className="text-xl font-extrabold">Sumber kurikulum dan edisi</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Setiap kerangka tetap memiliki identitas, otoritas, edisi, dan status verifikasinya sendiri. Tahapan antarnegara tidak otomatis disamakan dengan kelas Indonesia.</p>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {frameworks.map((framework) => {
+            const sourceOutcomes = frameworkOutcomes.filter((outcome) => outcome.framework_id === framework.id);
+            return (
+              <article key={framework.id} className="rounded-2xl border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="text-sm">{framework.title}</strong>
+                  <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-bold">{statusLabel[framework.source_status] || framework.source_status}</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{framework.authority} · {framework.version_label}</p>
+                <p className="mt-2 text-xs leading-5">{framework.notes}</p>
+                {sourceOutcomes.length > 0 && <div className="mt-3 border-t pt-3"><p className="text-xs font-bold">{sourceOutcomes.length} area / capaian sumber</p><ul className="mt-1 space-y-1">{sourceOutcomes.slice(0, 6).map((outcome) => <li key={outcome.id} className="text-xs text-muted-foreground">{outcome.source_stage ? outcome.source_stage + " · " : ""}{outcome.domain}: {outcome.outcome_title}</li>)}</ul></div>}
+                {framework.source_url && <a className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary" href={framework.source_url} target="_blank" rel="noreferrer">Sumber resmi <ExternalLink size={12}/></a>}
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
       {error && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       <section className="grid gap-3 sm:grid-cols-3">

@@ -9,11 +9,15 @@ import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
 import { resolveActiveStudent } from "@/lib/active-student";
 
+type LearningEvidenceRow = { id: string; evidence_type: string; subject: string; title: string; description: string | null; score: number | null; confidence: string; observed_at: string };
+type SkillNameRow = { skill_id: string; name: string };
+
 type Attempt = { student_id: string; student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
 
 export default function ReportPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
+  const [evidence, setEvidence] = useState<LearningEvidenceRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [student, setStudent] = useState("");
   const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
@@ -41,7 +45,7 @@ export default function ReportPage() {
       setAttempts(allAttempts);
       const { data: sk, error: skillsError } = await supabase.from("skills").select("skill_id, name");
       if (skillsError) setLoadError((old) => old || "Katalog keterampilan gagal dibaca: " + skillsError.message);
-      setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
+      setSkillNames(Object.fromEntries((sk || []).map((k: SkillNameRow) => [k.skill_id, k.name])));
       const allResults: ResultRow[] = [];
       for (let from = 0; from < 100000; from += 1000) {
         const { data: batch, error: resultError } = await supabase.from("question_results")
@@ -69,6 +73,21 @@ export default function ReportPage() {
     }
     load();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadEvidence() {
+      if (!student) { setEvidence([]); return; }
+      const { data, error } = await supabase.from("learning_evidence")
+        .select("id,evidence_type,subject,title,description,score,confidence,observed_at")
+        .eq("student_id", student).order("observed_at", { ascending: false }).limit(100);
+      if (!active) return;
+      if (!error) setEvidence(data || []);
+      else setLoadError((old) => old || "Portofolio belum dapat dimuat: " + error.message);
+    }
+    loadEvidence();
+    return () => { active = false; };
+  }, [student]);
 
   if (loading) return <div className="mt-10 p-8 text-center">Menyusun laporan...</div>;
 
@@ -147,6 +166,7 @@ export default function ReportPage() {
           { l: "Soal dijawab", v: String(totalQ) },
           { l: "Soal benar", v: totalOk + " (" + percentOf(totalOk, totalQ) + "%)" },
           { l: "Materi dikuasai", v: strong.length + " dari " + masteries.length },
+          { l: "Bukti belajar / portofolio", v: String(evidence.length) },
         ].map((k) => (
           <div key={k.l} className="rounded-3xl bg-card p-4 text-center shadow-sm">
             <p className="text-sm font-medium text-muted-foreground">{k.l}</p>
@@ -154,6 +174,13 @@ export default function ReportPage() {
           </div>
         ))}
       </div>
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="text-xl font-bold">Portofolio dan bukti belajar</h2>
+        {evidence.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Belum ada bukti aktivitas non-kuis yang tercatat untuk profil ini.</p> : (
+          <div className="mt-3 space-y-2">{evidence.slice(0, 10).map((item) => <article key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{item.title}</strong><span className="text-xs text-muted-foreground">{new Date(item.observed_at).toLocaleDateString("id-ID")}</span></div><p className="mt-1 text-xs text-muted-foreground">{item.evidence_type} · {item.subject}{item.score == null ? "" : ` · ${item.score}/100`}</p>{item.description && <p className="mt-2 text-sm">{item.description}</p>}</article>)}</div>
+        )}
+      </section>
 
       <section className="rounded-3xl bg-card p-6 shadow-sm">
         <h2 className="text-xl font-bold">📈 Perkembangan per hari belajar</h2>

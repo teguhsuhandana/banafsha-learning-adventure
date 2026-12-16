@@ -1,6 +1,6 @@
 "use client"
 
-import { BANAFSHAMark } from "@/components/chronicle/logo"
+import { BANAFSHAMark } from "./logo"
 
 import {
   Sidebar,

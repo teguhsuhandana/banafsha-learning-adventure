@@ -10,6 +10,11 @@ import Link from "next/link";
 import type { ResultRow } from "@/lib/mastery";
 import { AlertCircle, CheckCircle2, History } from "lucide-react";
 
+type QuizHistoryRow = { student_id: string; created_at: string; subject: string | null; score_pct: number };
+type MistakeRow = { student_id: string; question_prompt: string; subject: string; wrong_answer: string; correct_answer: string };
+type LearningEvidenceRow = { id: string; evidence_type: string; subject: string; title: string; description: string | null; score: number | null; confidence: string; observed_at: string };
+type SkillNameRow = { skill_id: string; name: string };
+
 export default function HistoryPage() {
   const [results, setResults] = useState<ResultRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
@@ -17,8 +22,16 @@ export default function HistoryPage() {
   const [loadError, setLoadError] = useState("");
   const [student, setStudent] = useState("");
   const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
-  const [history, setHistory] = useState<any[]>([]);
-  const [mistakes, setMistakes] = useState<any[]>([]);
+  const [history, setHistory] = useState<QuizHistoryRow[]>([]);
+  const [evidence, setEvidence] = useState<LearningEvidenceRow[]>([]);
+  const [evidenceType, setEvidenceType] = useState("reading");
+  const [evidenceSubject, setEvidenceSubject] = useState("Matematika");
+  const [evidenceTitle, setEvidenceTitle] = useState("");
+  const [evidenceDescription, setEvidenceDescription] = useState("");
+  const [evidenceScore, setEvidenceScore] = useState("");
+  const [evidenceSaving, setEvidenceSaving] = useState(false);
+  const [evidenceMessage, setEvidenceMessage] = useState("");
+  const [mistakes, setMistakes] = useState<MistakeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [playableSkillIds, setPlayableSkillIds] = useState<Set<string>>(new Set());
 
@@ -48,7 +61,7 @@ export default function HistoryPage() {
       if (errors) setMistakes(errors);
       
       const { data: skills } = await supabase.from("skills").select("skill_id, name");
-      setSkillNames(Object.fromEntries((skills || []).map((k: any) => [k.skill_id, k.name])));
+      setSkillNames(Object.fromEntries((skills || []).map((k: SkillNameRow) => [k.skill_id, k.name])));
 
       // A recommendation is shown only when the skill has a playable reviewed bank
       // or a ready curriculum unit that the quiz generator can use as a fallback.
@@ -63,7 +76,7 @@ export default function HistoryPage() {
       const { data: readyUnits, error: unitError } = await supabase.from("curriculum_unit_content")
         .select("primary_skill_id, skill_ids").eq("content_status", "ready");
       const performanceOnlySkills = new Set(["ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"]);
-      if (!unitError) (readyUnits || []).forEach((unit: any) => {
+      if (!unitError) (readyUnits || []).forEach((unit: { primary_skill_id: string | null; skill_ids: string[] | null }) => {
         if (unit.primary_skill_id && !performanceOnlySkills.has(unit.primary_skill_id)) playable.add(unit.primary_skill_id);
         (Array.isArray(unit.skill_ids) ? unit.skill_ids : []).forEach((id: string) => {
           if (!performanceOnlySkills.has(id)) playable.add(id);
@@ -90,6 +103,37 @@ export default function HistoryPage() {
     }
     fetchHistory();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadEvidence() {
+      if (!student) { setEvidence([]); return; }
+      const { data, error } = await supabase.from("learning_evidence")
+        .select("id,evidence_type,subject,skill_id,title,description,score,confidence,observed_at")
+        .eq("student_id", student).order("observed_at", { ascending: false }).limit(100);
+      if (!active) return;
+      if (error) setLoadError((old) => old || "Bukti belajar non-kuis gagal dimuat: " + error.message);
+      else setEvidence(data || []);
+    }
+    loadEvidence();
+    return () => { active = false; };
+  }, [student]);
+
+  async function saveEvidence(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!student || !evidenceTitle.trim()) return;
+    setEvidenceSaving(true); setEvidenceMessage("");
+    const { data, error } = await supabase.from("learning_evidence").insert({
+      student_id: student, evidence_type: evidenceType, subject: evidenceSubject,
+      title: evidenceTitle.trim(), description: evidenceDescription.trim(),
+      score: evidenceScore === "" ? null : Number(evidenceScore), confidence: "parent_reported",
+    }).select("id,evidence_type,subject,skill_id,title,description,score,confidence,observed_at").single();
+    setEvidenceSaving(false);
+    if (error || !data) { setEvidenceMessage("Bukti belajar belum tersimpan: " + (error?.message || "coba lagi.")); return; }
+    setEvidence((current) => [data, ...current]);
+    setEvidenceTitle(""); setEvidenceDescription(""); setEvidenceScore("");
+    setEvidenceMessage("Bukti belajar berhasil dicatat.");
+  }
 
   const shown = student ? results.filter((x) => x.student_id === student) : [];
   const shownHistory = history.filter((x) => x.student_id === student);
@@ -162,6 +206,50 @@ export default function HistoryPage() {
           <LearningJournal rows={shown} skillNames={skillNames} />
         </section>
       )}
+
+      <section className="space-y-3">
+        <h2 className="border-b pb-2 text-xl font-bold text-foreground">Portofolio dan bukti belajar</h2>
+        <form onSubmit={saveEvidence} className="grid gap-3 rounded-2xl border bg-card p-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm font-semibold">Jenis aktivitas
+            <select value={evidenceType} onChange={(event) => setEvidenceType(event.target.value)} className="rounded-xl border bg-background p-2.5 font-normal">
+              <option value="reading">Membaca</option><option value="writing">Menulis</option><option value="speaking">Berbicara / presentasi</option><option value="listening">Menyimak</option><option value="practice">Latihan</option><option value="project">Proyek</option><option value="observation">Observasi</option><option value="portfolio">Portofolio karya</option><option value="reflection">Refleksi</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Mata pelajaran
+            <select value={evidenceSubject} onChange={(event) => setEvidenceSubject(event.target.value)} className="rounded-xl border bg-background p-2.5 font-normal">
+              {['Matematika','English','Bahasa Indonesia','Pendidikan Pancasila','IPAS','Seni & Budaya','Lintas Mata Pelajaran'].map((subject) => <option key={subject}>{subject}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Judul bukti belajar
+            <input required maxLength={200} value={evidenceTitle} onChange={(event) => setEvidenceTitle(event.target.value)} placeholder="Contoh: Menceritakan kembali bacaan tentang hewan" className="rounded-xl border bg-background p-2.5 font-normal" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Catatan / deskripsi
+            <textarea value={evidenceDescription} onChange={(event) => setEvidenceDescription(event.target.value)} rows={3} maxLength={3000} placeholder="Apa yang dilakukan anak? Bukti apa yang terlihat? Apa langkah berikutnya?" className="rounded-xl border bg-background p-2.5 font-normal" />
+          </label>
+          <label className="grid gap-1 text-sm font-semibold">Skor (opsional, 0–100)
+            <input type="number" min="0" max="100" value={evidenceScore} onChange={(event) => setEvidenceScore(event.target.value)} className="rounded-xl border bg-background p-2.5 font-normal" />
+          </label>
+          <div className="flex items-end"><button disabled={evidenceSaving || !student} type="submit" className="rounded-xl bg-primary px-4 py-2.5 font-bold text-primary-foreground disabled:opacity-50">{evidenceSaving ? "Menyimpan..." : "Catat bukti belajar"}</button></div>
+          {evidenceMessage && <p role="status" className="text-sm text-muted-foreground sm:col-span-2">{evidenceMessage}</p>}
+        </form>
+        {evidence.length === 0 ? (
+          <p className="rounded-2xl border bg-card p-4 text-sm text-muted-foreground">Belum ada bukti membaca, menulis, berbicara, proyek, observasi, atau refleksi yang dicatat. Setelah migrasi bukti belajar diterapkan dan pendamping menambahkan catatan, aktivitas tersebut akan muncul di sini.</p>
+        ) : (
+          <div className="space-y-2">
+            {evidence.map((item) => (
+              <article key={item.id} className="rounded-2xl border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{item.title}</strong>
+                  <span className="text-xs text-muted-foreground">{new Date(item.observed_at).toLocaleDateString("id-ID")}</span>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{String(item.evidence_type).replaceAll("_", " ")} · {item.subject}{item.score == null ? "" : ` · Skor ${item.score}/100`}</p>
+                {item.description && <p className="mt-2 text-sm">{item.description}</p>}
+                <p className="mt-1 text-xs text-muted-foreground">Sumber bukti: {item.confidence}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         

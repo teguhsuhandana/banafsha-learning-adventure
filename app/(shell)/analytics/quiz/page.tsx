@@ -1,5 +1,7 @@
 "use client";
 
+import type { QuestionRow, SupabaseRow } from "@/lib/supabase-row";
+
 import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -32,10 +34,12 @@ function QuizContent() {
   const requestedStudentId = searchParams.get("studentId");
   const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
   const [studentName, setStudentName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
 
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<QuestionRow[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -59,11 +63,9 @@ function QuizContent() {
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<SupabaseRow[]>([]);
   
-  const startedAtRef = useRef(Date.now());
+  const startedAtRef = useRef(0);
   const saveInFlightRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
   const questionResultIdsRef = useRef<string[] | null>(null);
@@ -106,7 +108,7 @@ function QuizContent() {
         }
       }
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
-      const all: any[] = [];
+      const all: QuestionRow[] = [];
       for (let from = 0; from < 20000; from += 1000) {
         const { data, error } = await supabase
           .from("questions")
@@ -115,7 +117,7 @@ function QuizContent() {
           .order("id", { ascending: true })
           .range(from, from + 999);
         if (error || !data) break;
-        all.push(...(skillFilter ? data.filter((q: any) => q.skill_id === skillFilter) : data));
+        all.push(...(skillFilter ? data.filter((q: SupabaseRow) => q.skill_id === skillFilter) : data));
         if (data.length < 1000) break;
       }
 
@@ -233,7 +235,7 @@ function QuizContent() {
               if (!match) throw new Error("Format soal dari AI tidak valid.");
               const aiRows = JSON.parse(match[0]);
               const maxNumber = infoScopes.map((scope) => ("maxNumber" in scope ? scope.maxNumber : undefined)).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
-              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
+              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: SupabaseRow) => {
                 if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
                 if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
                 const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || ""), explain: String(q.explanation || "") };
@@ -243,7 +245,7 @@ function QuizContent() {
               }).slice(0, countNeeded);
               if (accepted.length === 0) throw new Error("AI belum menghasilkan soal yang lolos pemeriksaan mutu untuk keterampilan ini.");
               const stamp = Date.now();
-              const payload = accepted.map((q: any, index: number) => ({
+              const payload = accepted.map((q: SupabaseRow, index: number) => ({
                 id: "AI-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
                 skill_id: skillFilter,
                 subject: subjectFilter,
@@ -341,6 +343,7 @@ function QuizContent() {
         const opts = parseOptions(q.options_json);
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
+      startedAtRef.current = Date.now();
       setQuestions(prepared);
       setLoading(false);
     }
@@ -422,7 +425,7 @@ function QuizContent() {
     }
     saveResult();
     return () => { cancelled = true; };
-  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent]);
+  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent, saveStatus]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
@@ -544,7 +547,7 @@ function QuizContent() {
 
   const options: string[] = currentQ.options_json && currentQ.options_json.length > 0
     ? currentQ.options_json
-    : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"].sort(() => Math.random() - 0.5);
+    : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"];
   const answered = selectedAnswer !== null;
   const isRight = selectedAnswer === currentQ.answer;
   const shortOptions = options.every((o) => String(o).length <= 14);

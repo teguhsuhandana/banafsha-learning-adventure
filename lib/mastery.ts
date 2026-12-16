@@ -49,7 +49,31 @@ function startOfDay(d: Date): Date {
 
 const pct = (correct: number, total: number) => (total === 0 ? 0 : Math.round((correct / total) * 100));
 
+/**
+ * Repeated attempts on one question are useful as a learning trace, but they are
+ * not independent evidence of mastery. Keep only the latest response per
+ * student + subject + skill + question for mastery and accuracy calculations.
+ * Rows without question IDs remain independent evidence records.
+ */
+export function uniqueQuestionEvidence(rows: ResultRow[]): ResultRow[] {
+  const latest = new Map<string, { row: ResultRow; index: number }>();
+  rows.forEach((row, index) => {
+    const questionId = String(row.question_id ?? '').trim();
+    const key = questionId
+      ? [row.student_id ?? row.student_name, row.subject, row.skill_id ?? '-', questionId].join('||')
+      : `unkeyed||${index}`;
+    const previous = latest.get(key);
+    if (!previous || new Date(row.created_at).getTime() >= new Date(previous.row.created_at).getTime()) {
+      latest.set(key, { row, index });
+    }
+  });
+  return [...latest.values()]
+    .sort((a, b) => new Date(a.row.created_at).getTime() - new Date(b.row.created_at).getTime() || a.index - b.index)
+    .map(({ row }) => row);
+}
+
 export function computeMastery(rows: ResultRow[], now: Date = new Date()): SkillMastery[] {
+  rows = uniqueQuestionEvidence(rows);
   const groups = new Map<string, ResultRow[]>();
   for (const r of rows) {
     const key = r.subject + "||" + (r.skill_id || "-");
@@ -126,7 +150,7 @@ export function skillWeights(masteries: SkillMastery[]): Record<string, number> 
 }
 
 export function accuracyOf(rows: ResultRow[], lastN = 30): number | null {
-  const recent = [...rows].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).slice(-lastN);
+  const recent = uniqueQuestionEvidence(rows).slice(-lastN);
   return recent.length >= 5 ? pct(recent.filter((r) => r.is_correct).length, recent.length) : null;
 }
 

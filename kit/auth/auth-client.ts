@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from "@/lib/supabase"
+import { supabase, isSupabaseConfigured } from "./supabase"
 
 export interface AuthResult {
   needsCode: boolean
@@ -61,7 +61,7 @@ export const authClient = {
     if (error) throw new Error(error.message)
   },
 
-  async verifyCode(_code: string): Promise<void> {
+  async verifyCode(): Promise<void> {
     throw new Error("Verifikasi kode manual tidak digunakan. Buka tautan verifikasi yang dikirim ke email.")
   },
 

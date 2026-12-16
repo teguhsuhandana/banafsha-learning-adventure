@@ -13,7 +13,7 @@ export default function DataSiswaPage() {
         const { data, error } = await supabase.from("questions").select("id");
         if (error) setTotalSoal("Gagal");
         else if (data) setTotalSoal(data.length);
-      } catch (err) {
+      } catch {
         setTotalSoal("Error");
       } finally {
         setLoading(false);

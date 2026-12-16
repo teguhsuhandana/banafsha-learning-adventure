@@ -1,5 +1,7 @@
 "use client";
 
+import type { SupabaseRow } from "@/lib/supabase-row";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Loader2, Sparkles } from "lucide-react";
@@ -93,10 +95,15 @@ export default function SkillsPage() {
       });
       const masteryRows = resultError ? [] : allResults;
       const masteryBySkill = new Map(computeMastery(masteryRows).map((item) => [item.skillId, item]));
-      const enriched = (skillData || []).map((skill: any) => ({
+      const enriched = (skillData || []).map((skill: SupabaseRow) => ({
         ...skill,
-        questionCount: counts.get(skill.skill_id) || 0,
-        mastery: masteryBySkill.get(skill.skill_id),
+        skill_id: String(skill.skill_id ?? ""),
+        subject: String(skill.subject ?? ""),
+        name: String(skill.name ?? ""),
+        domain: typeof skill.domain === "string" ? skill.domain : null,
+        grade_level: typeof skill.grade_level === "number" ? skill.grade_level : null,
+        questionCount: counts.get(String(skill.skill_id ?? "")) || 0,
+        mastery: masteryBySkill.get(String(skill.skill_id ?? "")),
       }));
 
       if (active) {

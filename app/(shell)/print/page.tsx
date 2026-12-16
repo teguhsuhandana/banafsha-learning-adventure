@@ -1,5 +1,7 @@
 "use client";
 
+import type { QuestionRow, SupabaseRow } from "@/lib/supabase-row";
+
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { VerticalSum } from "@/components/kid/question-media";
@@ -9,7 +11,7 @@ import { dedupeByPrompt, isBeyondBook, isGoodQuestion, parseOptions, pickFresh }
 export default function PrintPage() {
   const [subject, setSubject] = useState("Matematika");
   const [count, setCount] = useState(10);
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<SupabaseRow[]>([]);
   const [loading, setLoading] = useState(false);
 
   const subjects = ["Matematika", "Bahasa Indonesia", "English", "IPAS", "Pendidikan Pancasila", "Seni & Budaya"];
@@ -19,7 +21,7 @@ export default function PrintPage() {
   const generateSheet = async () => {
     setLoading(true);
     // Ambil SEMUA soal mapel ini, buang yang rusak/kembar/butuh gambar atau suara, lalu pilih beragam.
-    const all: any[] = [];
+    const all: QuestionRow[] = [];
     for (let from = 0; from < 20000; from += 1000) {
       const { data, error } = await supabase.from("questions").select("*").eq("subject", subject).range(from, from + 999);
       if (error || !data) break;

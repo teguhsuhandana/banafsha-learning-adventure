@@ -12,7 +12,7 @@ const subjects = [
 
 export function BanafshaLandingPage() {
   return (
-    <main className="min-h-svh overflow-hidden bg-[#f7f8ff] text-slate-900">
+    <main className="min-h-svh overflow-hidden bg-background text-foreground">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/landing" className="flex items-center gap-3 font-black tracking-tight">
           <span className="grid size-11 place-items-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg">✦</span>
@@ -58,7 +58,7 @@ export function BanafshaLandingPage() {
         <div className="mx-auto max-w-7xl">
           <div className="mx-auto max-w-2xl text-center"><p className="text-xs font-black uppercase tracking-[.2em] text-indigo-600">Ruang belajar</p><h2 className="mt-3 text-3xl font-black sm:text-4xl">Banyak hal seru untuk dijelajahi</h2><p className="mt-4 leading-7 text-slate-600">Materi disusun bertahap, dengan jalur penguatan dan pengayaan sesuai kesiapan anak.</p></div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {subjects.map(([name, description, tone], index) => <article key={name} className="rounded-3xl border border-slate-100 bg-[#fbfbff] p-6 transition hover:-translate-y-1 hover:shadow-lg"><span className={`grid size-12 place-items-center rounded-2xl ${tone}`}>{[<BookOpen key="b"/>,<Lightbulb key="l"/>,<Compass key="c"/>,<Heart key="h"/>,<ShieldCheck key="s"/>,<Star key="t"/>][index]}</span><h3 className="mt-4 text-lg font-extrabold">{name}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{description}</p></article>)}
+            {subjects.map(([name, description, tone], index) => <article key={name} className="rounded-3xl border border-slate-100 bg-card p-6 transition hover:-translate-y-1 hover:shadow-lg"><span className={`grid size-12 place-items-center rounded-2xl ${tone}`}>{[<BookOpen key="b"/>,<Lightbulb key="l"/>,<Compass key="c"/>,<Heart key="h"/>,<ShieldCheck key="s"/>,<Star key="t"/>][index]}</span><h3 className="mt-4 text-lg font-extrabold">{name}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{description}</p></article>)}
           </div>
         </div>
       </section>

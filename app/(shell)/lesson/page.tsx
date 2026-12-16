@@ -10,11 +10,36 @@ import { SCOPES } from "@/lib/assessment-prompt";
 import { curriculumBandLabel, curriculumPathForSkill } from "@/lib/curriculum";
 
 type SkillInfo = { skill_id: string; subject: string; name: string; grade_level: number | null };
+type ApprovedMaterial = {
+  id: string; title: string; original_filename: string; summary: string | null;
+  extracted_text: string | null; outline: unknown; learning_objectives: unknown;
+  key_concepts: unknown; definitions: unknown; examples: unknown;
+};
 type CurriculumUnit = {
   id: string; unit_title: string; content_summary: string | null;
   learning_objectives: unknown; key_concepts: unknown; teaching_sequence: unknown;
   worked_examples: unknown; practice_types: unknown; home_activities: unknown;
 };
+
+function materialList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((entry) => {
+    if (typeof entry === "string" || typeof entry === "number") return String(entry);
+    if (!entry || typeof entry !== "object") return "";
+    const item = entry as Record<string, unknown>;
+    return [item.heading, item.term, item.title, item.name, item.meaning, item.description, item.summary, item.example, item.text]
+      .filter((part) => typeof part === "string" && part.trim()).join(" — ");
+  }).filter(Boolean);
+}
+
+function curriculumItemText(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (!value || typeof value !== "object") return "";
+  const item = value as Record<string, unknown>;
+  return [item.phase, item.teacher_action, item.child_action, item.problem, item.solution, item.explanation, item.title, item.description]
+    .filter((part) => typeof part === "string" && part.trim())
+    .join(" — ");
+}
 
 const SUBJECT_GUIDES: Record<string, { intro: string; activity: string }> = {
   "Matematika": {
@@ -103,6 +128,7 @@ function LessonContent() {
   const studentId = params.get("studentId") || "";
   const [skill, setSkill] = useState<SkillInfo | null>(null);
   const [curriculumUnit, setCurriculumUnit] = useState<CurriculumUnit | null>(null);
+  const [sourceMaterials, setSourceMaterials] = useState<ApprovedMaterial[]>([]);
   const [errorText, setErrorText] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -123,6 +149,19 @@ function LessonContent() {
         setErrorText("Materi keterampilan belum ditemukan. Silakan kembali ke katalog.");
       } else {
         setSkill(data as SkillInfo);
+        const exactMaterials = await supabase.from("material_sources")
+          .select("id, title, original_filename, summary, extracted_text, outline, learning_objectives, key_concepts, definitions, examples")
+          .eq("subject", data.subject).eq("skill_id", skillId).eq("extraction_status", "approved")
+          .order("created_at", { ascending: false }).limit(10);
+        let approvedMaterials = exactMaterials.data ?? [];
+        if (approvedMaterials.length === 0) {
+          const subjectMaterials = await supabase.from("material_sources")
+            .select("id, title, original_filename, summary, extracted_text, outline, learning_objectives, key_concepts, definitions, examples")
+            .eq("subject", data.subject).is("skill_id", null).eq("extraction_status", "approved")
+            .order("created_at", { ascending: false }).limit(5);
+          approvedMaterials = subjectMaterials.data ?? [];
+        }
+        if (active) setSourceMaterials(approvedMaterials as ApprovedMaterial[]);
         const unitQuery = await supabase.from("curriculum_unit_content")
           .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types, home_activities")
           .eq("primary_skill_id", skillId).eq("content_status", "ready").limit(1).maybeSingle();
@@ -147,12 +186,12 @@ function LessonContent() {
   }, [skillId]);
   const guide = skill ? SUBJECT_GUIDES[skill.subject] : null;
   const unitExamples = Array.isArray(curriculumUnit?.worked_examples) ? curriculumUnit.worked_examples : [];
-  const example = EXAMPLES[skillId] || (unitExamples.length > 0 ? String(unitExamples[0]) : "Ceritakan satu contoh dari rumah atau sekolah yang berhubungan dengan keterampilan ini.");
-  const unitObjectives = Array.isArray(curriculumUnit?.learning_objectives) ? curriculumUnit.learning_objectives.map(String) : [];
-  const keyConcepts = Array.isArray(curriculumUnit?.key_concepts) ? curriculumUnit.key_concepts.map(String) : [];
-  const teachingSteps = Array.isArray(curriculumUnit?.teaching_sequence) ? curriculumUnit.teaching_sequence.map(String) : [];
-  const unitActivities = Array.isArray(curriculumUnit?.home_activities) ? curriculumUnit.home_activities.map(String) : [];
-  const unitPracticeTypes = Array.isArray(curriculumUnit?.practice_types) ? curriculumUnit.practice_types.map(String) : [];
+  const example = EXAMPLES[skillId] || (unitExamples.length > 0 ? curriculumItemText(unitExamples[0]) : "Ceritakan satu contoh dari rumah atau sekolah yang berhubungan dengan keterampilan ini.");
+  const unitObjectives = Array.isArray(curriculumUnit?.learning_objectives) ? curriculumUnit.learning_objectives.map(curriculumItemText).filter(Boolean) : [];
+  const keyConcepts = Array.isArray(curriculumUnit?.key_concepts) ? curriculumUnit.key_concepts.map(curriculumItemText).filter(Boolean) : [];
+  const teachingSteps = Array.isArray(curriculumUnit?.teaching_sequence) ? curriculumUnit.teaching_sequence.map(curriculumItemText).filter(Boolean) : [];
+  const unitActivities = Array.isArray(curriculumUnit?.home_activities) ? curriculumUnit.home_activities.map(curriculumItemText).filter(Boolean) : [];
+  const unitPracticeTypes = Array.isArray(curriculumUnit?.practice_types) ? curriculumUnit.practice_types.map(curriculumItemText).filter(Boolean) : [];
   const performanceOnly = ["ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"].includes(skillId);
   const path = curriculumPathForSkill(skillId);
   const quizParams = new URLSearchParams({
@@ -212,6 +251,35 @@ function LessonContent() {
           </ul>
         )}
       </section>
+
+      {sourceMaterials.length > 0 && (
+        <section className="rounded-3xl border border-sky-200 bg-sky-50/60 p-5 sm:p-7">
+          <div className="flex items-center gap-2"><BookOpen className="size-5 text-sky-700" /><h2 className="text-xl font-black text-sky-950">Bahan bacaan dari dokumen yang diunggah</h2></div>
+          <p className="mt-1 text-sm text-sky-900">Materi berikut berasal dari dokumen yang sudah diperiksa dan disetujui. Baca ringkasannya, pelajari bagian-bagiannya, lalu buka teks sumber lengkap bila diperlukan.</p>
+          <div className="mt-4 space-y-4">
+            {sourceMaterials.map((material) => {
+              const objectives = materialList(material.learning_objectives);
+              const concepts = materialList(material.key_concepts);
+              const definitions = materialList(material.definitions);
+              const examples = materialList(material.examples);
+              const outline = Array.isArray(material.outline) ? material.outline as Array<Record<string, unknown>> : [];
+              return (
+                <article key={material.id} className="rounded-2xl border border-sky-200 bg-background p-4">
+                  <h3 className="font-bold">{material.title || material.original_filename}</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">{material.original_filename}</p>
+                  {material.summary && <p className="mt-3 whitespace-pre-line text-sm leading-7">{material.summary}</p>}
+                  {outline.length > 0 && <div className="mt-3"><h4 className="text-sm font-bold">Peta bab dan submateri</h4><ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">{outline.map((part, index) => <li key={index}><span className="font-semibold">{String(part.heading ?? "Bagian")}</span>{part.page_reference ? <span className="text-muted-foreground"> · {String(part.page_reference)}</span> : null}{part.summary ? <p className="mt-1 leading-6 text-muted-foreground">{String(part.summary)}</p> : null}</li>)}</ol></div>}
+                  {objectives.length > 0 && <div className="mt-3"><h4 className="text-sm font-bold">Tujuan belajar</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{objectives.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {concepts.length > 0 && <div className="mt-3"><h4 className="text-sm font-bold">Konsep penting</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{concepts.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {definitions.length > 0 && <div className="mt-3"><h4 className="text-sm font-bold">Istilah dan definisi</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{definitions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {examples.length > 0 && <div className="mt-3"><h4 className="text-sm font-bold">Contoh dari sumber</h4><ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{examples.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
+                  {material.extracted_text && <details className="mt-4 rounded-xl bg-muted p-3"><summary className="cursor-pointer text-sm font-bold">Buka teks lengkap dokumen ({material.extracted_text.length.toLocaleString("id-ID")} karakter)</summary><pre className="mt-3 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words text-xs leading-6">{material.extracted_text}</pre></details>}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-2">
         <article className="rounded-3xl border border-amber-200 bg-amber-50 p-5">
