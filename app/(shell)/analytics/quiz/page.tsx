@@ -89,6 +89,25 @@ function QuizContent() {
         setLoading(false);
         return;
       }
+      // Reset all session-scoped state when the selected subject/skill/student changes.
+      attemptIdRef.current = null;
+      questionResultIdsRef.current = null;
+      responseIdsRef.current = null;
+      mistakeIdsRef.current = null;
+      attemptSavedRef.current = false;
+      resultsSavedRef.current = false;
+      responsesSavedRef.current = false;
+      mistakesSavedRef.current = false;
+      saveInFlightRef.current = false;
+      setSaveStatus("idle");
+      setSaveError("");
+      setAnswerSaveError("");
+      setHistory([]);
+      setScore(0);
+      setTotalDikerjakan(0);
+      setCurrentIndex(0);
+      setSelectedAnswer(null);
+      setIsFinished(false);
       if (skillFilter && !isSkillAllowedForPath(skillFilter, level)) {
         setLoadError("Keterampilan ini berada di jalur berbeda. Silakan pilih jalur yang sesuai di menu belajar.");
         setQuestions([]);
