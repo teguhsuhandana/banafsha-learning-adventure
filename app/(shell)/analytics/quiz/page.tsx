@@ -346,26 +346,6 @@ function QuizContent() {
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
       startedAtRef.current = Date.now();
-      const newAttemptId = crypto.randomUUID();
-      const { error: attemptCreateError } = await supabase.from("quiz_attempts").insert({
-        id: newAttemptId,
-        parent_id: activeStudent.parent_id,
-        student_id: activeStudent.id,
-        student_name: studentName,
-        subject: subjectFilter,
-        total_questions: prepared.length,
-        correct_count: 0,
-        score_pct: 0,
-        duration_sec: 0,
-      });
-      if (attemptCreateError) {
-        setLoadError("Sesi latihan tidak dapat disiapkan dengan aman: " + attemptCreateError.message);
-        setQuestions([]);
-        setLoading(false);
-        return;
-      }
-      attemptIdRef.current = newAttemptId;
-      attemptSavedRef.current = true;
       setQuestions(prepared);
       setLoading(false);
     }
@@ -493,6 +473,26 @@ function QuizContent() {
 
   async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
+    if (!attemptIdRef.current) {
+      const newAttemptId = crypto.randomUUID();
+      const { error: attemptCreateError } = await supabase.from("quiz_attempts").insert({
+        id: newAttemptId,
+        parent_id: activeStudent!.parent_id,
+        student_id: activeStudent!.id,
+        student_name: studentName,
+        subject: subjectFilter,
+        total_questions: questions.length,
+        correct_count: 0,
+        score_pct: 0,
+        duration_sec: 0,
+      });
+      if (attemptCreateError) {
+        setAnswerSaveError("Sesi latihan belum dapat disimpan. Jawaban belum dicatat; silakan coba lagi. " + attemptCreateError.message);
+        return;
+      }
+      attemptIdRef.current = newAttemptId;
+      attemptSavedRef.current = true;
+    }
     setSelectedAnswer(option);
     setTotalDikerjakan((prev) => prev + 1);
     
