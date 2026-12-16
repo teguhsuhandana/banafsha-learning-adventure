@@ -69,9 +69,11 @@ function QuizContent() {
   const saveInFlightRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
   const questionResultIdsRef = useRef<string[] | null>(null);
+  const responseIdsRef = useRef<string[] | null>(null);
   const mistakeIdsRef = useRef<string[] | null>(null);
   const attemptSavedRef = useRef(false);
   const resultsSavedRef = useRef(false);
+  const responsesSavedRef = useRef(false);
   const mistakesSavedRef = useRef(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
@@ -344,6 +346,26 @@ function QuizContent() {
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
       startedAtRef.current = Date.now();
+      const newAttemptId = crypto.randomUUID();
+      const { error: attemptCreateError } = await supabase.from("quiz_attempts").insert({
+        id: newAttemptId,
+        parent_id: activeStudent.parent_id,
+        student_id: activeStudent.id,
+        student_name: studentName,
+        subject: subjectFilter,
+        total_questions: prepared.length,
+        correct_count: 0,
+        score_pct: 0,
+        duration_sec: 0,
+      });
+      if (attemptCreateError) {
+        setLoadError("Sesi latihan tidak dapat disiapkan dengan aman: " + attemptCreateError.message);
+        setQuestions([]);
+        setLoading(false);
+        return;
+      }
+      attemptIdRef.current = newAttemptId;
+      attemptSavedRef.current = true;
       setQuestions(prepared);
       setLoading(false);
     }
@@ -359,27 +381,22 @@ function QuizContent() {
       setSaveError("");
       try {
         const total = totalDikerjakan || questions.length;
-        if (!attemptSavedRef.current) {
-          attemptIdRef.current ||= crypto.randomUUID();
-          const { error } = await supabase.from("quiz_attempts").upsert({
-            id: attemptIdRef.current,
-            parent_id: activeStudent!.parent_id,
-            student_id: activeStudent!.id,
-            student_name: studentName,
-            subject: subjectFilter,
-            total_questions: total,
-            correct_count: score,
-            score_pct: Math.round((score / total) * 100) || 0,
-            duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
-          }, { onConflict: "id", ignoreDuplicates: true });
-          if (error) throw new Error("Gagal menyimpan sesi latihan: " + error.message);
-          attemptSavedRef.current = true;
+        if (!attemptIdRef.current || !attemptSavedRef.current) {
+          throw new Error("Identitas sesi latihan tidak tersedia. Silakan mulai ulang latihan.");
         }
+        const { error: attemptUpdateError } = await supabase.from("quiz_attempts").update({
+          total_questions: total,
+          correct_count: score,
+          score_pct: Math.round((score / total) * 100) || 0,
+          duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
+        }).eq("id", attemptIdRef.current);
+        if (attemptUpdateError) throw new Error("Gagal memperbarui sesi latihan: " + attemptUpdateError.message);
         if (!resultsSavedRef.current && history.length > 0) {
           questionResultIdsRef.current ||= history.map((h) => h.resultId || crypto.randomUUID());
           const { error } = await supabase.from("question_results").upsert(
             history.map((h, index) => ({
               id: questionResultIdsRef.current![index],
+              attempt_id: attemptIdRef.current,
               parent_id: activeStudent!.parent_id,
               student_id: activeStudent!.id,
               student_name: studentName,
@@ -387,6 +404,8 @@ function QuizContent() {
               skill_id: h.skillId,
               question_id: h.questionId,
               is_correct: h.isCorrect,
+              selected_answer: h.userAnswer ?? null,
+              correct_answer: h.correctAnswer ?? null,
               curriculum_unit_id: h.curriculumUnitId,
               difficulty: h.difficulty,
               cognitive_level: h.cognitiveLevel,
@@ -396,6 +415,36 @@ function QuizContent() {
           );
           if (error) throw new Error("Gagal menyimpan rincian jawaban: " + error.message);
           resultsSavedRef.current = true;
+        }
+        if (!responsesSavedRef.current && history.length > 0) {
+          responseIdsRef.current ||= history.map(() => crypto.randomUUID());
+          const questionIds = [...new Set(history.map((h) => String(h.questionId || "")).filter(Boolean))];
+          const { data: knownQuestions, error: knownQuestionsError } = questionIds.length
+            ? await supabase.from("questions").select("id").in("id", questionIds)
+            : { data: [], error: null };
+          if (knownQuestionsError) throw new Error("Gagal memeriksa referensi soal: " + knownQuestionsError.message);
+          const knownQuestionIds = new Set((knownQuestions || []).map((q) => String(q.id)));
+          const { error: responseError } = await supabase.from("question_attempt_responses").upsert(
+            history.map((h, index) => ({
+              id: responseIdsRef.current![index],
+              attempt_id: attemptIdRef.current,
+              parent_id: activeStudent!.parent_id,
+              student_id: activeStudent!.id,
+              question_id: knownQuestionIds.has(String(h.questionId || "")) ? h.questionId : null,
+              question_prompt: String(h.prompt || ""),
+              subject: subjectFilter,
+              skill_id: h.skillId ?? null,
+              curriculum_unit_id: h.curriculumUnitId ?? null,
+              selected_answer: h.userAnswer ?? null,
+              correct_answer: String(h.correctAnswer ?? ""),
+              is_correct: Boolean(h.isCorrect),
+              cognitive_level: h.cognitiveLevel ?? null,
+              response_order: index + 1,
+            })),
+            { onConflict: "id" },
+          );
+          if (responseError) throw new Error("Gagal menyimpan jawaban per sesi: " + responseError.message);
+          responsesSavedRef.current = true;
         }
         const wrongAnswers = history.filter((h) => !h.isCorrect);
         if (!mistakesSavedRef.current && wrongAnswers.length > 0) {
@@ -472,6 +521,7 @@ function QuizContent() {
     setHistory([...history, answeredResult]);
     const answerSave = await supabase.from("question_results").insert({
       id: answeredResult.resultId,
+      attempt_id: attemptIdRef.current,
       parent_id: activeStudent!.parent_id,
       student_id: activeStudent!.id,
       student_name: studentName,
@@ -479,6 +529,8 @@ function QuizContent() {
       skill_id: answeredResult.skillId,
       question_id: answeredResult.questionId,
       is_correct: answeredResult.isCorrect,
+      selected_answer: answeredResult.userAnswer,
+      correct_answer: answeredResult.correctAnswer,
       curriculum_unit_id: answeredResult.curriculumUnitId,
       difficulty: answeredResult.difficulty,
       cognitive_level: answeredResult.cognitiveLevel,
