@@ -8,8 +8,7 @@ alter table public.question_attempt_responses
 alter table public.question_attempt_responses
   add column if not exists question_prompt text;
 
-create index if not exists question_results_attempt_id_idx
-  on public.question_results (attempt_id);
+-- question_results(attempt_id) already has idx_question_results_attempt.
 
 create index if not exists question_attempt_responses_attempt_order_idx
   on public.question_attempt_responses (attempt_id, response_order);
