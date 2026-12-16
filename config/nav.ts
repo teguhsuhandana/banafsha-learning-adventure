@@ -11,7 +11,6 @@ import {
   GraduationCapIcon,
 } from "lucide-react"
 
-import { BRAND } from "@/config/brand"
 import type { NavGroup, NavLink } from "@/kit/shell/types"
 
 export const NAV: NavGroup[] = [

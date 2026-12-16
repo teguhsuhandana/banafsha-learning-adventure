@@ -1,5 +1,7 @@
 "use client";
 
+import type { SupabaseRow } from "@/lib/supabase-row";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { BookOpen, Loader2, Sparkles } from "lucide-react";
@@ -53,17 +55,9 @@ export default function SkillsPage() {
         setStudentId(child.id);
       }
 
-      const [{ data: skillData, error: skillError }, { data: resultData, error: resultError }] = await Promise.all([
-        supabase.from("skills")
-          .select("skill_id, subject, name, domain, grade_level")
-          .order("subject")
-          .order("skill_id"),
-        supabase.from("question_results")
-          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
-          .eq("student_id", child.id)
-          .order("created_at", { ascending: false })
-          .limit(5000),
-      ]);
+      const { data: skillData, error: skillError } = await supabase.from("skills")
+        .select("skill_id, subject, name, domain, grade_level")
+        .order("subject").order("skill_id");
 
       if (!active) return;
       if (skillError) {
@@ -71,12 +65,24 @@ export default function SkillsPage() {
         setLoading(false);
         return;
       }
+      const allResults: ResultRow[] = [];
+      let resultError: { message: string } | null = null;
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error } = await supabase.from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .eq("student_id", child.id)
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (error) { resultError = error; break; }
+        allResults.push(...((batch || []) as ResultRow[]));
+        if (!batch || batch.length < 1000) break;
+      }
 
       const questionRows: { skill_id: string | null }[] = [];
       for (let from = 0; from < 50000; from += 1000) {
         const { data: batch, error: questionError } = await supabase
           .from("questions")
           .select("skill_id")
+          .eq("quality_status", "reviewed_pass")
           .range(from, from + 999);
         if (questionError || !batch) break;
         questionRows.push(...batch);
@@ -87,12 +93,17 @@ export default function SkillsPage() {
       questionRows.forEach((row) => {
         if (row.skill_id) counts.set(row.skill_id, (counts.get(row.skill_id) || 0) + 1);
       });
-      const masteryRows = resultError ? [] : (resultData || []) as ResultRow[];
+      const masteryRows = resultError ? [] : allResults;
       const masteryBySkill = new Map(computeMastery(masteryRows).map((item) => [item.skillId, item]));
-      const enriched = (skillData || []).map((skill: any) => ({
+      const enriched = (skillData || []).map((skill: SupabaseRow) => ({
         ...skill,
-        questionCount: counts.get(skill.skill_id) || 0,
-        mastery: masteryBySkill.get(skill.skill_id),
+        skill_id: String(skill.skill_id ?? ""),
+        subject: String(skill.subject ?? ""),
+        name: String(skill.name ?? ""),
+        domain: typeof skill.domain === "string" ? skill.domain : null,
+        grade_level: typeof skill.grade_level === "number" ? skill.grade_level : null,
+        questionCount: counts.get(String(skill.skill_id ?? "")) || 0,
+        mastery: masteryBySkill.get(String(skill.skill_id ?? "")),
       }));
 
       if (active) {

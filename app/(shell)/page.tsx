@@ -1,5 +1,7 @@
 "use client";
 
+import type { SupabaseRow } from "@/lib/supabase-row";
+
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { BookOpen, Compass, Printer, Sparkles, Swords, Trophy, Zap, Star, NotebookPen } from "lucide-react";
@@ -103,7 +105,7 @@ export default function DashboardPage() {
         setAllAttempts(list);
         setRecent(list.slice(0, 8).reverse());
         setSkillNames(
-          Object.fromEntries((skills.data || []).map((item: any) => [item.skill_id, item.name])),
+          Object.fromEntries((skills.data || []).map((item: SupabaseRow) => [item.skill_id, item.name])),
         );
         if (!resultRows.error) setResults((resultRows.data || []) as ResultRow[]);
       } catch (error) {

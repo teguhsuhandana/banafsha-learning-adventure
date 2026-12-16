@@ -1,5 +1,7 @@
 "use client";
 
+import type { QuestionRow, SupabaseRow } from "@/lib/supabase-row";
+
 import { useEffect, useState, Suspense, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -32,10 +34,12 @@ function QuizContent() {
   const requestedStudentId = searchParams.get("studentId");
   const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
   const [studentName, setStudentName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
 
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<QuestionRow[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -59,17 +63,17 @@ function QuizContent() {
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
   const [isFinished, setIsFinished] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<SupabaseRow[]>([]);
   
-  const startedAtRef = useRef(Date.now());
+  const startedAtRef = useRef(0);
   const saveInFlightRef = useRef(false);
   const attemptIdRef = useRef<string | null>(null);
   const questionResultIdsRef = useRef<string[] | null>(null);
+  const responseIdsRef = useRef<string[] | null>(null);
   const mistakeIdsRef = useRef<string[] | null>(null);
   const attemptSavedRef = useRef(false);
   const resultsSavedRef = useRef(false);
+  const responsesSavedRef = useRef(false);
   const mistakesSavedRef = useRef(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState("");
@@ -85,14 +89,47 @@ function QuizContent() {
         setLoading(false);
         return;
       }
+      // Reset all session-scoped state when the selected subject/skill/student changes.
+      attemptIdRef.current = null;
+      questionResultIdsRef.current = null;
+      responseIdsRef.current = null;
+      mistakeIdsRef.current = null;
+      attemptSavedRef.current = false;
+      resultsSavedRef.current = false;
+      responsesSavedRef.current = false;
+      mistakesSavedRef.current = false;
+      saveInFlightRef.current = false;
+      setSaveStatus("idle");
+      setSaveError("");
+      setAnswerSaveError("");
+      setHistory([]);
+      setScore(0);
+      setTotalDikerjakan(0);
+      setCurrentIndex(0);
+      setSelectedAnswer(null);
+      setIsFinished(false);
       if (skillFilter && !isSkillAllowedForPath(skillFilter, level)) {
         setLoadError("Keterampilan ini berada di jalur berbeda. Silakan pilih jalur yang sesuai di menu belajar.");
         setQuestions([]);
         setLoading(false);
         return;
       }
+
+      if (skillFilter) {
+        const { data: selectedSkill, error: selectedSkillError } = await supabase
+          .from("skills")
+          .select("subject")
+          .eq("skill_id", skillFilter)
+          .maybeSingle();
+        if (selectedSkillError || !selectedSkill || selectedSkill.subject !== subjectFilter) {
+          setLoadError("Mapel dan keterampilan tidak cocok. Pilih keterampilan dari mapel yang benar.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+      }
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
-      const all: any[] = [];
+      const all: QuestionRow[] = [];
       for (let from = 0; from < 20000; from += 1000) {
         const { data, error } = await supabase
           .from("questions")
@@ -101,17 +138,26 @@ function QuizContent() {
           .order("id", { ascending: true })
           .range(from, from + 999);
         if (error || !data) break;
-        all.push(...(skillFilter ? data.filter((q: any) => q.skill_id === skillFilter) : data));
+        all.push(...(skillFilter ? data.filter((q: SupabaseRow) => q.skill_id === skillFilter) : data));
         if (data.length < 1000) break;
       }
 
       // Hanya soal yang lolos pemeriksaan mutu boleh dimainkan. Soal rusak tidak menjadi fallback.
-      let pool = dedupeByPrompt(all.filter(isGoodQuestion)).filter((q) => isQuestionAllowedForPath(q, level));
+      // Only independently reviewed bank items are eligible as stored questions.
+      // Questions generated in this request are added separately after their own validation.
+      let pool = dedupeByPrompt(all.filter((q) => q.quality_status === "reviewed_pass" && isGoodQuestion(q))).filter((q) => isQuestionAllowedForPath(q, level));
 
       // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
       if (skillFilter && pool.length < limitCount) {
         const info = MATERI[skillFilter];
+        const { data: curriculumUnit } = await supabase
+          .from("curriculum_unit_content")
+          .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
+          .eq("subject", subjectFilter)
+          .contains("skill_ids", [skillFilter])
+          .limit(1)
+          .maybeSingle();
         const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
         if (kinds.length > 0) {
           const existing = new Set(all.map((q) => questionKey(q)));
@@ -125,6 +171,7 @@ function QuizContent() {
               answer: q.answer,
               audio: q.audio,
               visual: q.visual,
+              explain: q.explain,
             })
           );
           if (generated.length > 0) {
@@ -133,12 +180,17 @@ function QuizContent() {
               id: "AUTO-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
               skill_id: skillFilter,
               subject: subjectFilter,
+              curriculum_unit_id: curriculumUnit?.id ?? null,
+              curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
               q_type: "MCQ",
               difficulty: q.difficulty,
               prompt: q.prompt,
               options_json: q.options,
               answer: q.answer,
               explain: q.explain,
+              assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
+              cognitive_level: q.difficulty === "Mudah" ? "Remember/Understand" : q.difficulty === "HOTS" ? "Analyze" : "Apply",
+              quality_status: "legacy_mapped_pending_review",
               ...(q.audio ? { audio: q.audio } : {}),
               ...(q.visual ? { visual: q.visual } : {}),
             }));
@@ -155,9 +207,24 @@ function QuizContent() {
         // Keterampilan yang tidak punya pola deterministik memakai generator AI dengan batas materi katalog.
         if (pool.length < limitCount) {
           const skill = (await supabase.from("skills").select("name, grade_level").eq("skill_id", skillFilter).maybeSingle()).data;
-          const infoScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
+          // Prefer the maintained prompt map, but fall back to the actual curriculum unit
+          // so newly added skills do not become dead ends just because a static map is older.
+          const mappedScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
+          const dynamicScopeText = curriculumUnit ? [
+            curriculumUnit.content_summary,
+            JSON.stringify(curriculumUnit.learning_objectives ?? []),
+            JSON.stringify(curriculumUnit.key_concepts ?? []),
+            JSON.stringify(curriculumUnit.teaching_sequence ?? []),
+            JSON.stringify(curriculumUnit.worked_examples ?? []),
+            JSON.stringify(curriculumUnit.practice_types ?? []),
+          ].filter(Boolean).join("\n") : "";
+          const infoScopes = mappedScopes.length > 0
+            ? mappedScopes
+            : curriculumUnit && dynamicScopeText.trim()
+              ? [{ id: curriculumUnit.id, subject: subjectFilter, label: curriculumUnit.unit_title, text: dynamicScopeText }]
+              : [];
           if (!skill || infoScopes.length === 0) {
-            setLoadError("Keterampilan ini belum memiliki cakupan materi yang bisa dipakai untuk membuat soal.");
+            setLoadError("Keterampilan ini belum terhubung ke materi pembelajaran yang dapat digunakan untuk membuat soal. Periksa pemetaan katalog materi.");
           } else {
             try {
               const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -166,7 +233,10 @@ function QuizContent() {
               const prompt = buildGenerationPrompt({
                 subject: subjectFilter,
                 scopes: infoScopes,
-                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ".",
+                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ". " +
+                  (subjectFilter === "English"
+                    ? "Seluruh pertanyaan, pilihan, jawaban, dan penjelasan wajib menggunakan bahasa Inggris yang sederhana dan sesuai usia."
+                    : "Seluruh pertanyaan, pilihan jawaban, kunci, dan penjelasan wajib menggunakan bahasa Indonesia. Dilarang membuat soal berkalimat bahasa Inggris untuk mapel ini; istilah asing hanya boleh dipakai jika benar-benar diperlukan dan diberi padanan bahasa Indonesia."),
                 difficulty: "Campuran",
                 count: countNeeded,
                 avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).slice(-100).join("\n").slice(0, 6000),
@@ -185,27 +255,32 @@ function QuizContent() {
               const match = String(responseData.text || "").match(/\[[\s\S]*\]/);
               if (!match) throw new Error("Format soal dari AI tidak valid.");
               const aiRows = JSON.parse(match[0]);
-              const maxNumber = infoScopes.map((scope) => scope.maxNumber).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
-              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: any) => {
+              const maxNumber = infoScopes.map((scope) => ("maxNumber" in scope ? scope.maxNumber : undefined)).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
+              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: SupabaseRow) => {
                 if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
                 if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
-                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || "") };
+                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || ""), explain: String(q.explanation || "") };
                 if (!isGoodQuestion(candidate)) return false;
                 if (subjectFilter === "Matematika" && checkMath(candidate.prompt, candidate.answer, maxNumber) !== "ok") return false;
                 return true;
               }).slice(0, countNeeded);
               if (accepted.length === 0) throw new Error("AI belum menghasilkan soal yang lolos pemeriksaan mutu untuk keterampilan ini.");
               const stamp = Date.now();
-              const payload = accepted.map((q: any, index: number) => ({
+              const payload = accepted.map((q: SupabaseRow, index: number) => ({
                 id: "AI-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
                 skill_id: skillFilter,
                 subject: subjectFilter,
+                curriculum_unit_id: curriculumUnit?.id ?? null,
+                curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
                 q_type: "MCQ",
                 difficulty: mapDifficulty(q.difficulty, "Campuran"),
                 prompt: q.prompt,
                 options_json: q.options.map((option: unknown) => String(option)),
                 answer: String(q.answer),
                 explain: String(q.explanation || "Mari kita periksa kembali langkah-langkahnya."),
+                assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
+                cognitive_level: mapDifficulty(q.difficulty, "Campuran") === "Mudah" ? "Remember/Understand" : mapDifficulty(q.difficulty, "Campuran") === "HOTS" ? "Analyze" : "Apply",
+                quality_status: "legacy_mapped_pending_review",
               }));
               const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
               if (insertError) throw new Error("Soal AI gagal disimpan: " + insertError.message);
@@ -289,6 +364,7 @@ function QuizContent() {
         const opts = parseOptions(q.options_json);
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
+      startedAtRef.current = Date.now();
       setQuestions(prepared);
       setLoading(false);
     }
@@ -304,27 +380,22 @@ function QuizContent() {
       setSaveError("");
       try {
         const total = totalDikerjakan || questions.length;
-        if (!attemptSavedRef.current) {
-          attemptIdRef.current ||= crypto.randomUUID();
-          const { error } = await supabase.from("quiz_attempts").upsert({
-            id: attemptIdRef.current,
-            parent_id: activeStudent!.parent_id,
-            student_id: activeStudent!.id,
-            student_name: studentName,
-            subject: subjectFilter,
-            total_questions: total,
-            correct_count: score,
-            score_pct: Math.round((score / total) * 100) || 0,
-            duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
-          }, { onConflict: "id", ignoreDuplicates: true });
-          if (error) throw new Error("Gagal menyimpan sesi latihan: " + error.message);
-          attemptSavedRef.current = true;
+        if (!attemptIdRef.current || !attemptSavedRef.current) {
+          throw new Error("Identitas sesi latihan tidak tersedia. Silakan mulai ulang latihan.");
         }
+        const { error: attemptUpdateError } = await supabase.from("quiz_attempts").update({
+          total_questions: total,
+          correct_count: score,
+          score_pct: Math.round((score / total) * 100) || 0,
+          duration_sec: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
+        }).eq("id", attemptIdRef.current);
+        if (attemptUpdateError) throw new Error("Gagal memperbarui sesi latihan: " + attemptUpdateError.message);
         if (!resultsSavedRef.current && history.length > 0) {
           questionResultIdsRef.current ||= history.map((h) => h.resultId || crypto.randomUUID());
           const { error } = await supabase.from("question_results").upsert(
             history.map((h, index) => ({
               id: questionResultIdsRef.current![index],
+              attempt_id: attemptIdRef.current,
               parent_id: activeStudent!.parent_id,
               student_id: activeStudent!.id,
               student_name: studentName,
@@ -332,11 +403,47 @@ function QuizContent() {
               skill_id: h.skillId,
               question_id: h.questionId,
               is_correct: h.isCorrect,
+              selected_answer: h.userAnswer ?? null,
+              correct_answer: h.correctAnswer ?? null,
+              curriculum_unit_id: h.curriculumUnitId,
+              difficulty: h.difficulty,
+              cognitive_level: h.cognitiveLevel,
+              assessment_indicator: h.assessmentIndicator,
             })),
             { onConflict: "id", ignoreDuplicates: true },
           );
           if (error) throw new Error("Gagal menyimpan rincian jawaban: " + error.message);
           resultsSavedRef.current = true;
+        }
+        if (!responsesSavedRef.current && history.length > 0) {
+          responseIdsRef.current ||= history.map(() => crypto.randomUUID());
+          const questionIds = [...new Set(history.map((h) => String(h.questionId || "")).filter(Boolean))];
+          const { data: knownQuestions, error: knownQuestionsError } = questionIds.length
+            ? await supabase.from("questions").select("id").in("id", questionIds)
+            : { data: [], error: null };
+          if (knownQuestionsError) throw new Error("Gagal memeriksa referensi soal: " + knownQuestionsError.message);
+          const knownQuestionIds = new Set((knownQuestions || []).map((q) => String(q.id)));
+          const { error: responseError } = await supabase.from("question_attempt_responses").upsert(
+            history.map((h, index) => ({
+              id: responseIdsRef.current![index],
+              attempt_id: attemptIdRef.current,
+              parent_id: activeStudent!.parent_id,
+              student_id: activeStudent!.id,
+              question_id: knownQuestionIds.has(String(h.questionId || "")) ? h.questionId : null,
+              question_prompt: String(h.prompt || ""),
+              subject: subjectFilter,
+              skill_id: h.skillId ?? null,
+              curriculum_unit_id: h.curriculumUnitId ?? null,
+              selected_answer: h.userAnswer ?? null,
+              correct_answer: String(h.correctAnswer ?? ""),
+              is_correct: Boolean(h.isCorrect),
+              cognitive_level: h.cognitiveLevel ?? null,
+              response_order: index + 1,
+            })),
+            { onConflict: "id" },
+          );
+          if (responseError) throw new Error("Gagal menyimpan jawaban per sesi: " + responseError.message);
+          responsesSavedRef.current = true;
         }
         const wrongAnswers = history.filter((h) => !h.isCorrect);
         if (!mistakesSavedRef.current && wrongAnswers.length > 0) {
@@ -366,7 +473,7 @@ function QuizContent() {
     }
     saveResult();
     return () => { cancelled = true; };
-  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent]);
+  }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent, saveStatus]);
 
   if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
   
@@ -385,6 +492,26 @@ function QuizContent() {
 
   async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
+    if (!attemptIdRef.current) {
+      const newAttemptId = crypto.randomUUID();
+      const { error: attemptCreateError } = await supabase.from("quiz_attempts").insert({
+        id: newAttemptId,
+        parent_id: activeStudent!.parent_id,
+        student_id: activeStudent!.id,
+        student_name: studentName,
+        subject: subjectFilter,
+        total_questions: questions.length,
+        correct_count: 0,
+        score_pct: 0,
+        duration_sec: 0,
+      });
+      if (attemptCreateError) {
+        setAnswerSaveError("Sesi latihan belum dapat disimpan. Jawaban belum dicatat; silakan coba lagi. " + attemptCreateError.message);
+        return;
+      }
+      attemptIdRef.current = newAttemptId;
+      attemptSavedRef.current = true;
+    }
     setSelectedAnswer(option);
     setTotalDikerjakan((prev) => prev + 1);
     
@@ -404,11 +531,16 @@ function QuizContent() {
       isCorrect: isCorrect,
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
-      explain: currentQ.explain || "Tidak ada penjelasan."
+      explain: currentQ.explain || "Tidak ada penjelasan.",
+      curriculumUnitId: currentQ.curriculum_unit_id ?? null,
+      difficulty: currentQ.difficulty ?? null,
+      cognitiveLevel: currentQ.cognitive_level ?? null,
+      assessmentIndicator: currentQ.assessment_indicator ?? null,
     };
     setHistory([...history, answeredResult]);
     const answerSave = await supabase.from("question_results").insert({
       id: answeredResult.resultId,
+      attempt_id: attemptIdRef.current,
       parent_id: activeStudent!.parent_id,
       student_id: activeStudent!.id,
       student_name: studentName,
@@ -416,6 +548,12 @@ function QuizContent() {
       skill_id: answeredResult.skillId,
       question_id: answeredResult.questionId,
       is_correct: answeredResult.isCorrect,
+      selected_answer: answeredResult.userAnswer,
+      correct_answer: answeredResult.correctAnswer,
+      curriculum_unit_id: answeredResult.curriculumUnitId,
+      difficulty: answeredResult.difficulty,
+      cognitive_level: answeredResult.cognitiveLevel,
+      assessment_indicator: answeredResult.assessmentIndicator,
     });
     setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
   }
@@ -480,7 +618,7 @@ function QuizContent() {
 
   const options: string[] = currentQ.options_json && currentQ.options_json.length > 0
     ? currentQ.options_json
-    : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"].sort(() => Math.random() - 0.5);
+    : [currentQ.answer, "Pilihan A", "Pilihan B", "Pilihan C"];
   const answered = selectedAnswer !== null;
   const isRight = selectedAnswer === currentQ.answer;
   const shortOptions = options.every((o) => String(o).length <= 14);

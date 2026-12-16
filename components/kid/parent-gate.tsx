@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable react-hooks/set-state-in-effect -- Hydrate the parent gate from browser storage after mount. */
+
 import { useEffect, useState } from "react";
 
 async function hashPin(pin: string): Promise<string> {
@@ -15,6 +17,7 @@ export function ParentGate({ children }: { children: React.ReactNode }) {
   const [pin2, setPin2] = useState("");
   const [error, setError] = useState("");
 
+  // Read persisted browser-only gate state after hydration.
   useEffect(() => {
     try {
       if (sessionStorage.getItem("banafsha-parent-ok") === "1") setMode("open");

@@ -12,6 +12,13 @@ describe("curriculum path guard", () => {
     expect(getCurriculumBand("MTH-13")).toBe("pengayaan");
     expect(getCurriculumBand("MTH-I01")).toBe("pengayaan");
     expect(getCurriculumBand("ENG-I03")).toBe("pengayaan");
+    // Canonical curriculum IDs must remain visible in the catalogue and usable by recommendations.
+    for (const id of ["MTH-NUM-02", "MTH-NUM-10", "MTH-ADD-03", "MTH-SUB-02", "MTH-FRA-01", "MTH-PAT-02", "MTH-GEO-04", "MTH-MEA-04", "MTH-DAT-03", "ENG-S1-U01-01", "ENG-S2-U10-02"]) {
+      expect(getCurriculumBand(id)).toBe("inti");
+    }
+    for (const id of ["ENG-PHO-01", "ENG-PHO-06", "ENG-CAM-S2-LIS", "ENG-CAM-S2-WRITE", "MTH-SG-P2-01", "MTH-SG-P2-05"]) {
+      expect(getCurriculumBand(id)).toBe("pengayaan");
+    }
   });
   it("normalizes old book links to the strict core path", () => {
     expect(normalizeCurriculumPath("buku")).toBe("inti");
@@ -32,6 +39,8 @@ describe("curriculum path guard", () => {
     expect(isSkillAllowedForPath("UNKNOWN-01", "pengayaan")).toBe(false);
     expect(isSkillAllowedForPath("UNKNOWN-01", "semua")).toBe(true);
     expect(curriculumPathForSkill("MTH-I02")).toBe("pengayaan");
+    expect(curriculumPathForSkill("ENG-S1-U01-01")).toBe("inti");
+    expect(curriculumPathForSkill("ENG-CAM-S2-LIS")).toBe("pengayaan");
     expect(curriculumPathForSkill("CUSTOM-123")).toBe("semua");
   });
 });

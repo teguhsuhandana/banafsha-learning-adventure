@@ -9,11 +9,15 @@ import { skillLabel } from "@/lib/skill-label";
 import { LEVEL_INFO, computeMastery, dayKey, percentOf, type ResultRow } from "@/lib/mastery";
 import { resolveActiveStudent } from "@/lib/active-student";
 
+type LearningEvidenceRow = { id: string; evidence_type: string; subject: string; title: string; description: string | null; score: number | null; confidence: string; observed_at: string };
+type SkillNameRow = { skill_id: string; name: string };
+
 type Attempt = { student_id: string; student_name: string; subject: string | null; total_questions: number; correct_count: number; score_pct: number; created_at: string };
 
 export default function ReportPage() {
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [results, setResults] = useState<ResultRow[]>([]);
+  const [evidence, setEvidence] = useState<LearningEvidenceRow[]>([]);
   const [skillNames, setSkillNames] = useState<Record<string, string>>({});
   const [student, setStudent] = useState("");
   const [students, setStudents] = useState<{ id: string; full_name: string; grade_level: number }[]>([]);
@@ -30,21 +34,32 @@ export default function ReportPage() {
       setStudents(profiles || []);
       const activeProfile = await resolveActiveStudent(supabase);
       if (activeProfile) setStudent(activeProfile.id);
-      const { data: a, error: attemptsError } = await supabase.from("quiz_attempts").select("*").order("created_at", { ascending: false }).limit(3000);
-      if (attemptsError) setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message);
-      setAttempts((a || []) as Attempt[]);
+      const allAttempts: Attempt[] = [];
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error: attemptsError } = await supabase.from("quiz_attempts").select("*")
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (attemptsError) { setLoadError("Riwayat sesi gagal dibaca: " + attemptsError.message); break; }
+        allAttempts.push(...((batch || []) as Attempt[]));
+        if (!batch || batch.length < 1000) break;
+      }
+      setAttempts(allAttempts);
       const { data: sk, error: skillsError } = await supabase.from("skills").select("skill_id, name");
       if (skillsError) setLoadError((old) => old || "Katalog keterampilan gagal dibaca: " + skillsError.message);
-      setSkillNames(Object.fromEntries((sk || []).map((k: any) => [k.skill_id, k.name])));
-      const res = await supabase
-        .from("question_results")
-        .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (res.error) {
-        setNoTable(true);
-        setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + res.error.message);
-      } else setResults((res.data || []) as ResultRow[]);
+      setSkillNames(Object.fromEntries((sk || []).map((k: SkillNameRow) => [k.skill_id, k.name])));
+      const allResults: ResultRow[] = [];
+      for (let from = 0; from < 100000; from += 1000) {
+        const { data: batch, error: resultError } = await supabase.from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .order("created_at", { ascending: false }).range(from, from + 999);
+        if (resultError) {
+          setNoTable(true);
+          setLoadError((old) => old || "Rincian jawaban gagal dibaca: " + resultError.message);
+          break;
+        }
+        allResults.push(...((batch || []) as ResultRow[]));
+        if (!batch || batch.length < 1000) break;
+      }
+      setResults(allResults);
       const nt = await supabase.from("learning_notes").select("student_id, student_name, note, created_at").order("created_at", { ascending: false }).limit(100);
       if (nt.error) setLoadError((old) => old || "Catatan orang tua gagal dibaca: " + nt.error.message);
       else setNotes((nt.data || []) as typeof notes);
@@ -59,6 +74,21 @@ export default function ReportPage() {
     load();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    async function loadEvidence() {
+      if (!student) { setEvidence([]); return; }
+      const { data, error } = await supabase.from("learning_evidence")
+        .select("id,evidence_type,subject,title,description,score,confidence,observed_at")
+        .eq("student_id", student).order("observed_at", { ascending: false }).limit(100);
+      if (!active) return;
+      if (!error) setEvidence(data || []);
+      else setLoadError((old) => old || "Portofolio belum dapat dimuat: " + error.message);
+    }
+    loadEvidence();
+    return () => { active = false; };
+  }, [student]);
+
   if (loading) return <div className="mt-10 p-8 text-center">Menyusun laporan...</div>;
 
   const selectedProfile = students.find((profile) => profile.id === student);
@@ -66,32 +96,40 @@ export default function ReportPage() {
   const myAttempts = attempts.filter((x) => x.student_id === student);
   const myResults = results.filter((x) => x.student_id === student);
 
-  const totalQ = myAttempts.reduce((n, x) => n + x.total_questions, 0);
-  const totalOk = myAttempts.reduce((n, x) => n + x.correct_count, 0);
+  // Per-question answer records are the source of truth for accuracy and mastery.
+  // Session summaries are shown separately and may differ if a session was interrupted.
+  const totalQ = myResults.length;
+  const totalOk = myResults.filter((x) => x.is_correct).length;
   const masteries = computeMastery(myResults);
   const weak = masteries.filter((m) => m.level === "perlu").sort((a, b) => a.recentAccuracy - b.recentAccuracy);
   const strong = masteries.filter((m) => m.level === "dikuasai");
   const due = masteries.filter((m) => m.dueNow && m.level !== "baru");
   const nm = (id: string) => skillLabel(id, skillNames);
 
-  // Persen per mapel dihitung dari jumlah soal, bukan rata-rata nilai tiap latihan.
+  // Akurasi mapel dan tren harian dihitung dari setiap jawaban tersimpan,
+  // bukan agregat sesi, sehingga angka selaras dengan peta penguasaan.
   const bySubject = new Map<string, { c: number; t: number; n: number }>();
+  myResults.forEach((x) => {
+    if (!x.subject || x.subject === "ALL") return;
+    const v = bySubject.get(x.subject) ?? { c: 0, t: 0, n: 0 };
+    v.c += x.is_correct ? 1 : 0;
+    v.t += 1;
+    bySubject.set(x.subject, v);
+  });
   myAttempts.forEach((x) => {
     if (!x.subject || x.subject === "ALL") return;
     const v = bySubject.get(x.subject) ?? { c: 0, t: 0, n: 0 };
-    v.c += x.correct_count;
-    v.t += x.total_questions;
     v.n += 1;
     bySubject.set(x.subject, v);
   });
 
-  // Perkembangan harian (14 hari belajar terakhir): persen benar per hari.
+  // Perkembangan harian (14 hari belajar terakhir): persen jawaban benar per hari.
   const perDay = new Map<string, { c: number; t: number }>();
-  myAttempts.forEach((x) => {
+  myResults.forEach((x) => {
     const k = dayKey(new Date(x.created_at));
     const v = perDay.get(k) ?? { c: 0, t: 0 };
-    v.c += x.correct_count;
-    v.t += x.total_questions;
+    v.c += x.is_correct ? 1 : 0;
+    v.t += 1;
     perDay.set(k, v);
   });
   const dayKeys = [...perDay.keys()].sort().slice(-14);
@@ -128,6 +166,7 @@ export default function ReportPage() {
           { l: "Soal dijawab", v: String(totalQ) },
           { l: "Soal benar", v: totalOk + " (" + percentOf(totalOk, totalQ) + "%)" },
           { l: "Materi dikuasai", v: strong.length + " dari " + masteries.length },
+          { l: "Bukti belajar / portofolio", v: String(evidence.length) },
         ].map((k) => (
           <div key={k.l} className="rounded-3xl bg-card p-4 text-center shadow-sm">
             <p className="text-sm font-medium text-muted-foreground">{k.l}</p>
@@ -135,6 +174,13 @@ export default function ReportPage() {
           </div>
         ))}
       </div>
+
+      <section className="rounded-3xl bg-card p-6 shadow-sm">
+        <h2 className="text-xl font-bold">Portofolio dan bukti belajar</h2>
+        {evidence.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Belum ada bukti aktivitas non-kuis yang tercatat untuk profil ini.</p> : (
+          <div className="mt-3 space-y-2">{evidence.slice(0, 10).map((item) => <article key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{item.title}</strong><span className="text-xs text-muted-foreground">{new Date(item.observed_at).toLocaleDateString("id-ID")}</span></div><p className="mt-1 text-xs text-muted-foreground">{item.evidence_type} · {item.subject}{item.score == null ? "" : ` · ${item.score}/100`}</p>{item.description && <p className="mt-2 text-sm">{item.description}</p>}</article>)}</div>
+        )}
+      </section>
 
       <section className="rounded-3xl bg-card p-6 shadow-sm">
         <h2 className="text-xl font-bold">📈 Perkembangan per hari belajar</h2>

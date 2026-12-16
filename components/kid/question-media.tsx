@@ -1,8 +1,12 @@
 "use client";
 
+import type { SupabaseRow } from "@/lib/supabase-row";
+
+import Image from "next/image";
+
 import { useState } from "react";
 
-type Visual = Record<string, any>;
+type Visual = SupabaseRow;
 
 function parseVisual(raw: unknown): Visual | null {
   if (!raw) return null;
@@ -98,7 +102,7 @@ export function QuestionVisual({ visual }: { visual: unknown }) {
   if (!v) return null;
   let body: React.ReactNode = null;
   if (v.t === "image" && typeof v.src === "string") {
-    body = <img src={v.src} alt={String(v.alt ?? "Gambar soal")} className="max-h-48 rounded-2xl" />;
+    body = <Image src={v.src} alt={String(v.alt ?? "Gambar soal")} width={640} height={360} unoptimized className="max-h-48 rounded-2xl object-contain" />;
   } else if (v.t === "count") {
     body = (
       <div className="flex max-w-md flex-wrap justify-center gap-2 text-4xl" role="img" aria-label={"Gambar " + v.n + " benda"}>
@@ -198,21 +202,41 @@ export function AudioButton({ text, maxPlays = 2 }: { text: string; maxPlays?: n
 }
 
 /** Latihan mengucapkan (tanpa nilai): mikrofon mendengar anak, lalu dibandingkan dengan kata target. */
+type SpeechAlternativeLike = { transcript: string };
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: ArrayLike<ArrayLike<SpeechAlternativeLike>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  }
+}
+
 export function SpeakPractice({ target }: { target: string }) {
   const [heard, setHeard] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
-  const Recognition: any = typeof window !== "undefined" ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+  const Recognition = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined;
   if (!Recognition || /^https?:\/\//i.test(target)) return null;
+  const RecognitionCtor = Recognition;
 
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
 
   function start() {
-    const rec = new Recognition();
+    const rec = new RecognitionCtor();
     rec.lang = "en-US";
     rec.interimResults = false;
     rec.maxAlternatives = 3;
-    rec.onresult = (e: any) => {
-      const alts: string[] = Array.from(e.results[0] as ArrayLike<any>).map((a: any) => String(a.transcript));
+    rec.onresult = (e) => {
+      const alts: string[] = Array.from(e.results[0]).map((a) => a.transcript);
       setHeard(alts.join(" | "));
     };
     rec.onend = () => setListening(false);

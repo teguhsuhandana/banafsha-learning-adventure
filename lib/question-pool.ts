@@ -34,29 +34,97 @@ export function parseOptions(raw: unknown): string[] {
   return value.map((item) => String(item ?? "").trim());
 }
 
-/** Soal yang merujuk gambar, diagram, tabel, atau suara tidak bisa dijawab di aplikasi ini. */
-export function needsVisualOrAudio(prompt: string): boolean {
-  // Reject only explicit references to external media that the quiz renderer
-  // cannot provide. Ordinary art/reading/listening vocabulary is valid content.
-  const externalMediaPatterns = [
-    /\[diagram\]/i,
-    /\b(?:perhatikan|lihat|melihat|amati)\s+(?:gambar|diagram|tabel|foto)\b/i,
-    /\b(?:gambar|diagram|tabel|foto)\s+(?:berikut|di bawah|di atas|ini)\b/i,
-    /\b(?:dengarkan|simak)\s+(?:audio|rekaman|bunyi|lagu berikut)\b/i,
-    /\blisten to (?:the )?(?:audio|recording|track|sound)\b/i,
-    /\blook at the (?:picture|image|diagram|table)\b/i,
+/** Deteksi media yang benar-benar diwajibkan oleh instruksi soal. */
+function requiresVisual(prompt: string): boolean {
+  const patterns = [
+    /\[(?:diagram|image|picture|table|chart)\]/i,
+    /\b(?:perhatikan|lihat|amati)\s+(?:gambar|diagram|tabel|foto|grafik|piktogram)\b/i,
+    /\b(?:gambar|diagram|tabel|foto|grafik|piktogram)\s+(?:berikut|di bawah|di atas|ini)\b/i,
+    /\b(?:pada|berdasarkan|sesuai|dari)\s+(?:gambar|diagram|tabel|foto|grafik|piktogram)\b/i,
+    /\blook at (?:the )?(?:picture|image|diagram|table|chart)\b/i,
+    /\b(?:in|from|based on) the (?:picture|image|diagram|table|chart)\b/i,
   ];
-  return externalMediaPatterns.some((pattern) => pattern.test(prompt));
+  return patterns.some((pattern) => pattern.test(prompt));
 }
 
+function requiresAudio(prompt: string): boolean {
+  const patterns = [
+    /^\s*(?:dengarkan|simak audio|putar audio|listen|hear)\b/i,
+    /\b(?:dengarkan|simak)\s+(?:audio|rekaman|bunyi|lagu|kalimat|kata|percakapan|dialog|instruksi)\b/i,
+    /\blisten to (?:the )?(?:audio|recording|clip|sound|sentence|word|conversation)\b/i,
+    /\blisten carefully\b/i,
+  ];
+  return patterns.some((pattern) => pattern.test(prompt));
+}
 
-/** Deteksi kalimat soal berbahasa Inggris yang terselip pada bank Matematika. */
+/** True only when the stored visual payload can be rendered by QuestionVisual. */
+function hasRenderableVisual(raw: unknown): boolean {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const v = value as Record<string, unknown>;
+  switch (v.t) {
+    case "image":
+      return typeof v.src === "string" && v.src.trim().length > 0;
+    case "count":
+      return Number.isInteger(Number(v.n)) && Number(v.n) > 0 &&
+        typeof v.emoji === "string" && v.emoji.trim().length > 0;
+    case "emoji":
+      return typeof v.emoji === "string" && v.emoji.trim().length > 0;
+    case "fraction":
+      return Number.isInteger(Number(v.parts)) && Number(v.parts) >= 1 &&
+        Number(v.parts) <= 12 && (v.shape === undefined || v.shape === "rect" || v.shape === "circle");
+    case "clock":
+      return Number.isFinite(Number(v.h)) && Number(v.h) >= 0 && Number(v.h) <= 23;
+    case "shape":
+      return ["segitiga", "persegi", "persegi panjang", "lingkaran"].includes(String(v.name));
+    case "pattern":
+      return Array.isArray(v.items) && v.items.length >= 2 &&
+        v.items.every((item) => typeof item === "string" && item.trim().length > 0);
+    case "pictogram":
+      return Array.isArray(v.items) && v.items.length >= 2 &&
+        v.items.every((item) => {
+          if (!item || typeof item !== "object") return false;
+          const row = item as Record<string, unknown>;
+          return typeof row.emoji === "string" && row.emoji.trim().length > 0 &&
+            typeof row.label === "string" && row.label.trim().length > 0 &&
+            Number.isInteger(Number(row.n)) && Number(row.n) > 0 && Number(row.n) <= 20;
+        });
+    default:
+      return false;
+  }
+}
+
+/** Kolom audio menerima URL audio atau teks yang dibacakan oleh speechSynthesis. */
+function hasPlayableAudio(raw: unknown): boolean {
+  return typeof raw === "string" && raw.trim().length > 0;
+}
+
+/** Dipakai juga oleh tes dan generator untuk mengenali instruksi yang mewajibkan media. */
+export function needsVisualOrAudio(prompt: string): boolean {
+  return requiresVisual(prompt) || requiresAudio(prompt);
+}
+
+/** Deteksi kalimat Inggris pada semua mapel non-English, termasuk seluruh isi pilihan dan penjelasan. */
 export function hasEnglishQuestionSentence(text: string): boolean {
   const normalized = normalizeText(text);
   if (!normalized) return false;
   const strongOpeners = [
-    /\bwhich (?:shape|number|one|of)\b/,
-    /\bwhat (?:is|are|number|shape|time)\b/,
+    /^which\b/,
+    /^what\b/,
+    /^how\b/,
+    /^where\b/,
+    /^who\b/,
+    /^why\b/,
+    /\bin [a-z]+(?: s)? singapore math practice\b/,
+    /\bwhich (?:shape|number|one|of|operation|letter|tool|unit|is)\b/,
+    /\bwhat (?:is|are|number|shape|time|fraction|color|colour|result)\b/,
     /\bhow many\b/,
     /\bhow much\b/,
     /\bchoose the\b/,
@@ -65,31 +133,51 @@ export function hasEnglishQuestionSentence(text: string): boolean {
     /\bcomplete the\b/,
     /\bselect the\b/,
     /\bthere are\b/,
+    /\bcalculate\b/,
+    /\bthe difference is\b/,
+    /\badd hundreds\b/,
+    /\bstart with \d+\b/,
+    /\bcheck \d+\b/,
+    /\b[a-z]+ walks\b/,
+    /\bthe clock shows\b/,
+    /\ba ribbon is\b/,
+    /\ba bag weighs\b/,
   ];
   if (strongOpeners.some((pattern) => pattern.test(normalized))) return true;
   const englishFunctionWords = new Set([
     "which", "what", "where", "when", "who", "why", "how", "many", "much", "has", "have", "does", "do",
-    "are", "is", "the", "this", "that", "these", "those", "with", "from", "into", "each",
-    "every", "there", "their", "they", "them", "your", "you", "and", "or", "but", "because",
-    "choose", "find", "correct", "straight", "sides", "corners", "shape", "shapes", "number",
+    "are", "is", "the", "this", "that", "these", "those", "with", "from", "into", "each", "every",
+    "there", "their", "they", "them", "your", "you", "and", "or", "but", "because", "choose", "find",
+    "correct", "straight", "sides", "corners", "shape", "shapes", "number", "in", "on", "at", "to", "by",
+    "after", "before", "first", "then", "more", "less", "equal", "same", "left", "right", "forward",
+    "step", "steps", "hundreds", "tens", "ones", "digit", "expanded", "form", "operation", "result",
+    "practice", "hundred", "circular", "surface", "divided", "shared", "heavier", "lighter", "weighs",
+    "ribbon", "calculate", "add", "subtract", "plus", "minus", "can", "will", "be", "of",
+    "for", "not", "one", "two", "three", "all", "when", "whose", "look", "around", "through", "between",
+    "under", "over", "up", "down", "greater", "smaller", "largest", "smallest",
   ]);
   const hits = normalized.split(" ").filter((word) => englishFunctionWords.has(word)).length;
-  return hits >= 3;
+  return hits >= 4;
 }
 
 /** Soal layak dipakai: kalimat singkat, 3-4 pilihan berbeda, kunci jawaban ada di pilihan. */
 export function isGoodQuestion(q: PoolQuestion): boolean {
   const prompt = (q.prompt ?? "").trim();
   if (prompt.length < 8 || prompt.length > 260) return false;
-  // Bank lama ikut disaring: soal Matematika berkalimat Inggris tidak ditampilkan lagi.
-  if (String(q.subject ?? "") === "Matematika" && hasEnglishQuestionSentence(prompt)) return false;
   if (/```|\*\*|^berikut|^tentu|json/i.test(prompt)) return false;
-  const hasMedia = (q.visual !== undefined && q.visual !== null && q.visual !== "") || (typeof q.audio === "string" && q.audio.trim().length > 0);
-  if (!hasMedia && needsVisualOrAudio(prompt)) return false;
 
   const options = parseOptions(q.options_json);
   const answer = (q.answer ?? "").trim();
   if (!answer || answer.length > 160) return false;
+
+  // Semua mapel selain English harus memakai bahasa Indonesia pada prompt, opsi, kunci, dan penjelasan.
+  const subject = String(q.subject ?? "");
+  const fullQuestionText = [prompt, answer, String(q.explain ?? ""), ...options].join(" ");
+  if (subject !== "English" && hasEnglishQuestionSentence(fullQuestionText)) return false;
+
+  // Jangan menerima payload visual/audio hanya karena kolomnya terisi: renderer harus bisa menampilkannya.
+  if (requiresVisual(prompt) && !hasRenderableVisual(q.visual)) return false;
+  if (requiresAudio(prompt) && !hasPlayableAudio(q.audio)) return false;
 
   const questionType = String(q.q_type || "MCQ").toUpperCase();
   if (questionType === "SHORT_ANSWER") return options.length === 0;
@@ -97,7 +185,13 @@ export function isGoodQuestion(q: PoolQuestion): boolean {
 
   if (options.length < 3 || options.length > 4) return false;
   if (options.some((o) => o.length === 0 || o.length > 70)) return false;
-  if (new Set(options.map((o) => normalizeText(o) || o)).size !== options.length) return false;
+  // Letter-case is meaningful in phonics: "a" and "A" are different answers.
+  // Preserve case only for explicit upper/lowercase discrimination; normalize other options normally.
+  const caseSensitive = /\b(?:uppercase|lowercase|capital letter|small letter|huruf besar|huruf kecil)\b/i.test(prompt);
+  const optionKey = (option: string) => caseSensitive
+    ? option.normalize("NFKC").replace(/\s+/g, " ").trim()
+    : normalizeText(option) || option;
+  if (new Set(options.map(optionKey)).size !== options.length) return false;
   return options.includes(answer);
 }
 

@@ -41,7 +41,7 @@ export function SignUpForm() {
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const found: Errors = {
-      name: values.name.trim() ? undefined : "Enter your name.",
+      name: values.name.trim() ? undefined : "Masukkan nama.",
       email: emailError(values.email),
       password: passwordError(values.password),
     }
@@ -80,12 +80,12 @@ export function SignUpForm() {
   return (
     <>
       <AuthHeader
-        title="Create your account"
+        title="Buat akun BANAFSHA"
         description={
           <>
-            Already have one?{" "}
+            Sudah punya akun?{" "}
             <Link href={authHref("sign-in")} className="font-medium text-primary underline-offset-4 hover:underline">
-              Sign in
+              Masuk
             </Link>
           </>
         }
@@ -100,7 +100,7 @@ export function SignUpForm() {
             </Alert>
           )}
           <Field data-invalid={!!errors.name || undefined}>
-            <FieldLabel htmlFor="sign-up-name">Full name</FieldLabel>
+            <FieldLabel htmlFor="sign-up-name">Nama lengkap</FieldLabel>
             <Input
               id="sign-up-name"
               name="name"
@@ -115,7 +115,7 @@ export function SignUpForm() {
             <FieldError id="sign-up-name-error">{errors.name}</FieldError>
           </Field>
           <Field data-invalid={!!errors.email || undefined}>
-            <FieldLabel htmlFor="sign-up-email">Work email</FieldLabel>
+            <FieldLabel htmlFor="sign-up-email">Alamat email</FieldLabel>
             <Input
               id="sign-up-email"
               name="email"
@@ -131,7 +131,7 @@ export function SignUpForm() {
             <FieldError id="sign-up-email-error">{errors.email}</FieldError>
           </Field>
           <Field data-invalid={!!errors.password || undefined}>
-            <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
+            <FieldLabel htmlFor="sign-up-password">Kata sandi</FieldLabel>
             <PasswordInput
               id="sign-up-password"
               name="password"
@@ -145,15 +145,15 @@ export function SignUpForm() {
             {errors.password ? (
               <FieldError id="sign-up-password-error">{errors.password}</FieldError>
             ) : (
-              <FieldDescription id="sign-up-password-hint">At least {PASSWORD_MINIMUM} characters. A short phrase is stronger than a clever word.</FieldDescription>
+              <FieldDescription id="sign-up-password-hint">Minimal {PASSWORD_MINIMUM} karakter. Gunakan kata sandi yang kuat dan tidak mudah ditebak.</FieldDescription>
             )}
           </Field>
           <Button type="submit" size="lg" className="h-9 w-full" disabled={pending}>
             {pending && <Spinner data-icon="inline-start" />}
-            {pending ? "Creating account" : "Create account"}
+            {pending ? "Membuat akun" : "Buat akun"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            Use an address ending in <span className="font-mono">@taken.example</span> to see the error state.
+            
           </p>
         </FieldGroup>
       </form>

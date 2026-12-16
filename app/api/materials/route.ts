@@ -22,6 +22,10 @@ function cleanFilename(name: string) {
 }
 
 type MaterialOutlineItem = { heading: string; summary: string; page_reference?: string; parent_heading?: string; level?: number };
+type JsonRecord = Record<string, unknown>;
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 function parseExtraction(raw: string): { title?: string; extracted_text: string; page_count?: number; notes: string[] } {
   const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
@@ -68,9 +72,11 @@ async function summarizeMaterial(apiKey: string, subject: string, title: string,
   const payload = await response.json();
   const raw = (payload?.candidates?.[0]?.content?.parts ?? []).map((part: { text?: string }) => part.text ?? "").join("").trim();
   const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  let parsed: any;
+  let parsed: JsonRecord;
   try {
-    parsed = JSON.parse(cleaned);
+    const value: unknown = JSON.parse(cleaned);
+    if (!isRecord(value)) throw new Error("Invalid summary object");
+    parsed = value;
   } catch {
     return {
       summary: "AI belum berhasil menyusun ringkasan terstruktur. Teks sumber tetap tersimpan; mohon periksa isi lengkap dan coba unggah ulang bila perlu.",
@@ -78,25 +84,27 @@ async function summarizeMaterial(apiKey: string, subject: string, title: string,
     };
   }
   const arr = (value: unknown, max: number) => Array.isArray(value) ? value.slice(0, max) : [];
-  const outline: MaterialOutlineItem[] = arr(parsed.outline, 40).map((item: any) => ({
-    heading: String(item?.heading ?? "").slice(0, 180),
-    summary: String(item?.summary ?? "").slice(0, 1200),
-    ...(item?.page_reference ? { page_reference: String(item.page_reference).slice(0, 80) } : {}),
-    ...(item?.parent_heading ? { parent_heading: String(item.parent_heading).slice(0, 180) } : {}),
-    ...(Number.isInteger(item?.level) ? { level: Math.max(1, Math.min(3, item.level)) } : {}),
-  })).filter((item: MaterialOutlineItem) => item.heading && item.summary);
+  const outline: MaterialOutlineItem[] = arr(parsed.outline, 40).filter(isRecord).map((item) => ({
+    heading: String(item.heading ?? "").slice(0, 180),
+    summary: String(item.summary ?? "").slice(0, 1200),
+    ...(item.page_reference ? { page_reference: String(item.page_reference).slice(0, 80) } : {}),
+    ...(item.parent_heading ? { parent_heading: String(item.parent_heading).slice(0, 180) } : {}),
+    ...(Number.isInteger(item.level) ? { level: Math.max(1, Math.min(3, Number(item.level))) } : {}),
+  })).filter((item) => item.heading && item.summary);
   return {
     summary: String(parsed.summary ?? "").trim().slice(0, 6000) || "Ringkasan belum tersedia. Periksa teks sumber sebelum menyetujui.",
     outline,
     learning_objectives: arr(parsed.learning_objectives, 20).map((x: unknown) => String(x).slice(0, 500)),
     key_concepts: arr(parsed.key_concepts, 40).map((x: unknown) => String(x).slice(0, 300)),
-    definitions: arr(parsed.definitions, 60).map((x: any) => ({ term: String(x?.term ?? "").slice(0, 160), meaning: String(x?.meaning ?? "").slice(0, 700) })).filter((x: any) => x.term && x.meaning),
+    definitions: arr(parsed.definitions, 60).filter(isRecord).map((x) => ({ term: String(x.term ?? "").slice(0, 160), meaning: String(x.meaning ?? "").slice(0, 700) })).filter((x) => x.term && x.meaning),
     examples: arr(parsed.examples, 30).map((x: unknown) => String(x).slice(0, 800)),
   };
 }
 
 export async function POST(req: Request) {
   let uploadedPath: string | null = null;
+  // Supabase schema types are not generated in this repository yet.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let supabase: any = null;
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -122,28 +130,32 @@ export async function POST(req: Request) {
     const { data: authData, error: authError } = await supabase.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: "Sesi login tidak valid." }, { status: 401 });
 
-    let body: any;
+    let body: JsonRecord;
     try {
       const rawBody = await req.text();
       if (rawBody.length > 32 * 1024) return NextResponse.json({ error: "Metadata upload terlalu besar." }, { status: 413 });
-      body = JSON.parse(rawBody);
+      const parsedBody: unknown = JSON.parse(rawBody);
+      if (!isRecord(parsedBody)) return NextResponse.json({ error: "Metadata upload harus berupa objek." }, { status: 400 });
+      body = parsedBody;
     } catch {
       return NextResponse.json({ error: "Metadata upload tidak valid." }, { status: 400 });
     }
-    const existingId = String(body?.material_id ?? "").trim();
+    const existingId = String(body.material_id ?? "").trim();
+    // Supabase table typing is pending generated Database types.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let existingMaterial: any = null;
     if (existingId) {
       const { data, error } = await supabase.from("material_sources").select("*").eq("id", existingId).single();
       if (error || !data || data.owner_id !== authData.user.id) {
         return NextResponse.json({ error: "Materi lama tidak ditemukan atau bukan milik akun ini." }, { status: 404 });
       }
-      existingMaterial = data;
+      existingMaterial = data as JsonRecord;
     }
-    const subject = String(existingMaterial?.subject ?? body?.subject ?? "").trim();
-    const skillId = existingMaterial ? existingMaterial.skill_id : (String(body?.skill_id ?? "").trim() || null);
-    const storagePath = String(existingMaterial?.storage_path ?? body?.storage_path ?? "");
-    const originalFilename = cleanFilename(String(existingMaterial?.original_filename ?? body?.original_filename ?? ""));
-    const mimeType = String(existingMaterial?.mime_type ?? body?.mime_type ?? "");
+    const subject = String(existingMaterial?.subject ?? body.subject ?? "").trim();
+    const skillId = existingMaterial ? existingMaterial.skill_id : (String(body.skill_id ?? "").trim() || null);
+    const storagePath = String(existingMaterial?.storage_path ?? body.storage_path ?? "");
+    const originalFilename = cleanFilename(String(existingMaterial?.original_filename ?? body.original_filename ?? ""));
+    const mimeType = String(existingMaterial?.mime_type ?? body.mime_type ?? "");
     if (!subject || subject.length > 80) return NextResponse.json({ error: "Mata pelajaran wajib dipilih." }, { status: 400 });
     if (!ALLOWED_TYPES.has(mimeType)) return NextResponse.json({ error: "Format yang didukung: PDF, JPG, PNG, WEBP, dan TXT." }, { status: 415 });
     const pathParts = storagePath.split("/");

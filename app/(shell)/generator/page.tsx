@@ -1,5 +1,7 @@
 "use client";
 
+import type { QuestionRow, SupabaseRow } from "@/lib/supabase-row";
+
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Loader2 } from "lucide-react";
@@ -35,7 +37,7 @@ async function askAI(prompt: string, system: string, temperature: number): Promi
   return String(data.text);
 }
 
-function parseArray(text: string): any[] {
+function parseArray(text: string): SupabaseRow[] {
   const match = text.match(/\[[\s\S]*\]/);
   if (!match) throw new Error("Format dari AI tidak valid.");
   const value = JSON.parse(match[0]);
@@ -43,7 +45,7 @@ function parseArray(text: string): any[] {
   return value;
 }
 
-function formatCurriculumUnitForQuestionGeneration(unit: any) {
+function formatCurriculumUnitForQuestionGeneration(unit: SupabaseRow) {
   const lines = [
     "MATERI TERKURASI BANAFSHA — gunakan sebagai sumber utama untuk soal orisinal.",
     "UNIT: " + String(unit.unit_title || ""),
@@ -53,13 +55,13 @@ function formatCurriculumUnitForQuestionGeneration(unit: any) {
     "KONSEP KUNCI:",
     ...(unit.key_concepts || []).map((x: string) => "- " + x),
     "URUTAN PEMBELAJARAN:",
-    ...(unit.teaching_sequence || []).map((x: any) => "- " + x.phase + ": " + x.teacher_action + " Peran anak: " + x.child_action),
+    ...(unit.teaching_sequence || []).map((x: SupabaseRow) => "- " + x.phase + ": " + x.teacher_action + " Peran anak: " + x.child_action),
     "CONTOH ORISINAL:",
-    ...(unit.worked_examples || []).map((x: any) => "- " + x.problem + " Jawaban/model: " + x.solution + " Penjelasan: " + x.explanation),
+    ...(unit.worked_examples || []).map((x: SupabaseRow) => "- " + x.problem + " Jawaban/model: " + x.solution + " Penjelasan: " + x.explanation),
     "VARIASI LATIHAN:",
     ...(unit.practice_types || []).map((x: string) => "- " + x),
     "MISKONSEPSI DAN PERBAIKAN:",
-    ...(unit.common_misconceptions || []).map((x: any) => "- Risiko: " + x.misconception + " Perbaikan: " + x.repair),
+    ...(unit.common_misconceptions || []).map((x: SupabaseRow) => "- Risiko: " + x.misconception + " Perbaikan: " + x.repair),
     "BUKTI PENGUASAAN:",
     ...(unit.mastery_evidence || []).map((x: string) => "- " + x),
     "ATURAN PENULISAN: buat soal baru dengan konteks dan angka/nama yang bervariasi; jangan menyalin teks buku berhak cipta; hindari pola template berulang; sertakan penjelasan jawaban yang ramah anak."
@@ -67,8 +69,10 @@ function formatCurriculumUnitForQuestionGeneration(unit: any) {
   return lines.join("\n");
 }
 
+type GeneratorSkillRow = SupabaseRow & { skill_id: string; subject: string; name: string };
+
 export default function GeneratorPage() {
-  const [skills, setSkills] = useState<any[]>([]);
+  const [skills, setSkills] = useState<GeneratorSkillRow[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
   const [subject, setSubject] = useState("");
   const [skillCode, setSkillCode] = useState("");
@@ -83,10 +87,10 @@ export default function GeneratorPage() {
   const [stats, setStats] = useState<{ n: number; patterns: number } | null>(null);
   const [auditBusy, setAuditBusy] = useState(false);
   const [auditResult, setAuditResult] = useState<{ total: number; valid: number; invalid: number; englishMath: number; duplicates: number; exactDuplicates: number; nearDuplicates: number; sourceDerived: number; unitMapped: number; unitGenerated: number; missingExplanation: number; wrongMath: number; missingDifficulty: number; samples: string[]; englishSamples: string[]; wrongMathSamples: string[]; bySubject: string[]; byDifficulty: string[]; byType: string[] } | null>(null);
-  const [materials, setMaterials] = useState<any[]>([]);
+  const [materials, setMaterials] = useState<SupabaseRow[]>([]);
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [materialBusy, setMaterialBusy] = useState(false);
-  const [reviewingMaterial, setReviewingMaterial] = useState<any | null>(null);
+  const [reviewingMaterial, setReviewingMaterial] = useState<SupabaseRow | null>(null);
   const [reviewText, setReviewText] = useState("");
   const [reviewSummary, setReviewSummary] = useState("");
   const [newSubject, setNewSubject] = useState("");
@@ -95,11 +99,16 @@ export default function GeneratorPage() {
   const [selectedMaterialId, setSelectedMaterialId] = useState<string | null>(null);
   const [selectedMaterialSections, setSelectedMaterialSections] = useState<Record<string, string>>({});
   const [selectedMaterialSectionLabel, setSelectedMaterialSectionLabel] = useState("");
-  const [curriculumOutcomes, setCurriculumOutcomes] = useState<any[]>([]);
+  const [curriculumOutcomes, setCurriculumOutcomes] = useState<SupabaseRow[]>([]);
   const [selectedOutcomeId, setSelectedOutcomeId] = useState("");
-  const [selectedCurriculumUnit, setSelectedCurriculumUnit] = useState<any | null>(null);
-  const [materialRole, setMaterialRole] = useState("school_core");
+  const [selectedCurriculumUnit, setSelectedCurriculumUnit] = useState<SupabaseRow | null>(null);
+  const [materialRoleOverride, setMaterialRoleOverride] = useState<string | null>(null);
   const [targetGrade, setTargetGrade] = useState(2);
+  const chosenSkillForRole = skills.find((item) => item.skill_id === skillCode);
+  const inferredMaterialRole = chosenSkillForRole?.learning_track === "enrichment" || String(chosenSkillForRole?.domain || "").toLocaleLowerCase().includes("pengayaan") || ((subject === "English" || subject === "IPAS") && targetGrade <= 2)
+    ? "enrichment"
+    : chosenSkillForRole?.learning_track === "school_support" ? "school_support" : "school_core";
+  const materialRole = materialRoleOverride ?? inferredMaterialRole;
 
   useEffect(() => {
     async function fetchSkills() {
@@ -109,14 +118,14 @@ export default function GeneratorPage() {
       const requestedUnit = params.get("unit");
       const { data } = await supabase.from("skills").select("*").order("skill_id", { ascending: true });
       const { data: customData } = await supabase.from("custom_learning_topics").select("*").order("created_at", { ascending: false });
-      const custom = (customData || []).map((item: any) => ({
+      const custom = (customData || []).map((item: SupabaseRow) => ({
         skill_id: item.id, subject: item.subject, domain: "Materi tambahan",
         name: item.name, grade_level: item.grade_level, grade_min: item.grade_min, grade_max: item.grade_max, learning_track: item.learning_track, placement_required: item.placement_required, is_custom: true,
       }));
       const catalogue = [...(data || []), ...custom];
       if (catalogue.length > 0) {
         setSkills(catalogue);
-        const chosen = catalogue.find((s: any) => s.skill_id === requestedSkill) || catalogue.find((s: any) => s.subject === requestedSubject) || catalogue[0];
+        const chosen = catalogue.find((s: SupabaseRow) => s.skill_id === requestedSkill) || catalogue.find((s: SupabaseRow) => s.subject === requestedSubject) || catalogue[0];
         setSubject(chosen.subject);
         setSkillCode(chosen.skill_id);
       }
@@ -129,7 +138,7 @@ export default function GeneratorPage() {
           setTargetGrade(Number(unit.grade_level || 2));
           setSelectedOutcomeId(unit.outcome_id);
           setExtraText(formatCurriculumUnitForQuestionGeneration(unit));
-          setMaterialRole(unit.learning_track === "school_core" ? "school_core" : "enrichment");
+          setMaterialRoleOverride(unit.learning_track === "school_core" ? "school_core" : "enrichment");
         }
       }
       setLoadingSkills(false);
@@ -159,24 +168,14 @@ export default function GeneratorPage() {
       if (cancelled) return;
       const rows = error ? [] : (data || []);
       setCurriculumOutcomes(rows);
-      setSelectedOutcomeId((current) => rows.some((item: any) => item.id === current)
+      setSelectedOutcomeId((current) => rows.some((item: SupabaseRow) => item.id === current)
         ? current
-        : rows.some((item: any) => item.id === selectedCurriculumUnit?.outcome_id) ? selectedCurriculumUnit.outcome_id : "");
+        : rows.some((item: SupabaseRow) => item.id === selectedCurriculumUnit?.outcome_id) ? String(selectedCurriculumUnit?.outcome_id ?? "") : "");
     }
     if (subject && skillCode && skills.length) loadCurriculumOutcomes();
     return () => { cancelled = true; };
   }, [subject, skillCode, skills, targetGrade, selectedCurriculumUnit]);
 
-  useEffect(() => {
-    const chosenSkill = skills.find((item) => item.skill_id === skillCode);
-    if (chosenSkill?.learning_track === "enrichment" || String(chosenSkill?.domain || "").toLocaleLowerCase().includes("pengayaan") || ((subject === "English" || subject === "IPAS") && targetGrade <= 2)) {
-      setMaterialRole("enrichment");
-    } else if (chosenSkill?.learning_track === "school_support") {
-      setMaterialRole("school_support");
-    } else {
-      setMaterialRole("school_core");
-    }
-  }, [skillCode, skills, subject, targetGrade]);
 
   // Berapa soal yang sudah ada untuk materi ini, dan berapa pola kalimat yang berbeda.
   useEffect(() => {
@@ -241,9 +240,9 @@ export default function GeneratorPage() {
   const existingKeys = async (subjectName: string) => {
     const existing = new Set<string>();
     for (let from = 0; from < 50000; from += 1000) {
-      let res: any = await supabase.from("questions").select("prompt, audio, visual").eq("subject", subjectName).order("id", { ascending: true }).range(from, from + 999);
+      let res: SupabaseRow = await supabase.from("questions").select("prompt, audio, visual").eq("subject", subjectName).order("id", { ascending: true }).range(from, from + 999);
       if (res.error) res = await supabase.from("questions").select("prompt, audio").eq("subject", subjectName).order("id", { ascending: true }).range(from, from + 999);
-      const rows: any[] | null = res.data;
+      const rows: SupabaseRow[] | null = res.data;
       if (!rows) break;
       rows.forEach((r) => existing.add(questionKey(r)));
       if (rows.length < 1000) break;
@@ -255,7 +254,7 @@ export default function GeneratorPage() {
   const runAuto = async () => {
     if (autoKinds.length === 0) return;
     if (selectedMaterialId) {
-      const selectedSource = materials.find((item: any) => item.id === selectedMaterialId);
+      const selectedSource = materials.find((item: SupabaseRow) => item.id === selectedMaterialId);
       if (!selectedSource || selectedSource.subject !== subject || (selectedSource.grade_min && selectedSource.grade_max && (targetGrade < selectedSource.grade_min || targetGrade > selectedSource.grade_max))) {
         alert("Sumber materi yang dipilih tidak sesuai dengan mata pelajaran atau kelas sasaran. Pilih ulang sumbernya.");
         return;
@@ -270,7 +269,7 @@ export default function GeneratorPage() {
       const kinds = autoKind === "campur" ? autoKinds.map((k) => k.id) : [autoKind];
       const batch = makeMixed(kinds, autoCount, existing, skillCode);
       if (batch.length === 0) throw new Error("Semua variasi jenis ini sudah ada. Coba Cara 2 (AI) untuk soal baru.");
-      const stamp = Date.now();
+      const stamp = crypto.randomUUID();
       const payload = batch.map((q, i) => {
         const row: Record<string, unknown> = {
           id: "AUTO-" + stamp + "-" + i,
@@ -295,8 +294,8 @@ export default function GeneratorPage() {
         throw error;
       }
       log("🎉 " + payload.length + " soal ditambahkan." + (batch.length < autoCount ? " Variasi materi ini hampir habis, lanjutkan dengan AI." : ""));
-    } catch (e: any) {
-      log("❌ " + (e?.message || "Terjadi kesalahan."));
+    } catch (e: unknown) {
+      log("❌ " + ((e instanceof Error ? e.message : String(e))));
     } finally {
       setBusy(false);
     }
@@ -305,7 +304,7 @@ export default function GeneratorPage() {
   // ---------- Cara 2: AI + dua pemeriksaan ----------
   const runAI = async () => {
     if (selectedMaterialId) {
-      const selectedSource = materials.find((item: any) => item.id === selectedMaterialId);
+      const selectedSource = materials.find((item: SupabaseRow) => item.id === selectedMaterialId);
       if (!selectedSource || selectedSource.subject !== subject || (selectedSource.grade_min && selectedSource.grade_max && (targetGrade < selectedSource.grade_min || targetGrade > selectedSource.grade_max))) {
         alert("Sumber materi yang dipilih tidak sesuai dengan mata pelajaran atau kelas sasaran. Pilih ulang sumbernya.");
         return;
@@ -323,11 +322,11 @@ export default function GeneratorPage() {
       for (let from = 0; from < 50000; from += 1000) {
         const { data } = await supabase.from("questions").select("prompt").eq("subject", subject).order("id", { ascending: true }).range(from, from + 999);
         if (!data) break;
-        data.forEach((row: any) => known.add(normalizeText(row.prompt || "")));
+        data.forEach((row: SupabaseRow) => known.add(normalizeText(row.prompt || "")));
         if (data.length < 1000) break;
       }
       const { data: recent } = await supabase.from("questions").select("prompt").eq("skill_id", skillCode).order("created_at", { ascending: false }).limit(50);
-      const avoidList = (recent || []).map((r: any) => "- " + r.prompt).join("\n") || "- (belum ada)";
+      const avoidList = (recent || []).map((r: SupabaseRow) => "- " + r.prompt).join("\n") || "- (belum ada)";
 
       const chosenOutcome = curriculumOutcomes.find((item) => item.id === selectedOutcomeId);
       const curriculumInstruction = chosenOutcome
@@ -347,8 +346,8 @@ export default function GeneratorPage() {
       log("✅ AI membuat " + generated.length + " soal. ⏳ Pemeriksaan tahap 1...");
 
       const nearDuplicateSet = dedupeNearDuplicates([
-        ...(recent || []).map((r: any, index: number) => ({ id: "recent-" + index, prompt: String(r.prompt || "") })),
-        ...generated.map((q: any, index: number) => ({ id: "candidate-" + index, prompt: String(q.prompt || "") })),
+        ...(recent || []).map((r: SupabaseRow, index: number) => ({ id: "recent-" + index, prompt: String(r.prompt || "") })),
+        ...generated.map((q: SupabaseRow, index: number) => ({ id: "candidate-" + index, prompt: String(q.prompt || "") })),
       ]);
       const nearDuplicateIds = new Set(nearDuplicateSet.map((q) => q.id));
 
@@ -358,7 +357,7 @@ export default function GeneratorPage() {
       const reject = (reason: string) => {
         why[reason] = (why[reason] || 0) + 1;
       };
-      const stage1: any[] = [];
+      const stage1: SupabaseRow[] = [];
       for (const [questionIndex, q] of generated.entries()) {
         const options = Array.isArray(q.options) ? q.options.map((o: unknown) => String(o).trim()) : [];
         const answer = String(q.answer ?? "").trim();
@@ -382,18 +381,18 @@ export default function GeneratorPage() {
       log("⏳ Pemeriksaan tahap 2 (AI menjawab sendiri)...");
       const solverPrompt = stage1.map((q, i) => i + 1 + ". " + q.prompt + "\n   Pilihan: " + q.options.join(" | ")).join("\n");
       const solved = parseArray(await askAI(solverPrompt, SYSTEM_SOLVER, 0));
-      const accepted: any[] = [];
+      const accepted: SupabaseRow[] = [];
       stage1.forEach((q, i) => {
-        if (normalizeText(String(solved[i] ?? "")) === normalizeText(q.answer)) accepted.push(q);
+        if (normalizeText(String(solved[i] ?? "")) === normalizeText(String(q.answer ?? ""))) accepted.push(q);
         else reject("jawaban uji berbeda dari kunci");
       });
       const final = accepted.slice(0, aiCount);
       log("🔍 Lolos tahap 2: " + accepted.length + ". Ditolak: " + (Object.keys(why).length ? JSON.stringify(why) : "tidak ada"));
       if (final.length === 0) throw new Error("Tidak ada soal yang lolos pemeriksaan. Coba lagi.");
 
-      const stamp = Date.now();
-      const payload = final.map((q: any, i: number) => ({
-        id: "AI-" + stamp + "-" + i + "-" + Math.random().toString(36).slice(2, 6),
+      const stamp = crypto.randomUUID();
+      const payload = final.map((q: SupabaseRow, i: number) => ({
+        id: "AI-" + stamp + "-" + i + "-" + crypto.randomUUID().slice(0, 6),
         skill_id: skillCode,
         subject,
         curriculum_outcome_id: selectedOutcomeId || null,
@@ -412,8 +411,8 @@ export default function GeneratorPage() {
       if (!selectedCurriculumUnit) setExtraText("");
       setSelectedMaterialId(null);
       setSelectedMaterialSectionLabel("");
-    } catch (e: any) {
-      log("❌ " + (e?.message || "Terjadi kesalahan."));
+    } catch (e: unknown) {
+      log("❌ " + ((e instanceof Error ? e.message : String(e))));
     } finally {
       setBusy(false);
     }
@@ -425,7 +424,7 @@ export default function GeneratorPage() {
     setAuditResult(null);
     setLogs(["⏳ Audit seluruh bank soal dimulai. Data hanya dibaca; tidak ada soal yang diubah."]);
     try {
-      const rows: any[] = [];
+      const rows: QuestionRow[] = [];
       const pageSize = 500;
       const auditLimit = 200000;
       let reachedLimit = false;
@@ -453,7 +452,7 @@ export default function GeneratorPage() {
       }).length;
       const exactDuplicateIds = new Set<string>();
       const exactPromptRows = new Map<string, string[]>();
-      const rowsBySubject = new Map<string, any[]>();
+      const rowsBySubject = new Map<string, QuestionRow[]>();
       for (const q of rows) {
         const subjectKey = String(q.subject || "Tanpa mapel");
         const normalizedPrompt = normalizeText(String(q.prompt || ""));
@@ -517,8 +516,8 @@ export default function GeneratorPage() {
       log("Soal dipetakan ke unit kurikulum: " + unitMapped + "; dibuat langsung dari unit: " + unitGenerated + ".");
       if (reachedLimit) log("⚠️ Batas keamanan 200.000 baris tercapai. Data setelah batas ini belum dipindai.");
       log("Audit hitungan hanya memeriksa ekspresi aritmetika sederhana; soal konseptual masih perlu verifikasi isi.");
-    } catch (e: any) {
-      log("❌ Audit gagal: " + (e?.message || "Terjadi kesalahan."));
+    } catch (e: unknown) {
+      log("❌ Audit gagal: " + ((e instanceof Error ? e.message : String(e))));
     } finally {
       setAuditBusy(false);
     }
@@ -579,22 +578,19 @@ export default function GeneratorPage() {
       log("✅ Teks sumber berhasil disimpan. Status: perlu diperiksa orang tua.");
       if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (material.extraction_notes?.length) log("⚠️ Catatan pembacaan: " + material.extraction_notes.join(" | "));
-    } catch (e: any) {
-      log("❌ " + (e?.message || "Gagal memproses materi."));
+    } catch (e: unknown) {
+      log("❌ " + ((e instanceof Error ? e.message : String(e))));
     } finally {
       setMaterialBusy(false);
     }
   };
 
-  const rereadLearningMaterial = async (material: any) => {
+  const rereadLearningMaterial = async (material: SupabaseRow) => {
     setMaterialBusy(true);
     setLogs(["⏳ Membaca ulang file asli dan menyusun ringkasan materi..."]);
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali.");
-      const chosenSkill = skills.find((item) => item.skill_id === skillCode);
-      const targetGradeMin = Number(chosenSkill?.grade_min || targetGrade);
-      const targetGradeMax = Number(chosenSkill?.grade_max || targetGrade);
       const response = await fetch("/api/materials", {
         method: "POST",
         headers: {
@@ -613,8 +609,8 @@ export default function GeneratorPage() {
       log("✅ File asli selesai dibaca ulang. Periksa ringkasan dan seluruh isi sebelum menyetujui.");
       if (result.summaryWarning) log("⚠️ Isi materi aman tersimpan, tetapi ringkasan otomatis belum selesai: " + result.summaryWarning);
       if (updated.extraction_notes?.length) log("⚠️ Catatan: " + updated.extraction_notes.join(" · "));
-    } catch (e: any) {
-      log("❌ " + (e?.message || "Gagal membaca ulang materi."));
+    } catch (e: unknown) {
+      log("❌ " + ((e instanceof Error ? e.message : String(e))));
     } finally {
       setMaterialBusy(false);
     }
@@ -669,7 +665,7 @@ export default function GeneratorPage() {
     setMaterialBusy(false);
   };
 
-  const useApprovedMaterial = (material: any, sectionIndex?: number) => {
+  const applyApprovedMaterial = (material: SupabaseRow, sectionIndex?: number) => {
     if (material.extraction_status !== "approved") return;
     if (material.subject !== subject) {
       alert("Mata pelajaran sumber berbeda. Pilih mata pelajaran yang sama terlebih dahulu.");
@@ -688,18 +684,18 @@ export default function GeneratorPage() {
     const fullText = String(material.extracted_text || "");
     let sourceBody = fullText;
     if (selectedPart) {
-      const located = outline.map((part: any, index: number) => ({
+      const located = outline.map((part: SupabaseRow, index: number) => ({
         index,
         heading: String(part?.heading || "").trim(),
         level: Math.max(1, Math.min(3, Number(part?.level || 1))),
         position: String(part?.heading || "").trim()
           ? fullText.toLocaleLowerCase().indexOf(String(part.heading).trim().toLocaleLowerCase())
           : -1,
-      })).filter((part: any) => part.position >= 0).sort((a: any, b: any) => a.position - b.position);
-      const start = located.find((part: any) => part.index === sectionIndex)?.position ?? -1;
+      })).filter((part: SupabaseRow) => part.position >= 0).sort((a: SupabaseRow, b: SupabaseRow) => a.position - b.position);
+      const start = located.find((part: SupabaseRow) => part.index === sectionIndex)?.position ?? -1;
       if (start >= 0) {
         const currentLevel = Math.max(1, Math.min(3, Number(selectedPart.level || 1)));
-        const nextSection = located.find((part: any) => part.position > start && part.level <= currentLevel);
+        const nextSection = located.find((part: SupabaseRow) => part.position > start && part.level <= currentLevel);
         sourceBody = fullText.slice(start, nextSection?.position ?? fullText.length).trim();
       } else {
         sourceBody = [
@@ -721,7 +717,7 @@ export default function GeneratorPage() {
       sourceBody,
     ].filter(Boolean).join("\n");
     setExtraText(source.slice(0, 24000));
-    setSelectedMaterialId(material.id);
+    setSelectedMaterialId(material.id ? String(material.id) : null);
     setSelectedMaterialSectionLabel(sectionLabel);
     log("📘 " + material.title + " · " + sectionLabel + " dimasukkan sebagai sumber generator AI." +
       (source.length > 24000 ? " Bagian sumber dibatasi 24.000 karakter untuk satu permintaan soal." : ""));
@@ -732,8 +728,8 @@ export default function GeneratorPage() {
     try {
       const n = await downloadTable(table, file);
       log(n > 0 ? "✅ " + n + " baris diunduh ke " + file : "Tabel " + table + " masih kosong.");
-    } catch (e: any) {
-      log("❌ " + (e?.message || "Gagal membuat cadangan."));
+    } catch (e: unknown) {
+      log("❌ " + ((e instanceof Error ? e.message : String(e))));
     }
   };
 
@@ -774,7 +770,7 @@ export default function GeneratorPage() {
                 setSelectedCurriculumUnit(null);
                 setExtraText("");
                 const first = skills.find((s) => s.subject === e.target.value);
-                setSkillCode(first ? first.skill_id : "");
+                setSkillCode(first?.skill_id ?? "");
               }}
               className="w-full rounded-2xl border bg-card p-3"
             >
@@ -836,9 +832,9 @@ export default function GeneratorPage() {
           <label className="block font-bold text-indigo-950">🎯 Kompetensi kurikulum yang dituju</label>
           <select value={selectedOutcomeId} onChange={(e) => setSelectedOutcomeId(e.target.value)} className="w-full rounded-xl border bg-background p-3">
             <option value="">-- Belum dipetakan / pengayaan --</option>
-            {curriculumOutcomes.map((item: any) => <option key={item.id} value={item.id}>{item.is_official ? "CP resmi" : "Peta BANAFSHA"} · {item.outcome_title}</option>)}
+            {curriculumOutcomes.map((item: SupabaseRow) => <option key={item.id} value={item.id}>{item.is_official ? "CP resmi" : "Peta BANAFSHA"} · {item.outcome_title}</option>)}
           </select>
-          {selectedOutcomeId ? <p className="text-xs leading-5 text-indigo-900">{curriculumOutcomes.find((item: any) => item.id === selectedOutcomeId)?.outcome_summary}</p> : <p className="text-xs leading-5 text-amber-800">Belum ada kompetensi yang dipilih. Soal akan ditandai belum terpetakan. Untuk English kelas 1–2 dan IPAS kelas 1–2, jangan menyebutnya CP inti nasional.</p>}
+          {selectedOutcomeId ? <p className="text-xs leading-5 text-indigo-900">{curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_summary}</p> : <p className="text-xs leading-5 text-amber-800">Belum ada kompetensi yang dipilih. Soal akan ditandai belum terpetakan. Untuk English kelas 1–2 dan IPAS kelas 1–2, jangan menyebutnya CP inti nasional.</p>}
         </div>
 
         <div className="space-y-2 rounded-2xl bg-muted p-4 text-sm">
@@ -940,7 +936,7 @@ export default function GeneratorPage() {
         </div>
         <div className="space-y-1">
           <label className="text-sm font-bold">Jenis sumber materi</label>
-          <select value={materialRole} onChange={(e) => setMaterialRole(e.target.value)} className="w-full rounded-xl border bg-background p-3 text-sm">
+          <select value={materialRole} onChange={(e) => setMaterialRoleOverride(e.target.value)} className="w-full rounded-xl border bg-background p-3 text-sm">
             <option value="school_core">Materi inti sekolah</option>
             <option value="school_support">Penguatan / remedial sekolah</option>
             <option value="enrichment">Pengayaan / materi tambahan</option>
@@ -970,12 +966,12 @@ export default function GeneratorPage() {
                   <div className="mt-2 w-full space-y-2 rounded-lg bg-muted p-3">
                     <label className="block text-xs font-semibold">Pilih bab/subbab untuk dibuatkan soal</label>
                     <select
-                      value={selectedMaterialSections[material.id] ?? "all"}
-                      onChange={(e) => setSelectedMaterialSections((prev) => ({ ...prev, [material.id]: e.target.value }))}
+                      value={selectedMaterialSections[String(material.id ?? "")] ?? "all"}
+                      onChange={(e) => setSelectedMaterialSections((prev) => ({ ...prev, [String(material.id ?? "")]: e.target.value }))}
                       className="w-full rounded-lg border bg-background p-2 text-sm"
                     >
                       <option value="all">Seluruh dokumen (cakupan luas)</option>
-                      {(material.outline || []).map((part: any, index: number) => (
+                      {(material.outline || []).map((part: SupabaseRow, index: number) => (
                         <option key={index} value={String(index)}>
                           {"— ".repeat(Math.max(0, Math.min(2, Number(part.level || 1) - 1)))}{part.heading}
                         </option>
@@ -983,8 +979,8 @@ export default function GeneratorPage() {
                     </select>
                     <button
                       onClick={() => {
-                        const chosen = selectedMaterialSections[material.id] ?? "all";
-                        useApprovedMaterial(material, chosen === "all" ? undefined : Number(chosen));
+                        const chosen = selectedMaterialSections[String(material.id ?? "")] ?? "all";
+                        applyApprovedMaterial(material, chosen === "all" ? undefined : Number(chosen));
                       }}
                       className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground"
                     >
@@ -992,7 +988,7 @@ export default function GeneratorPage() {
                     </button>
                   </div>
                 ) : material.extraction_status === "approved" ? (
-                  <button onClick={() => useApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>
+                  <button onClick={() => applyApprovedMaterial(material)} className="rounded-full bg-primary px-4 py-2 text-xs font-bold text-primary-foreground">Gunakan sebagai sumber AI</button>
                 ) : null}
                 <button onClick={() => rereadLearningMaterial(material)} disabled={materialBusy} className="rounded-full border px-4 py-2 text-xs font-bold disabled:opacity-50">Baca ulang file asli + ringkas</button>
                 <button onClick={() => { setReviewingMaterial(material); setReviewText(material.extracted_text || ""); setReviewSummary(material.summary || ""); }} className="rounded-full bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground">{material.extraction_status === "rejected" ? "Periksa ulang materi" : "Baca & periksa materi"}</button>
@@ -1006,10 +1002,10 @@ export default function GeneratorPage() {
             <div className="space-y-2 rounded-xl border bg-background p-3">
               <h4 className="font-bold text-sm">1. Ringkasan materi untuk dibaca</h4>
               <textarea value={reviewSummary} onChange={(e) => setReviewSummary(e.target.value)} rows={5} maxLength={6000} placeholder="Ringkasan isi materi akan tampil di sini..." className="w-full rounded-xl border bg-card p-3 text-sm" />
-              {(reviewingMaterial.outline || []).length > 0 && <div className="space-y-2"><h5 className="font-semibold text-sm">Peta isi / submateri</h5>{reviewingMaterial.outline.map((part: any, index: number) => <div key={index} className="rounded-lg bg-muted p-2" style={{ marginLeft: Math.max(0, Math.min(2, Number(part.level || 1) - 1)) * 14 }}><p className="text-sm font-semibold">{index + 1}. {part.heading}{part.page_reference ? " · " + part.page_reference : ""}</p>{part.parent_heading && <p className="text-xs text-muted-foreground">Bagian dari: {part.parent_heading}</p>}<p className="text-sm text-muted-foreground">{part.summary}</p></div>)}</div>}
+              {(reviewingMaterial.outline || []).length > 0 && <div className="space-y-2"><h5 className="font-semibold text-sm">Peta isi / submateri</h5>{reviewingMaterial.outline.map((part: SupabaseRow, index: number) => <div key={index} className="rounded-lg bg-muted p-2" style={{ marginLeft: Math.max(0, Math.min(2, Number(part.level || 1) - 1)) * 14 }}><p className="text-sm font-semibold">{index + 1}. {part.heading}{part.page_reference ? " · " + part.page_reference : ""}</p>{part.parent_heading && <p className="text-xs text-muted-foreground">Bagian dari: {part.parent_heading}</p>}<p className="text-sm text-muted-foreground">{part.summary}</p></div>)}</div>}
               {(reviewingMaterial.learning_objectives || []).length > 0 && <div><h5 className="font-semibold text-sm">Tujuan belajar</h5><ul className="list-disc pl-5 text-sm">{reviewingMaterial.learning_objectives.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul></div>}
               {(reviewingMaterial.key_concepts || []).length > 0 && <div><h5 className="font-semibold text-sm">Konsep penting</h5><p className="text-sm">{reviewingMaterial.key_concepts.join(" · ")}</p></div>}
-              {(reviewingMaterial.definitions || []).length > 0 && <div><h5 className="font-semibold text-sm">Istilah dan pengertian</h5><ul className="space-y-1 text-sm">{reviewingMaterial.definitions.map((item: any, index: number) => <li key={index}><b>{item.term}:</b> {item.meaning}</li>)}</ul></div>}
+              {(reviewingMaterial.definitions || []).length > 0 && <div><h5 className="font-semibold text-sm">Istilah dan pengertian</h5><ul className="space-y-1 text-sm">{reviewingMaterial.definitions.map((item: SupabaseRow, index: number) => <li key={index}><b>{item.term}:</b> {item.meaning}</li>)}</ul></div>}
               {(reviewingMaterial.examples || []).length > 0 && <div><h5 className="font-semibold text-sm">Contoh dari materi</h5><ul className="list-disc pl-5 text-sm">{reviewingMaterial.examples.map((item: string, index: number) => <li key={index}>{item}</li>)}</ul></div>}
             </div>
             <div className="space-y-2 rounded-xl border bg-background p-3">
