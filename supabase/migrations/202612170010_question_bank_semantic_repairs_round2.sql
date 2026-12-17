@@ -157,9 +157,9 @@ with raw as (
     and q.prompt not like 'Soal koordinat:%'
 ),
 parsed as (
-  select id,m[1] robot,m[2]::int col,m[3]::int row,
-    case when m[5] is null then m[4]::int when m[5]='kanan' then m[4]::int else 0 end right_steps,
-    case when m[5] is null then m[5]::int when m[5]='kiri' then m[4]::int else 0 end left_steps,
+  select id,prompt,m[1] robot,m[2]::int col,m[3]::int row,
+    case when prompt ~* 'column' then m[4]::int when m[5]='kanan' then m[4]::int else 0 end right_steps,
+    case when prompt ~* 'column' then m[5]::int when m[5]='kiri' then m[4]::int else 0 end left_steps,
     m[6]::int up_steps
   from raw where m is not null
 )
