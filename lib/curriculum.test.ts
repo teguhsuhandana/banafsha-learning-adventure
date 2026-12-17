@@ -6,8 +6,9 @@ describe("curriculum path guard", () => {
     expect(getCurriculumBand("MTH-04")).toBe("inti");
     expect(getCurriculumBand("IND-5")).toBe("inti");
     expect(getCurriculumBand("PPK-2")).toBe("inti");
-    expect(getCurriculumBand("IPAS-01")).toBe("inti");
+    expect(getCurriculumBand("IPAS-01")).toBe("pengayaan");
     expect(getCurriculumBand("SBD-06")).toBe("inti");
+    expect(getCurriculumBand("IPAS-06")).toBe("pengayaan");
     expect(getCurriculumBand("MTH-05")).toBe("pengayaan");
     expect(getCurriculumBand("MTH-13")).toBe("pengayaan");
     expect(getCurriculumBand("MTH-I01")).toBe("pengayaan");
