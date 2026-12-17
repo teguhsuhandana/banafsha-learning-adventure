@@ -2,6 +2,8 @@ export type CurriculumBand = "inti" | "pengayaan" | "tambahan" | "belum-diklasif
 export type CurriculumPath = "inti" | "pengayaan" | "semua";
 
 const CORE_SKILLS = new Set<string>([
+  // Perkalian tahap 1 (faktor 2 dan 3) dan bangun/pecahan/pola/data kelas 2 masuk jalur inti.
+  "MTH-I03", "MTH-I05", "MTH-SG-P2-03",
   // Legacy Grade 2 skills retained so existing history never loses its identity.
   "MTH-01", "MTH-02", "MTH-03", "MTH-04", "MTH-06",
   "MTH-08", "MTH-09", "MTH-10", "MTH-11", "MTH-12",
@@ -31,8 +33,8 @@ const ENRICHMENT_SKILLS = new Set<string>([
   // IPAS Grade 2 units are registered as enrichment in curriculum_unit_content.
   ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
   "MTH-05", "MTH-07", "MTH-13",
-  "MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05",
-  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-03", "MTH-SG-P2-04", "MTH-SG-P2-05",
+  "MTH-I01", "MTH-I02", "MTH-I04",
+  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-04", "MTH-SG-P2-05",
   "ENG-I01", "ENG-I02", "ENG-I03",
   "ENG-PHO-01", "ENG-PHO-02", "ENG-PHO-03", "ENG-PHO-04", "ENG-PHO-05", "ENG-PHO-06",
   "ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-READ", "ENG-CAM-S2-WRITE", "ENG-CAM-S2-USE",
@@ -67,6 +69,25 @@ export function isSkillAllowedForPath(skillId: string | null | undefined, reques
  * bridge-level number ranges under a core skill ID; they must not appear in a core
  * or mixed session until they are reviewed and assigned to the correct skill.
  */
+// Perkalian tahap 1: hanya tabel 2 dan 3 (pengali sampai 10). Tabel 4 dan 5 dibuka kemudian.
+const MULTIPLICATION_SKILLS = new Set<string>(["MTH-I03", "MTH-SG-P2-03"]);
+const MULTIPLICATION_STAGE_ONE_FACTORS = new Set<string>(["2", "3"]);
+
+function isWithinMultiplicationStageOne(skillId: string, prompt: string, answer: string): boolean {
+  const products = [...(prompt + " " + answer).matchAll(/(\d+)\s*[×x]\s*(\d+)/g)];
+  for (const match of products) {
+    const [, left, right] = match;
+    const factor = MULTIPLICATION_STAGE_ONE_FACTORS.has(left) ? left : right;
+    if (!MULTIPLICATION_STAGE_ONE_FACTORS.has(factor)) return false;
+    if (Number(left) > 10 || Number(right) > 10) return false;
+  }
+  const numbers = (prompt + " " + answer).match(/\d+/g) ?? [];
+  if (MULTIPLICATION_SKILLS.has(skillId)) {
+    return numbers.every((value) => Number(value) <= 30);
+  }
+  return true;
+}
+
 export function isQuestionWithinRegisteredCoreScope(question: {
   skill_id?: string | null;
   subject?: string | null;
@@ -75,6 +96,9 @@ export function isQuestionWithinRegisteredCoreScope(question: {
 }): boolean {
   if (question.subject !== "Matematika") return true;
   const id = String(question.skill_id ?? "");
+  if (MULTIPLICATION_SKILLS.has(id)) {
+    return isWithinMultiplicationStageOne(id, String(question.prompt ?? ""), String(question.answer ?? ""));
+  }
   const maximum = ["MTH-01", "MTH-02", "MTH-03"].includes(id)
     ? 50
     : ["MTH-04", "MTH-06"].includes(id)
