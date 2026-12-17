@@ -269,7 +269,7 @@ function QuizContent() {
                 scopes: infoScopes,
                 extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ". " +
                   (subjectFilter === "English"
-                    ? "Seluruh pertanyaan, pilihan, jawaban, dan penjelasan wajib menggunakan bahasa Inggris yang sederhana dan sesuai usia."
+                    ? "Pertanyaan dan instruksi wajib menggunakan English sederhana disertai bantuan terjemahan Bahasa Indonesia pada baris berikutnya. Pilihan jawaban yang sedang diuji tetap dalam English. Penjelasan wajib tersedia dalam English sederhana dan Bahasa Indonesia."
                     : "Seluruh pertanyaan, pilihan jawaban, kunci, dan penjelasan wajib menggunakan bahasa Indonesia. Dilarang membuat soal berkalimat bahasa Inggris untuk mapel ini; istilah asing hanya boleh dipakai jika benar-benar diperlukan dan diberi padanan bahasa Indonesia."),
                 difficulty: "Campuran",
                 count: countNeeded,
@@ -394,10 +394,72 @@ function QuizContent() {
       }
 
       // Urutan pilihan jawaban juga diacak.
-      const prepared = result.picked.map((q) => {
+      let prepared = result.picked.map((q) => {
         const opts = parseOptions(q.options_json);
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
+
+      // English remains the learning language, but every quiz prompt and feedback
+      // must also provide an age-appropriate Indonesian meaning. Keep answer choices
+      // in English so the child still practises the target vocabulary/phrases.
+      if (subjectFilter === "English" && prepared.length > 0) {
+        try {
+          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+          if (sessionError || !sessionData.session) throw new Error("Sesi login tidak ditemukan.");
+          const translationInput = prepared.map((q, index) => ({
+            id: String(q.id || index),
+            prompt: String(q.prompt || ""),
+            explanation: String(q.explain || ""),
+          }));
+          const translationPrompt = [
+            "Terjemahkan bantuan untuk soal English anak SD kelas 2 (usia 7-9 tahun) ke Bahasa Indonesia yang alami, sederhana, dan akurat.",
+            "Pertahankan teks bahasa Inggris asli; jangan menerjemahkan atau mengubahnya.",
+            "Jangan menerjemahkan pilihan jawaban atau kosakata yang sedang diuji.",
+            "Untuk pertanyaan/instruksi, berikan terjemahan makna yang jelas dan singkat.",
+            "Untuk explanation, berikan penjelasan Bahasa Indonesia yang membantu anak memahami alasan jawaban.",
+            "Untuk phonics, pertahankan huruf, bunyi, dan contoh kata bahasa Inggris yang sedang diuji; terjemahkan hanya instruksinya.",
+            "Jangan menambah petunjuk yang membocorkan jawaban. Setiap id harus muncul tepat satu kali.",
+            "Keluarkan HANYA JSON array. Setiap elemen wajib memiliki tiga field: id, prompt_id, explanation_id.",
+            "Soal:",
+            JSON.stringify(translationInput),
+          ].join("\n");
+          const translationResponse = await fetch("/api/generate-soal", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: "Bearer " + sessionData.session.access_token,
+            },
+            body: JSON.stringify({
+              prompt: translationPrompt,
+              system: "Kamu penerjemah pendidikan anak SD yang teliti. Pertahankan maksud pedagogis, konteks, dan istilah English yang sedang dipelajari. Jangan mengubah fakta atau memberi bocoran jawaban. Keluarkan hanya JSON valid.",
+              temperature: 0.1,
+            }),
+          });
+          const translationData = await translationResponse.json();
+          if (!translationResponse.ok) throw new Error(translationData.error || "Terjemahan belum tersedia.");
+          const match = String(translationData.text || "").match(/\[[\s\S]*\]/);
+          if (!match) throw new Error("Format terjemahan tidak valid.");
+          const translatedRows = JSON.parse(match[0]) as Array<{ id: string; prompt_id: string; explanation_id: string }>;
+          const translatedById = new Map(translatedRows.map((row) => [String(row.id), row]));
+          if (translatedById.size !== prepared.length || prepared.some((q, index) => {
+            const row = translatedById.get(String(q.id || index));
+            return !row || !String(row.prompt_id || "").trim() || !String(row.explanation_id || "").trim();
+          })) {
+            throw new Error("Terjemahan belum lengkap untuk semua soal. Silakan ulangi latihan.");
+          }
+          prepared = prepared.map((q, index) => {
+            const translated = translatedById.get(String(q.id || index))!;
+            return { ...q, prompt_id: translated.prompt_id.trim(), explain_id: translated.explanation_id.trim() };
+          });
+        } catch (error) {
+          setLoadError(error instanceof Error
+            ? "Bantuan terjemahan Bahasa Indonesia belum berhasil disiapkan: " + error.message
+            : "Bantuan terjemahan Bahasa Indonesia belum berhasil disiapkan. Silakan coba lagi.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+      }
       startedAtRef.current = Date.now();
       setQuestions(prepared);
       setLoading(false);
@@ -566,6 +628,8 @@ function QuizContent() {
       skillId: currentQ.skill_id ?? null,
       questionId: currentQ.id ?? null,
       explain: currentQ.explain || "Tidak ada penjelasan.",
+      promptTranslation: currentQ.prompt_id || "",
+      explainTranslation: currentQ.explain_id || "",
       curriculumUnitId: currentQ.curriculum_unit_id ?? null,
       difficulty: currentQ.difficulty ?? null,
       cognitiveLevel: currentQ.cognitive_level ?? null,
@@ -632,7 +696,8 @@ function QuizContent() {
           <div className="space-y-4">
             {history.map((h, i) => (
               <div key={i} className={`p-4 rounded-2xl border-l-4 ${h.isCorrect ? 'border-l-green-500 bg-green-50' : 'border-l-red-500 bg-red-50'}`}>
-                <p className="whitespace-pre-line font-medium mb-2">{i + 1}. {h.prompt}</p>
+                <p className="whitespace-pre-line font-medium mb-1">{i + 1}. {h.prompt}</p>
+                {h.promptTranslation ? <p className="mb-2 whitespace-pre-line text-sm text-muted-foreground">({h.promptTranslation})</p> : null}
                 <div className="text-sm space-y-1">
                   <p>Jawabanmu: <span className={h.isCorrect ? 'text-green-600 font-bold' : 'text-red-600 font-bold'}>{h.userAnswer}</span></p>
                   {!h.isCorrect && <p>Jawaban Benar: <span className="text-green-600 font-bold">{h.correctAnswer}</span></p>}
@@ -680,7 +745,12 @@ function QuizContent() {
             <VerticalSum a={vertical.a} b={vertical.b} op={vertical.op} className="text-5xl" />
           </div>
         ) : (
-          <h2 className="mb-4 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+          <>
+            <h2 className="mb-1 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+            {subjectFilter === "English" && currentQ.prompt_id ? (
+              <p className="mb-4 whitespace-pre-line text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">({currentQ.prompt_id})</p>
+            ) : null}
+          </>
         )}
 
         {currentQ.q_type === "SHORT_ANSWER" ? (
@@ -737,7 +807,10 @@ function QuizContent() {
               {isRight ? "🎉 Jawaban Benar!" : "💡 Belum tepat, yuk kita pelajari!"}
               {!isRight && <span className="ms-2 text-base font-semibold">Jawaban benar: {currentQ.answer}</span>}
             </p>
-            <p className="mt-1 line-clamp-2 text-sm">{currentQ.explain || "Tidak ada penjelasan."}</p>
+            <p className="mt-1 text-sm">{currentQ.explain || "Tidak ada penjelasan."}</p>
+            {subjectFilter === "English" && currentQ.explain_id ? (
+              <p className="mt-1 text-sm font-medium">({currentQ.explain_id})</p>
+            ) : null}
             {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
             <FlagButton key={currentQ.id} questionId={String(currentQ.id)} student={studentName} />
             <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
