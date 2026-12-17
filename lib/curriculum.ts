@@ -4,6 +4,8 @@ export type CurriculumPath = "inti" | "pengayaan" | "semua";
 const CORE_SKILLS = new Set<string>([
   // Perkalian tahap 1 (faktor 2 dan 3) dan bangun/pecahan/pola/data kelas 2 masuk jalur inti.
   "MTH-I03", "MTH-I05", "MTH-SG-P2-03",
+  // Silabus Singapura P2 (Okt 2025): bilangan sampai 1000, bersusun 3 digit, dan membandingkan pecahan.
+  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-04",
   // Legacy Grade 2 skills retained so existing history never loses its identity.
   "MTH-01", "MTH-02", "MTH-03", "MTH-04", "MTH-06",
   "MTH-08", "MTH-09", "MTH-10", "MTH-11", "MTH-12",
@@ -34,7 +36,7 @@ const ENRICHMENT_SKILLS = new Set<string>([
   ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
   "MTH-05", "MTH-07", "MTH-13",
   "MTH-I01", "MTH-I02", "MTH-I04",
-  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-04", "MTH-SG-P2-05",
+  "MTH-SG-P2-05",
   "ENG-I01", "ENG-I02", "ENG-I03",
   "ENG-PHO-01", "ENG-PHO-02", "ENG-PHO-03", "ENG-PHO-04", "ENG-PHO-05", "ENG-PHO-06",
   "ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-READ", "ENG-CAM-S2-WRITE", "ENG-CAM-S2-USE",
