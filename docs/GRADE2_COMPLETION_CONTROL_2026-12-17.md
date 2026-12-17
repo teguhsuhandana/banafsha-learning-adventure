@@ -1,12 +1,14 @@
 # Banafsha Grade 2 Completion Control
 **Last verified:** 17 December 2026  
-**Production baseline:** `b8cd7d3f7ba6ec9ace03689322e84c2df37af529` — Vercel READY
+**Production:** commit `1e65832c40967a1a9fd95adfb343223f73e40442` — Vercel READY  
+**Deployment:** `dpl_98eWX1ePB3pPxXwT8kW1AwPXjV2m`
 
 ## Executive status
-- Production baseline deployment `dpl_4vVYXpq9H16aVqJ4XJKKL8xoNc92` is READY; 24-hour runtime-error query returned no errors.
-- Current database totals after the L06 quality quarantine: **6,739 reviewed_pass**, **268 duplicate_candidate**, **40 legacy_mapped_pending_review** = **7,047 questions**.
+- Production deployment is READY; the latest deployment is attached to the PR #32 merge commit. The 24-hour runtime-error query returned no errors.
+- Current database totals: **6,739 reviewed_pass**, **268 duplicate_candidate**, **40 legacy_mapped_pending_review** = **7,047 questions**.
 - All 7,047 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,661 use `mapped` and 78 use `generated_from`; both are linked relations.
 - Reviewed MCQ integrity audit: zero non-array options, zero answer keys absent from options, zero duplicate options. 61 reviewed MCQs have three options; this is not inherently invalid.
+- 20 quarantined rows with comma-concatenated options have now had their option arrays structurally repaired. They remain pending; none was promoted.
 - Cambridge: Listening **30 reviewed_pass** (browser speech-synthesis TTS, not recorded speaker audio); Writing **40 reviewed_pass** (short typed responses); Speaking **62 reviewed_pass + 9 pending**, but all 71 records are MCQ and have no audio field. Phrase selection is not oral production.
 - Math L06 / `MTH-GEO-03`: **53 reviewed_pass, 34 duplicate_candidate, 15 pending review**. The 15 quarantined items repeated the same object/chair position-recall template; several assessment indicators did not match the direction tested.
 - Math L08 / `MTH-NUM-07`: **25 reviewed_pass, 20 duplicate_candidate**. Its 25 reviewed items are a small bank; five are repeated one-step successor questions and the remainder need a coverage review before expanding.
@@ -25,8 +27,9 @@
 | Cambridge mapping | 30 Listening + 40 Writing mapped to canonical units | Migration `20261217120000_link_cambridge_listening_writing_questions_to_units` |
 | Unit learning supports | Examples, misconceptions and home activities populated for 24 units | Migration `20261217040000_complete_grade2_unit_examples_misconceptions_home_practice`; units remain `needs_review` |
 | Enrichment prerequisite gate | Direct skill URL and unit launch both enforce prerequisite mastery | PR #28; CI passed |
-| L06 safety quarantine | 15 repeated, weakly aligned items moved from reviewed_pass to pending review; rows preserved | Migration `20261217130000_quarantine_repetitive_grade2_math_l06_position_recall_items` |
-| Production baseline | Commit `b8cd7d3f7ba6ec9ace03689322e84c2df37af529`, Vercel READY | Deployment `dpl_4vVYXpq9H16aVqJ4XJKKL8xoNc92` |
+| L06 safety quarantine | 15 repetitive, weakly aligned items moved from reviewed_pass to pending review | Migration `20261217130000_quarantine_repetitive_grade2_math_l06_position_recall_items` |
+| Quarantined options repair | 20 option arrays reconstructed; answer membership verified; quality status unchanged | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
+| Production baseline | PR #32 merged; deployment READY on commit `1e65832c40967a1a9fd95adfb343223f73e40442` | Deployment `dpl_98eWX1ePB3pPxXwT8kW1AwPXjV2m` |
 
 ## 2. Remaining work
 | Workstream | Current state | Required action |
@@ -35,7 +38,7 @@
 | Math L08 | 25 reviewed_pass, 20 duplicate_candidate | Build broader coverage of number words, place value, bundling, comparing, ordering, number lines, patterns and transfer tasks |
 | Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit content coverage, distractors and scenario reasoning |
 | Cambridge Speaking | 62 reviewed_pass + 9 pending; all MCQ, no audio | Implement learner speech-response capture, transcript persistence and formative feedback; MCQ remains warm-up only |
-| Pending questions | 40 pending; 20 contain comma-concatenated choices | Repair only when original options are unambiguous; retain uncertain items in quarantine |
+| Pending questions | 40 pending; 20 option arrays repaired but still pending content review | Review content, distractors and assessment modality individually; retain uncertain items in quarantine |
 | Duplicate candidates | 268; 196 exact prompt matches | Review semantic pairs and preserve audit trail |
 | 24 curriculum units | 24 `needs_review` | Validate against original curriculum references and obtain pedagogical sign-off |
 | Curriculum inventory | 61 units | Verify subject/track classification and progression, especially IPAS |
