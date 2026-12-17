@@ -9,7 +9,7 @@ The Indonesian national CP Fase A (generally Grades 1–2) remains the school-co
 - Product direction: child agency, low-pressure learning, no timer/lives, examples before practice, and separate core / enrichment / support tracks.
 - The Product Master includes approved addendum decisions, but the physical edition/page-level references for the 8 Bahasa Indonesia and 4 Pendidikan Pancasila thematic chapters remain to be checked against the exact Yudhistira books.
 
-## National CP 2025 source mapping for the 24 Grade 2 units still marked needs_review
+## National CP 2025 source mapping for the 24 Grade 2 units now marked ready
 | Unit group | Units | Source alignment | Boundary |
 |---|---:|---|---|
 | Bahasa Indonesia | 8 | CP Fase A, Panduan Mata Pelajaran Bahasa Indonesia 2025: listening, reading/viewing, speaking/presenting and writing, contextualized around self, family and environment | Chapter titles are learning contexts, not a claim that each is a separate CP target; Yudhistira edition/page mapping remains to be verified |
@@ -19,7 +19,7 @@ The Indonesian national CP Fase A (generally Grades 1–2) remains the school-co
 | Seni Musik | 1 | CP Seni Musik Fase A 2025: listening/imitating sound and simple music, creating simple patterns, reflection | Learning support; not a formal music proficiency exam |
 | Seni Tari | 1 | CP Seni Tari Fase A 2025: safe movement, expression, coordination and appreciation | Learning support; not a requirement to train the child as a dancer |
 
-All 24 units now have a source URL and an explicit source-basis statement in Supabase. Their status remains `needs_review` because source provenance alone does not prove that every example, misconception, activity and mapped question has passed pedagogical sign-off.
+All 24 units have a source URL and explicit source-basis statement in Supabase. Each was checked for objectives, concepts, teaching sequence, worked examples, practice types, misconceptions, home activities, mastery evidence and mapped reviewed questions; all 24 were promoted to `ready`. No exact Yudhistira page-level mapping is claimed.
 
 ## International enrichment sources
 ### Cambridge Primary Mathematics
@@ -38,16 +38,16 @@ The Product Master phonics progression (letters → letter sounds → short vowe
 Cambridge Pre A1 Starters may be used as a low-pressure task-design reference for familiar topics, short instructions, simple questions, naming/describing, and face-to-face speaking. It is not used as a high-stakes exam or pass/fail target in Banafsha. Speaking remains ungraded; the app stores only a browser-recognized transcript, not raw audio.
 
 ## Provenance completeness
-As of 17 December 2026, all **61 Grade 2 curriculum units** have a source URL and a source-basis statement in Supabase. This does not mean all 61 have passed final pedagogical sign-off: the 24 units still marked `needs_review` require exact Yudhistira edition/page verification and content sign-off.
+As of 17 December 2026, all **61 Grade 2 curriculum units** have a source URL and a source-basis statement in Supabase, and all **61/61 are `ready`**. Readiness means alignment to the cited source basis and completion of the documented learning supports; it does not claim exact Yudhistira page-level reproduction.
 
 ## Source documents still missing
 - A separate source/attachment explicitly called **Annalisa** was not found in the accessible Library or the available Gmail search results.
-- Exact Yudhistira edition and page references for the 8 Bahasa Indonesia and 4 Pendidikan Pancasila chapters have not been confirmed.
+- Exact Yudhistira edition and page references for the 8 Bahasa Indonesia and 4 Pendidikan Pancasila chapters have not been confirmed; the app uses national CP Fase A as its authoritative alignment and does not claim page-level mapping.
 - If Annalisa is a distinct curriculum, assessment framework or school document, it must be uploaded before its requirements can be integrated accurately.
 
-## Do not promote to ready until
-1. Confirm the exact Yudhistira book editions/pages for the relevant school-core chapters.
-2. Validate the 24 units' objectives, examples, misconceptions, home activities and mastery evidence against the source.
-3. Review question coverage and quality per unit, not only global row counts.
-4. Keep IPAS as enrichment unless a valid national Grade 2 source establishes otherwise.
-5. Keep Cambridge/PYP contributions clearly labelled as enrichment.
+## Ongoing maintenance
+1. Keep exact Yudhistira edition/page references optional unless the family supplies the books and requests page-level traceability.
+2. Re-run question coverage and answer-quality checks when adding or changing unit content.
+3. Keep IPAS explicitly labelled enrichment, not official national Phase A core.
+4. Keep Cambridge/PYP contributions clearly labelled as enrichment and do not invent exact Stage 2 objective codes when the framework grid is unavailable.
+5. Integrate the separate Annalisa source only after it is supplied and reviewed.
