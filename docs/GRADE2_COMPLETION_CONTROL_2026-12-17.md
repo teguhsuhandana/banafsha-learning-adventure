@@ -1,64 +1,65 @@
 # Banafsha Grade 2 Completion Control
 **Last verified:** 17 December 2026  
-**Production:** `89c5ece8adc2f17446136f8cefdc1833a215b0fc` — Vercel READY  
-**Purpose:** Single source of truth for remaining Grade 2 completion work and regression prevention.
+**Production baseline:** `b8cd7d3f7ba6ec9ace03689322e84c2df37af529` — Vercel READY
 
 ## Executive status
-- Production deployment is READY and PR #28 is merged.
-- Current question quality counts: **6,754 reviewed_pass**, **268 duplicate_candidate**, **25 legacy_mapped_pending_review** (7,047 total).
-- Cambridge practice: Listening **30/30 reviewed_pass** (browser speech-synthesis TTS, not studio-recorded audio); Writing **40/40 reviewed_pass** (short typed responses); Speaking **62 reviewed_pass + 9 pending**, but the MCQ phrase-selection format is not oral-production assessment.
-- Cambridge Listening and Writing items are now mapped to their canonical units: 30/30 to `CAM-ESL-S2-LIS`, 40/40 to `CAM-ESL-S2-WRITE`. This fixes the previous 65 reviewed questions without a curriculum-unit link.
-- Math L06 / `MTH-GEO-03`: **68 reviewed_pass + 34 duplicate_candidate**. Math L08 / `MTH-NUM-07`: **25 reviewed_pass + 20 duplicate_candidate**. The duplicate candidates must not be counted as usable questions.
+- Production baseline deployment `dpl_4vVYXpq9H16aVqJ4XJKKL8xoNc92` is READY; 24-hour runtime-error query returned no errors.
+- Current database totals after the L06 quality quarantine: **6,739 reviewed_pass**, **268 duplicate_candidate**, **40 legacy_mapped_pending_review** = **7,047 questions**.
+- All 7,047 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,661 use `mapped` and 78 use `generated_from`; both are linked relations.
+- Reviewed MCQ integrity audit: zero non-array options, zero answer keys absent from options, zero duplicate options. 61 reviewed MCQs have three options; this is not inherently invalid.
+- Cambridge: Listening **30 reviewed_pass** (browser speech-synthesis TTS, not recorded speaker audio); Writing **40 reviewed_pass** (short typed responses); Speaking **62 reviewed_pass + 9 pending**, but all 71 records are MCQ and have no audio field. Phrase selection is not oral production.
+- Math L06 / `MTH-GEO-03`: **53 reviewed_pass, 34 duplicate_candidate, 15 pending review**. The 15 quarantined items repeated the same object/chair position-recall template; several assessment indicators did not match the direction tested.
+- Math L08 / `MTH-NUM-07`: **25 reviewed_pass, 20 duplicate_candidate**. Its 25 reviewed items are a small bank; five are repeated one-step successor questions and the remainder need a coverage review before expanding.
 - Pancasila B02 / `PPK-2`: **100 reviewed_pass + 18 duplicate_candidate**.
-- Curriculum inventory: **61 units**. Twenty-four units remain `needs_review`; unit-specific objectives, concepts, teaching sequences, worked examples, misconceptions, home activities and mastery evidence were drafted, but source validation and pedagogical sign-off are still required.
-- No claim of authenticated child-session QA or full pedagogical sign-off is made.
+- Curriculum inventory: **61 Grade 2 units — 37 ready, 24 needs_review**. Unit-specific learning supports exist for the 24, but source validation and pedagogical sign-off are outstanding.
+- Duplicate audit: all 268 duplicate candidates reference an existing target; 196 have exact prompt matches. Remaining pairs need semantic review. No candidate has been automatically deleted or reinstated.
+- Authenticated learner E2E QA has not been completed.
 
 ## 1. Completed and verified
 | Work | Result | Evidence |
 |---|---|---|
-| Structural MCQ repair | 77 safely reconstructable items repaired; 20 ambiguous items quarantined | Supabase migration `20261217021828_repair_malformed_mcq_options_and_quarantine_ambiguous` |
-| Active malformed-option regression | 0 active MCQs matched the malformed-option signature in the last recorded audit | Round 2 audit |
-| Cambridge Listening | 30 TTS listening items, answer choices and explanations | Supabase migration `20261217041000_seed_cambridge_grade2_tts_listening_practice_30` |
-| Cambridge Writing | 40 short typed-response items | Supabase migration `20261217042000_expand_cambridge_grade2_typed_writing_to_40` |
-| Cambridge unit mapping | 30 Listening + 40 Writing linked to canonical unit IDs | Migration `20261217120000_link_cambridge_listening_writing_questions_to_units`; post-write count 30/30 and 40/40 |
-| 24 unit learning supports | Unit-specific examples, misconceptions and home activities populated | Migration `20261217040000_complete_grade2_unit_examples_misconceptions_home_practice`; units remain `needs_review` |
-| Enrichment gate | Prerequisite check implemented for direct skill URL and unit launch | PR #28; CI passed |
-| PR #28 release | Merged; TypeScript, unit tests, production build passed | Commit `89c5ece8adc2f17446136f8cefdc1833a215b0fc`; Vercel deployment READY |
+| Structural MCQ repair | 77 reconstructable items repaired; 20 ambiguous items quarantined | Migration `20261217021828_repair_malformed_mcq_options_and_quarantine_ambiguous` |
+| Reviewed MCQ invariants | No malformed option arrays, missing answer membership, or duplicate choices | Global SQL audit, 17 Dec 2026 |
+| Cambridge Listening | 30 TTS listening items | Migration `20261217041000_seed_cambridge_grade2_tts_listening_practice_30` |
+| Cambridge Writing | 40 short typed-response items | Migration `20261217042000_expand_cambridge_grade2_typed_writing_to_40` |
+| Cambridge mapping | 30 Listening + 40 Writing mapped to canonical units | Migration `20261217120000_link_cambridge_listening_writing_questions_to_units` |
+| Unit learning supports | Examples, misconceptions and home activities populated for 24 units | Migration `20261217040000_complete_grade2_unit_examples_misconceptions_home_practice`; units remain `needs_review` |
+| Enrichment prerequisite gate | Direct skill URL and unit launch both enforce prerequisite mastery | PR #28; CI passed |
+| L06 safety quarantine | 15 repeated, weakly aligned items moved from reviewed_pass to pending review; rows preserved | Migration `20261217130000_quarantine_repetitive_grade2_math_l06_position_recall_items` |
+| Production baseline | Commit `b8cd7d3f7ba6ec9ace03689322e84c2df37af529`, Vercel READY | Deployment `dpl_4vVYXpq9H16aVqJ4XJKKL8xoNc92` |
 
-## 2. Remaining work — required before completion
-| Workstream | Verified state | Required action |
+## 2. Remaining work
+| Workstream | Current state | Required action |
 |---|---|---|
-| Math L06 question bank | 68 reviewed_pass, 34 duplicate_candidate | Add 32 genuinely distinct, mapped, reviewed items to reach 100 |
-| Math L08 question bank | 25 reviewed_pass, 20 duplicate_candidate | Add 75 genuinely distinct, mapped, reviewed items to reach 100 |
-| Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit coverage and distractors; no extra questions required merely to meet count |
-| Cambridge Speaking | 62 reviewed_pass + 9 pending; phrase-selection MCQs are not oral production | Build a spoken-response flow with learner audio/transcript or adult-observation rubric, persist attempt and feedback; retain MCQ as warm-up only |
-| 24 curriculum units | All `needs_review` | Validate every unit against source documents and inspect learning objective, examples, misconceptions, practice and mapped questions before sign-off |
-| Pending questions | 25 `legacy_mapped_pending_review` | Resolve individually; malformed choices or modality mismatch remain quarantined until repaired and reviewed |
-| Duplicate candidates | 268 | Audit duplicate pairs and preserve archive; only reinstate after content-level review |
-| Curriculum inventory | 61 units; IPAS classification requires verification | Reconcile 60/61 inventory reporting and validate all six IPAS learning tracks against intended product progression |
-| Unlinked reviewed questions | 65 Cambridge records fixed; re-run global query | Confirm no unexplained reviewed items remain without a unit link |
-| Authenticated learner QA | Not completed | Test account/profile selection, lesson, quiz, audio, typed answer, save, history, retry and recovery |
-| Production E2E regression | Not completed | Run complete learner journey on the exact production deployment and inspect runtime errors |
+| Math L06 | 53 reviewed_pass, 34 duplicate_candidate, 15 pending | Replace weak template items with varied spatial reasoning, map reading, orientation and multi-step route tasks; audit all remaining 53 |
+| Math L08 | 25 reviewed_pass, 20 duplicate_candidate | Build broader coverage of number words, place value, bundling, comparing, ordering, number lines, patterns and transfer tasks |
+| Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit content coverage, distractors and scenario reasoning |
+| Cambridge Speaking | 62 reviewed_pass + 9 pending; all MCQ, no audio | Implement learner speech-response capture, transcript persistence and formative feedback; MCQ remains warm-up only |
+| Pending questions | 40 pending; 20 contain comma-concatenated choices | Repair only when original options are unambiguous; retain uncertain items in quarantine |
+| Duplicate candidates | 268; 196 exact prompt matches | Review semantic pairs and preserve audit trail |
+| 24 curriculum units | 24 `needs_review` | Validate against original curriculum references and obtain pedagogical sign-off |
+| Curriculum inventory | 61 units | Verify subject/track classification and progression, especially IPAS |
+| Authenticated QA | Not completed | Test profile ownership, lesson, quiz, TTS, typed response, result persistence, history, retry and recovery in a legitimate learner session |
+| Production E2E | Not completed | Test full learner journey against the exact final deployment |
 
 ## 3. Release gates
-Do not mark the project 100% until all gates pass:
-1. Each unit has a specific, observable objective and a source reference that has been checked.
-2. Examples teach the target skill before questions assess it.
-3. Every active item has correct subject, skill and unit mapping, age-appropriate language, valid answer key, distinct options and a teaching explanation.
-4. Duplicate candidates and pending items are excluded from learner delivery.
-5. Listening uses audible input; Speaking elicits spoken output; Writing elicits written output.
-6. Enrichment is optional and prerequisite-gated without blocking school-core learning.
+Do not claim 100% until all conditions pass:
+1. Every unit has observable objectives, accurate source basis and age-appropriate teaching content.
+2. Worked examples teach the skill before assessment.
+3. Active questions have verified answers, distinct plausible distractors, explanation, correct unit mapping and adequate cognitive/format variety.
+4. Pending and duplicate-candidate records are excluded from learner delivery.
+5. Listening presents audible input; Speaking elicits and stores spoken output; Writing elicits written output.
+6. Enrichment prerequisites work without blocking school-core learning.
 7. Authenticated learner progress, identity, persistence, history, retry and recovery pass.
 8. TypeScript, unit tests, production build and targeted E2E tests pass.
 9. Production is READY on the exact reviewed commit.
 
-## 4. Regression-prevention protocol
-- Do not bulk-promote units or questions based on row counts.
-- Every data change must have a versioned SQL migration and a before/after query.
-- Every app change must pass typecheck, unit tests and production build before merge.
-- Keep uncertain items quarantined; never guess a key, source, media asset or curriculum mapping.
-- Re-run invariants: mapping, duplicate prompts/options, answer membership, malformed MCQs, missing media, age/grade fit and quality status.
-- Record exact commit, migration, deployment ID/state, counts and limitations.
+## 4. Regression prevention
+- Never bulk-promote content based on counts.
+- Every data change requires a versioned migration and before/after verification.
+- Every application change requires typecheck, unit tests, production build and relevant E2E checks.
+- Preserve uncertain items in quarantine; never guess an answer key, source or curriculum mapping.
+- Re-run mapping, duplicate, answer-membership, malformed-MCQ, modality, age/grade and quality-status invariants.
+- Record commit, migration, deployment, verified counts and known limitations.
 
-## 5. Completion definition
-The project is complete only when all unit content and learner-facing questions have passed pedagogical review, modality-specific assessment is implemented, enrichment gates work, authenticated learner QA and end-to-end production regression pass, and Production is READY on the exact reviewed commit. A READY deployment alone is not completion.
+**Completion definition:** Banafsha is 100% only after content and question-bank pedagogical review, modality-specific assessments, prerequisite gates, authenticated learner QA and full production regression all pass. Production READY alone is not completion.
