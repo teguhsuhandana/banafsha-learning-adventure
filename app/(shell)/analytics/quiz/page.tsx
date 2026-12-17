@@ -13,7 +13,7 @@ import { isQuestionAllowedForPath, isSkillAllowedForPath } from "@/lib/curriculu
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
 import { MATERI } from "@/lib/materi-map";
-import { SCOPES, SYSTEM_V3, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
+import { SCOPES, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
 import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 
 
@@ -328,7 +328,7 @@ function QuizContent() {
                   "Content-Type": "application/json",
                   Authorization: "Bearer " + sessionData.session.access_token,
                 },
-                body: JSON.stringify({ prompt, system: SYSTEM_V3, temperature: 0.5 }),
+                body: JSON.stringify({ prompt, task: "generate_v3", temperature: 0.5 }),
               });
               const responseData = await response.json();
               if (!response.ok) throw new Error(responseData.error || "Generator AI tidak tersedia.");
@@ -477,7 +477,7 @@ function QuizContent() {
             },
             body: JSON.stringify({
               prompt: translationPrompt,
-              system: "Kamu penerjemah pendidikan anak SD yang teliti. Pertahankan maksud pedagogis, konteks, dan istilah English yang sedang dipelajari. Jangan mengubah fakta atau memberi bocoran jawaban. Keluarkan hanya JSON valid.",
+              task: "translate",
               temperature: 0.1,
             }),
           });
