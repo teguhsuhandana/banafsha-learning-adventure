@@ -316,4 +316,37 @@ where question_id in (
  'B2M-MTH-Y2-L08-012','QA14-MTH-033','QA14-MTH-043'
 );
 
+
+-- Remove five exact duplicate phonics prompts found in the full-bank scan.
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-PHO-U04-034'
+where id='B2E-ENG-PHO-U06-034' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-PHO-U03-097'
+where id='B2E-ENG-PHO-U05-095' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-PHO-U03-018'
+where id='B2E-ENG-PHO-U06-018' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-PHO-U02-028'
+where id='B2E-ENG-PHO-U06-028' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-PHO-U03-038'
+where id='B2E-ENG-PHO-U06-038' and quality_status='reviewed_pass';
+
+-- Correct four duplicated preposition prompts and replace them with new contexts.
+update public.questions set assessment_indicator='Mengidentifikasi preposisi "in" untuk menunjukkan letak di dalam.' where id='B2E-ENG-Y2-U05-010';
+update public.questions set assessment_indicator='Mengidentifikasi preposisi "on" untuk menunjukkan letak di atas.' where id='B2E-ENG-Y2-U05-020';
+update public.questions set assessment_indicator='Mengidentifikasi preposisi "under" untuk menunjukkan letak di bawah.' where id='B2E-ENG-Y2-U05-030';
+update public.questions set assessment_indicator='Mengidentifikasi frasa "next to" untuk menunjukkan letak di samping.' where id='B2E-ENG-Y2-U05-040';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-Y2-U05-010' where id='B2E-ENG-Y2-U05-070' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-Y2-U05-020' where id='B2E-ENG-Y2-U05-080' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-Y2-U05-030' where id='B2E-ENG-Y2-U05-090' and quality_status='reviewed_pass';
+update public.questions set quality_status='duplicate_candidate',duplicate_of='B2E-ENG-Y2-U05-040' where id='B2E-ENG-Y2-U05-100' and quality_status='reviewed_pass';
+
+insert into public.questions
+(id,skill_id,subject,q_type,difficulty,prompt,options_json,answer,"explain",curriculum_unit_id,curriculum_unit_link_type,cognitive_level,assessment_indicator,misconception_tag,quality_status,generated_batch_id,source_section)
+values
+('BNA-ENG-U05-AUDIT-101','ENG-S1-U05-02','English','MCQ','Sedang','The cat is between two boxes. Which phrase tells where the cat is?','["between","under","on","next to"]'::jsonb,'between','The word "between" tells us the cat is in the space separating the two boxes.','ENG-Y2-U05','mapped','Apply','Menggunakan "between" untuk menunjukkan posisi di antara dua benda.','preposition_of_place','reviewed_pass','AUDIT-20261217-ENGU05-REPAIR','Prepositions of place'),
+('BNA-ENG-U05-AUDIT-102','ENG-S1-U05-02','English','MCQ','Sedang','The ball is behind the box. Which word tells where the ball is?','["behind","in","on","under"]'::jsonb,'behind','The word "behind" tells us the ball is at the back of the box.','ENG-Y2-U05','mapped','Apply','Menggunakan "behind" untuk menunjukkan posisi di belakang.','preposition_of_place','reviewed_pass','AUDIT-20261217-ENGU05-REPAIR','Prepositions of place'),
+('BNA-ENG-U05-AUDIT-103','ENG-S1-U05-02','English','MCQ','Sulit','A pencil is inside the pencil case, and the book is beside it. Which phrase tells where the book is?','["next to the pencil case","under the pencil case","in the pencil case","on the pencil case"]'::jsonb,'next to the pencil case','The book is beside the pencil case, so "next to the pencil case" describes its position.','ENG-Y2-U05','mapped','Analyze/Reason','Membaca petunjuk posisi dari hubungan dua benda.','preposition_of_place','reviewed_pass','AUDIT-20261217-ENGU05-REPAIR','Prepositions of place'),
+('BNA-ENG-U05-AUDIT-104','ENG-S1-U05-02','English','MCQ','Sulit','The chair is in front of the table, not behind it or under it. Which phrase describes the chair''s position?','["in front of the table","behind the table","under the table","on the table"]'::jsonb,'in front of the table','The phrase "in front of the table" describes the chair''s position.','ENG-Y2-U05','mapped','Analyze/Reason','Membedakan frasa posisi dalam konteks.','preposition_of_place','reviewed_pass','AUDIT-20261217-ENGU05-REPAIR','Prepositions of place')
+on conflict (id) do nothing;
+
+
 commit;
