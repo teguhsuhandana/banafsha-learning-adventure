@@ -297,7 +297,18 @@ update public.questions set q_type='SHORT_ANSWER',options_json='[]'::jsonb,
  assessment_indicator='Menulis kata fungsi yang tepat dalam kalimat sederhana.'
 where id='BNA-ENG-CAM-S2-WRITE-05';
 
--- Fix the two flagged Mathematics answer keys, clarify the fraction item and clear repaired flags.
+-- Correct the two flagged Mathematics answer keys and the fraction comparison.
+update public.questions set options_json='["4","5","3","6"]'::jsonb,answer='4',
+ explain='9 + 4 = 13, jadi bilangan yang harus ditambahkan adalah 4.'
+where id='QA14-MTH-033';
+update public.questions set options_json='["5","9","4","6"]'::jsonb,answer='5',
+ explain='14 − 5 = 9, jadi bilangan yang tepat untuk mengisi kotak adalah 5.'
+where id='QA14-MTH-043';
+update public.questions set prompt='Dua kue berukuran sama besar. Kue pertama dibagi menjadi 2 bagian sama besar, sedangkan kue kedua dibagi menjadi 4 bagian sama besar. Potongan mana yang lebih besar: setengah atau seperempat?',
+ explain='Jika ukuran kue utuh sama, satu dari dua bagian (setengah) lebih besar daripada satu dari empat bagian (seperempat).'
+where id='QA14-MTH-067';
+
+-- Clear repaired user flags.
 delete from public.question_flags
 where question_id in (
  'AI-1797205593395-18-pxzy','B2E-ENG-Y2-U02-079','B2E-ENG-Y2-U02-053',
