@@ -95,3 +95,8 @@ The English active shortfall is 75 items (Listening 40, Writing 35); Mathematics
 All 60 units remain `in_progress`. A unit must not be labelled `ready` merely because it reaches a row-count target. Readiness must be based on active unique questions, mapped indicators, balanced difficulty, answer-key validity, age-appropriate wording, and the response modality required by the skill.
 
 **Next audit phase:** review the remaining active questions in batches, prioritize the five underfilled units above, then expand modality coverage and perform authenticated learner-session testing before any unit is signed off.
+
+
+## 7. Additional Mathematics L06 verification
+- All 58 coordinate-route items were recalculated from their stated starting coordinates and movement instructions; **58/58 answer keys matched**.
+- Three spatial-position scenarios were rewritten because the reference objects were unnatural or incomplete (object inside a table, shoes outside a table, and an object “between a table”). They now use a box or two tables as clear reference objects.
