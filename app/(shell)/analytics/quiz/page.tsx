@@ -156,6 +156,52 @@ function QuizContent() {
         }
         selectedUnit = unit as SupabaseRow;
       }
+
+      // Resolve the unit for direct skill URLs too, so a learner cannot bypass
+      // prerequisite checks by omitting the unit query parameter.
+      if (!selectedUnit && skillFilter) {
+        const { data: unitBySkill } = await supabase
+          .from("curriculum_unit_content")
+          .select("*")
+          .eq("primary_skill_id", skillFilter)
+          .eq("content_status", "ready")
+          .limit(1)
+          .maybeSingle();
+        if (unitBySkill) selectedUnit = unitBySkill as SupabaseRow;
+      }
+
+      // Enrichment units with prerequisites are unlocked only after the learner
+      // has demonstrated mastery (>=85% on 10 latest distinct questions across
+      // at least two days) for every prerequisite skill.
+      const prerequisiteSkillIds = Array.isArray(selectedUnit?.prerequisite_skill_ids)
+        ? (selectedUnit.prerequisite_skill_ids as unknown[]).map(String).filter(Boolean)
+        : [];
+      if (prerequisiteSkillIds.length > 0) {
+        const { data: prerequisiteEvidence, error: prerequisiteError } = await supabase
+          .from("question_results")
+          .select("student_id, student_name, subject, skill_id, question_id, is_correct, created_at")
+          .eq("student_id", activeStudent.id)
+          .in("skill_id", prerequisiteSkillIds)
+          .order("created_at", { ascending: false })
+          .limit(5000);
+        if (prerequisiteError) {
+          setLoadError("Gerbang pengayaan belum dapat memeriksa hasil belajar prasyarat. Coba kembali setelah koneksi pulih.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+        const prerequisiteMastery = computeMastery((prerequisiteEvidence || []) as ResultRow[]);
+        const lockedSkills = prerequisiteSkillIds.filter((requiredSkill) =>
+          prerequisiteMastery.find((item) => item.skillId === requiredSkill)?.level !== "dikuasai"
+        );
+        if (lockedSkills.length > 0) {
+          setLoadError("Misi pengayaan ini belum terbuka. Kuasai dahulu semua keterampilan prasyarat dengan latihan bertahap; setiap keterampilan perlu minimal 10 jawaban terbaru dengan ketepatan 85% atau lebih pada sedikitnya dua hari. Tidak perlu terburu-buru.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+      }
+
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
       const all: QuestionRow[] = [];
       for (let from = 0; from < 20000; from += 1000) {
