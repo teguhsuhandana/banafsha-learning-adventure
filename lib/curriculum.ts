@@ -28,6 +28,8 @@ const CORE_SKILLS = new Set<string>([
 ]);
 
 const ENRICHMENT_SKILLS = new Set<string>([
+  // IPAS Grade 2 units are registered as enrichment in curriculum_unit_content.
+  ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
   "MTH-05", "MTH-07", "MTH-13",
   "MTH-I01", "MTH-I02", "MTH-I03", "MTH-I04", "MTH-I05",
   "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-03", "MTH-SG-P2-04", "MTH-SG-P2-05",
