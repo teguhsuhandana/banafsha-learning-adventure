@@ -203,6 +203,7 @@ function LessonContent() {
     level: path,
     mode: "pintar",
   });
+  if (curriculumUnit?.id) quizParams.set("unit", curriculumUnit.id);
   const objectives = scopes.flatMap((scope) => String(scope?.text || "").split(/;\s*/))
     .map((item) => item.trim()).filter(Boolean).slice(0, 6);
 
