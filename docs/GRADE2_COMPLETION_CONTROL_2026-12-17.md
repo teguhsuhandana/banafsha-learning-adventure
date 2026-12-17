@@ -1,20 +1,19 @@
 # Banafsha Grade 2 Completion Control
 **Last verified:** 17 December 2026  
-**Production baseline:** commit `dd9688d8eabf328af973cac0076b42acd36180d1` — Vercel READY
+**Latest reviewed database state:** 17 December 2026
 
 ## Executive status
-- Latest production baseline from PR #33 is READY; the latest 24-hour runtime-error query found no errors.
-- Current database totals after the L06 rewrite: **6,754 reviewed_pass**, **268 duplicate_candidate**, **25 legacy_mapped_pending_review** = **7,047 questions**.
-- All 7,047 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,676 use `mapped` and 78 use `generated_from`; both are linked relations.
+- Current database totals: **6,861 reviewed_pass**, **268 duplicate_candidate**, **25 legacy_mapped_pending_review** = **7,154 questions**.
+- All 7,154 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,783 use `mapped` and 78 use `generated_from`; both are linked relations.
 - Reviewed MCQ integrity audit: zero non-array options, zero answer keys absent from options, zero duplicate options. 61 reviewed MCQs have three options; this is not inherently invalid.
-- 20 quarantined Cambridge/phonics rows had their option arrays structurally repaired and remain pending review; none was promoted. The remaining comma-containing strings in the options are normal punctuation in English sentences, not concatenated choices.
+- 20 quarantined Cambridge/phonics rows had their option arrays structurally repaired and remain pending review; none was promoted. The remaining comma-containing option strings are normal punctuation in English sentences, not concatenated choices.
 - Cambridge: Listening **30 reviewed_pass** (browser speech-synthesis TTS, not recorded speaker audio); Writing **40 reviewed_pass** (short typed responses); Speaking **62 reviewed_pass + 9 pending**, but all 71 records are MCQ and have no audio field. Phrase selection is not oral production.
-- Math L06 / `MTH-GEO-03`: **68 reviewed_pass, 34 duplicate_candidate**. Fifteen weak repeated position-recall items have been rewritten as multi-step route, map, orientation and relative-position reasoning; answer membership, distinct choices and explanations passed a database audit.
-- Math L08 / `MTH-NUM-07`: **25 reviewed_pass, 20 duplicate_candidate**. Five one-step successor items were rewritten into bundling, ordering, place-value and adding-a-ten tasks; explanations and indicators for 20 core items were made specific. The bank still needs 75 distinct items to reach the 100-item target.
+- Math L06 / `MTH-GEO-03`: **100 reviewed_pass + 34 duplicate_candidate**. The 15 weak repeated position-recall items were rewritten; 32 new curated items were added. New items passed answer-membership, distinct-choice, explanation, mapping and duplicate-prompt checks.
+- Math L08 / `MTH-NUM-07`: **100 reviewed_pass + 20 duplicate_candidate**. Five older items were diversified, 20 explanations/indicators were made specific, and 75 new curated items were added. New items passed answer-membership, distinct-choice, explanation, mapping and duplicate-prompt checks.
 - Pancasila B02 / `PPK-2`: **100 reviewed_pass + 18 duplicate_candidate**.
 - Curriculum inventory: **61 Grade 2 units — 37 ready, 24 needs_review**. All 24 have non-empty learning objectives, concepts, teaching sequence, worked examples, practice types, misconceptions, home activities and mastery evidence. Their source validation and pedagogical sign-off are outstanding.
 - Duplicate audit: all 268 duplicate candidates reference an existing target; 196 have exact prompt matches. Remaining pairs need semantic review.
-- Authenticated learner E2E QA has not been completed.
+- Authenticated learner E2E QA has not been completed. Production build status must be rechecked after the latest data-seed/documentation PR merges.
 
 ## 1. Completed and verified
 | Work | Result | Evidence |
@@ -28,17 +27,18 @@
 | Enrichment prerequisite gate | Direct skill URL and unit launch enforce prerequisite mastery | PR #28; CI passed |
 | L06 item rewrite | 15 items rewritten and returned to reviewed_pass; 0 missing answer memberships, duplicate options or explanations | Migration `20261217150000_rewrite_grade2_math_l06_position_reasoning_items` |
 | L06 directional reference correction | Map-relative reference corrected for item 017 | Migration `20261217151000_correct_grade2_math_l06_relative_direction_reference` |
-| L08 quality improvement | 5 items diversified; 20 explanations and assessment indicators made specific | Migration `20261217152000_improve_grade2_math_l08_question_variety_and_explanations` |
-| L06 safety quarantine audit | Repeated batch was quarantined before rewrite; no rows deleted | Migration `20261217130000_quarantine_repetitive_grade2_math_l06_position_recall_items` |
+| L08 quality improvement | 5 items diversified; 20 explanations and indicators made specific | Migration `20261217152000_improve_grade2_math_l08_question_variety_and_explanations` |
+| L06 curated bank expansion | 32 new spatial reasoning items; L06 reaches 100 reviewed_pass | Migration `20261217161000_seed_32_curated_grade2_math_l06_questions` |
+| L08 curated bank expansion | 75 new number-sense items; L08 reaches 100 reviewed_pass | Migration `20261217160000_seed_75_curated_grade2_math_l08_questions` |
+| L06 safety quarantine audit | Repeated batch quarantined before rewrite; no rows deleted | Migration `20261217130000_quarantine_repetitive_grade2_math_l06_position_recall_items` |
 | Quarantined options repair | 20 option arrays reconstructed; answer membership verified; status unchanged | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
-| Production baseline | PR #33 merged; latest known deployment READY on commit `dd9688d8eabf328af973cac0076b42acd36180d1` | Deployment `dpl_DpBA2kzwp3NTcqtyfKqhTU4PBGPU` |
 
 ## 2. Remaining work
 | Workstream | Current state | Required action |
 |---|---|---|
-| Math L06 | 68 reviewed_pass, 34 duplicate_candidate | Add 32 genuinely distinct questions and audit coverage across spatial terms, map reading, orientation and multi-step routes |
-| Math L08 | 25 reviewed_pass, 20 duplicate_candidate | Add 75 genuinely distinct questions covering number names, place value, bundling, comparing, ordering, number lines, patterns and transfer |
-| Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit coverage, distractors and scenario reasoning |
+| Math L06 | 100 reviewed_pass, 34 duplicate_candidate | Audit breadth and age fit across spatial terms, map reading, orientation and multi-step routes; review semantic duplicate candidates |
+| Math L08 | 100 reviewed_pass, 20 duplicate_candidate | Audit breadth across number names, place value, bundling, comparing, ordering, number lines, patterns and transfer; review semantic duplicate candidates |
+| Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit content coverage, distractors and scenario reasoning |
 | Cambridge Speaking | 62 reviewed_pass + 9 pending; all MCQ, no audio | Implement learner speech-response capture, transcript persistence and formative feedback; MCQ remains warm-up only |
 | Pending questions | 25 pending; 20 option arrays structurally repaired | Review content, distractors and assessment modality individually; retain uncertain items in quarantine |
 | Duplicate candidates | 268; 196 exact prompt matches | Review semantic pairs and preserve audit trail |
