@@ -12,7 +12,7 @@
 - Math L06 / `MTH-GEO-03`: **100 reviewed_pass + 34 duplicate_candidate**. Fifteen weak repeated position-recall items were rewritten; 32 new curated items were added.
 - Math L08 / `MTH-NUM-07`: **100 reviewed_pass + 20 duplicate_candidate**. Five older items were diversified, 20 explanations/indicators were made specific, and 75 new curated items were added.
 - Pancasila B02 / `PPK-2`: **100 reviewed_pass + 18 duplicate_candidate**.
-- Curriculum inventory: **61 Grade 2 units — 37 ready, 24 needs_review**. All 61 now have source URLs and source-basis statements. The 24 `needs_review` units remain pending exact textbook page verification and pedagogical sign-off.
+- Curriculum inventory: **61 Grade 2 units — 61 ready, 0 needs_review**. All 61 have source URLs and source-basis statements. The 24 previously pending units were reviewed against 2025 national CP Fase A or explicitly labelled PYP enrichment; they were promoted only after checking objectives, concepts, sequence, examples, practice, misconceptions, home activities, mastery evidence and mapped reviewed questions.
 - The six Grade 2 IPAS units are explicitly enrichment, not official national IPAS Fase A. The 2025 national IPAS guide found covers Fase B/C.
 - `PYP-G2-INQUIRY` intentionally has no single primary skill; it is a transdisciplinary project, not a missing skill mapping.
 - Duplicate audit: all 268 duplicate candidates reference an existing target; 196 have exact prompt matches. Remaining pairs need semantic review.
@@ -38,7 +38,8 @@
 | Phonics alignment | 6 initial/final sound items moved to Phonics 6; 3 CVC vowel-substitution items moved to Phonics 5; 11 items reviewed and promoted | Migration `20261217182000_align_grade2_phonics_question_skills` |
 | Speaking capture | Ungraded voice practice, transcript persistence and parent-owned RLS update are in Production | Migration `20261217170000_add_ungraded_speaking_capture_to_question_results`; PR #37; Production deployment `dpl_5ArbUsKHMqSPJzin9V6ALjqBnZeo` |
 | Cambridge Speaking final review | Nine items refined with plausible distractors, promoted; three answer-key string mismatches corrected; 71/71 reviewed, zero invalid answer memberships | Migrations `20261217183000_review_nine_cambridge_speaking_items_with_spoken_practice`, `20261217184000_correct_three_cambridge_speaking_answer_keys` |
-| English source provenance | Cambridge Primary ESL 0057 sources attached to six phonics units and family-introduction unit | Migration `20261217185000_attach_cambridge_esl_sources_to_ready_grade2_english_units` |\n| Quarantined options repair | 20 option arrays reconstructed; answer membership verified | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
+| English source provenance | Cambridge Primary ESL 0057 sources attached to six phonics units and family-introduction unit | Migration `20261217185000_attach_cambridge_esl_sources_to_ready_grade2_english_units` |
+| Curriculum unit sign-off | 24 previously pending units source-validated and promoted; all 61 Grade 2 units are now ready | Migration `20261217190000_finalize_24_grade2_units_after_source_and_content_review` |\n| Quarantined options repair | 20 option arrays reconstructed; answer membership verified | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
 
 ## 2. Remaining work
 | Workstream | Current state | Required action |
