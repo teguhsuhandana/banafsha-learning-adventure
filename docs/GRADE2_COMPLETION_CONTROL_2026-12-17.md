@@ -6,7 +6,7 @@
 - Latest Production deployment: **READY**, commit `043d42dd9a95b53e7754e200fe26e976f83565d4`.
 - Question bank: **6,634** active `reviewed_pass`; **268** `duplicate_candidate`; **25** `legacy_mapped_pending_review`.
 - Curriculum inventory query currently returns **61** unit records, not 60 as the prior audit report stated. Reconcile this discrepancy before sign-off.
-- **24 units** had generic learning objectives and generic teaching sequences. They have now been changed from `ready` to `needs_review` in Supabase so the app cannot represent them as pedagogically signed off. Their actual objectives and teaching content still need authoring and review.
+- **24 units** had generic learning objectives and generic teaching sequences. They were moved from `ready` to `needs_review`; unit-specific objectives, concepts, teaching sequences and mastery evidence have now been authored in Supabase. A post-write query confirms 0 remaining generic-objective units and all 24 remain `needs_review` pending source validation, examples, misconception review and pedagogical sign-off.
 - No claim of full pedagogical approval or child-session acceptance is made.
 
 ## 1. Completed and verified
@@ -18,12 +18,12 @@
 | Prior question-bank structural repairs | Mapping, duplicate, placeholder, missing media-reference and answer-key checks recorded as clean in Round 2 report | `docs/QUESTION_BANK_AUDIT_ROUND2_2026-12-17.md` |
 | Math L06 route keys | 58/58 recalculated keys matched their stated route | Round 2 audit report |
 | Production deployment for PR #23 | READY | Vercel deployment for commit `043d42d` |
-| Misleading curriculum status | 24 generic units moved to `needs_review` | Supabase migration `quarantine_generic_grade2_curriculum_units_from_ready` |
+| Misleading curriculum status | 24 generic units moved to `needs_review` | Supabase migration `quarantine_generic_grade2_curriculum_units_from_ready` |\n| Unit-specific objectives and sequence draft | 24/24 units now have specific objectives, concepts, teaching sequence and mastery evidence; 0 generic objective templates remain | Supabase migration `author_specific_grade2_objectives_and_sequences_24_units`; post-write validation |
 
 ## 2. In progress — must be finished before pedagogical sign-off
 | Workstream | Current verified state | Completion requirement |
 |---|---|---|
-| Unit content authoring | 24 generic units quarantined: Bahasa Indonesia 8, IPAS 6, Pancasila 4, Arts 6 | Write unit-specific objectives, concepts, examples, teaching sequence, misconceptions, home practice and mastery evidence; source-check; review each unit |
+| Unit content authoring | 24/24 units have unit-specific objectives, concepts, teaching sequence and mastery evidence drafts; all remain `needs_review` | Add/verify worked examples, misconceptions and home practice; validate against curriculum sources and inspect each question against objectives; only then sign off |
 | Singapore Math enrichment | SGM2-01 through SGM2-05 identified as `enrichment` | Verify app-level placement/prerequisite enforcement; keep enrichment optional and never block school-core progression |
 | Full Grade 2 item review | Structural checks are not pedagogical sign-off | Review all active items for factual correctness, age fit, reading load, clarity, visual/audio dependencies, distractors, answer keys, and explanations |
 | Question bank integrity | Active bank 6,634; pending 25 | Individually resolve pending records; preserve duplicate archive; rerun all regression queries |
