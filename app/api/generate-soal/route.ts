@@ -1,15 +1,24 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { SYSTEM_GENERIC, SYSTEM_SOLVER, SYSTEM_TRANSLATE, SYSTEM_V3 } from "@/lib/assessment-prompt";
 
 const MODEL = "gemini-3.5-flash-lite";
-const WINDOW_MS = 60_000;
+// Kuota disimpan di database (fungsi consume_ai_quota), sehingga berlaku lintas instance serverless.
+const WINDOW_SECONDS = 60;
 const MAX_REQUESTS_PER_USER = 12;
-const requestTimes = new Map<string, number[]>();
+
+// Instruksi sistem hanya dari server. Klien memilih salah satu tugas, tidak bisa mengirim teks bebas.
+const SYSTEM_BY_TASK = {
+  generate_v3: SYSTEM_V3,
+  generate_generic: SYSTEM_GENERIC,
+  solve: SYSTEM_SOLVER,
+  translate: SYSTEM_TRANSLATE,
+} as const;
 
 const requestSchema = z.object({
+  task: z.enum(["generate_v3", "generate_generic", "solve", "translate"]),
   prompt: z.string().trim().min(1).max(30_000),
-  system: z.string().max(30_000).optional(),
   temperature: z.number().min(0).max(1.5).optional(),
 });
 
@@ -25,19 +34,22 @@ export async function POST(req: Request) {
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     if (!token) return NextResponse.json({ error: "Silakan masuk terlebih dahulu." }, { status: 401 });
 
+    // Client membawa token user, supaya auth.uid() di database bernilai user yang login.
     const authClient = createClient(supabaseUrl, supabaseKey, {
       auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: "Bearer " + token } },
     });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user) return NextResponse.json({ error: "Sesi login tidak valid. Silakan masuk kembali." }, { status: 401 });
 
-    const now = Date.now();
-    const recent = (requestTimes.get(authData.user.id) ?? []).filter((time) => now - time < WINDOW_MS);
-    if (recent.length >= MAX_REQUESTS_PER_USER) {
+    const { data: allowed, error: quotaError } = await authClient.rpc("consume_ai_quota", {
+      p_limit: MAX_REQUESTS_PER_USER,
+      p_window_seconds: WINDOW_SECONDS,
+    });
+    if (quotaError) return NextResponse.json({ error: "Terjadi kesalahan saat memproses permintaan AI." }, { status: 500 });
+    if (!allowed) {
       return NextResponse.json({ error: "Batas sementara tercapai. Tunggu satu menit sebelum mencoba lagi." }, { status: 429 });
     }
-    recent.push(now);
-    requestTimes.set(authData.user.id, recent);
 
     const contentLength = Number(req.headers.get("content-length") ?? 0);
     if (contentLength > 70_000) return NextResponse.json({ error: "Materi terlalu panjang. Ringkas materi lalu coba lagi." }, { status: 413 });
@@ -51,16 +63,16 @@ export async function POST(req: Request) {
     }
     const parsed = requestSchema.safeParse(raw);
     if (!parsed.success) return NextResponse.json({ error: "Isi permintaan tidak valid atau terlalu panjang." }, { status: 400 });
-    const { prompt, system, temperature } = parsed.data;
+    const { task, prompt, temperature } = parsed.data;
 
     const body: Record<string, unknown> = {
       contents: [{ role: "user", parts: [{ text: prompt }] }],
+      systemInstruction: { parts: [{ text: SYSTEM_BY_TASK[task] }] },
       generationConfig: {
         temperature: temperature ?? 0.9,
         responseMimeType: "application/json",
       },
     };
-    if (system?.trim()) body.systemInstruction = { parts: [{ text: system }] };
 
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent",
