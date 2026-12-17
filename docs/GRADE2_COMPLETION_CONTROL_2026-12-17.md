@@ -5,7 +5,7 @@
 ## Executive status
 - Latest Production deployment: **READY**, commit `043d42dd9a95b53e7754e200fe26e976f83565d4`.
 - Question bank: **6,634** active `reviewed_pass`; **268** `duplicate_candidate`; **25** `legacy_mapped_pending_review`.
-- Curriculum inventory query currently returns **61** unit records, not 60 as the prior audit report stated. Reconcile this discrepancy before sign-off.
+- Curriculum inventory query returns **61** unique Grade 2 unit records: 31 `school_core`, 23 `enrichment`, and 7 `school_support`. The extra record is `PYP-G2-INQUIRY` (cross-curricular project), which explains part of the earlier 60-vs-61 discrepancy; reconcile whether the prior 60 count excluded this project. Also audit track classification: all six IPAS units currently have `learning_track='enrichment'`, which may hide foundational IPAS from the core path.
 - **24 units** had generic learning objectives and generic teaching sequences. They were moved from `ready` to `needs_review`; unit-specific objectives, concepts, teaching sequences and mastery evidence have now been authored in Supabase. A post-write query confirms 0 remaining generic-objective units and all 24 remain `needs_review` pending source validation, examples, misconception review and pedagogical sign-off.
 - No claim of full pedagogical approval or child-session acceptance is made.
 
@@ -27,7 +27,7 @@
 | Singapore Math enrichment | SGM2-01 through SGM2-05 identified as `enrichment` | Verify app-level placement/prerequisite enforcement; keep enrichment optional and never block school-core progression |
 | Full Grade 2 item review | Structural checks are not pedagogical sign-off | Review all active items for factual correctness, age fit, reading load, clarity, visual/audio dependencies, distractors, answer keys, and explanations |
 | Question bank integrity | Active bank 6,634; pending 25 | Individually resolve pending records; preserve duplicate archive; rerun all regression queries |
-| Curriculum inventory | Current query returns 61 units; prior report said 60 | Identify and document the additional cross-curricular unit; reconcile dashboards and reports |
+| Curriculum inventory and track mapping | 61 unique units: 31 school_core, 23 enrichment, 7 school_support; PYP-G2-INQUIRY is an additional cross-curricular project; all six IPAS units currently classified as enrichment | Reconcile 60/61 reporting and verify IPAS track classification against intended product progression before changing it |
 
 ## 3. Not yet completed
 | Workstream | Current state | Required outcome |
