@@ -745,10 +745,12 @@ function QuizContent() {
             <VerticalSum a={vertical.a} b={vertical.b} op={vertical.op} className="text-5xl" />
           </div>
         ) : (
-          <h2 className="mb-1 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
-          {subjectFilter === "English" && currentQ.prompt_id ? (
-            <p className="mb-4 whitespace-pre-line text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">({currentQ.prompt_id})</p>
-          ) : null}
+          <>
+            <h2 className="mb-1 whitespace-pre-line text-lg font-bold leading-snug text-foreground sm:text-2xl">{currentQ.prompt}</h2>
+            {subjectFilter === "English" && currentQ.prompt_id ? (
+              <p className="mb-4 whitespace-pre-line text-sm font-medium leading-relaxed text-muted-foreground sm:text-base">({currentQ.prompt_id})</p>
+            ) : null}
+          </>
         )}
 
         {currentQ.q_type === "SHORT_ANSWER" ? (
