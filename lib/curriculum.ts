@@ -23,7 +23,7 @@ const CORE_SKILLS = new Set<string>([
   "ENG-S2-U09-01", "ENG-S2-U09-02", "ENG-S2-U10-01", "ENG-S2-U10-02",
   ...Array.from({ length: 8 }, (_, i) => `IND-${i + 1}`),
   ...Array.from({ length: 4 }, (_, i) => `PPK-${i + 1}`),
-  ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
+  // IPAS Grade 2 units are explicitly registered as enrichment in the curriculum database.
   ...Array.from({ length: 6 }, (_, i) => `SBD-0${i + 1}`),
 ]);
 
