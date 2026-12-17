@@ -1,17 +1,18 @@
 # Banafsha Grade 2 Completion Control
 **Last verified:** 17 December 2026  
+**Production:** commit `d833fa4fa58ebd7f40e6d4490dd8ea842308d05a` — READY (`dpl_5ArbUsKHMqSPJzin9V6ALjqBnZeo`)  
 **Latest reviewed database state:** 17 December 2026
 
 ## Executive status
-- Current database totals: **6,877 reviewed_pass**, **268 duplicate_candidate**, **9 legacy_mapped_pending_review** = **7,154 questions**.
-- All 7,154 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,799 use `mapped` and 78 use `generated_from`; both are linked relations.
+- Current database totals: **6,886 reviewed_pass**, **268 duplicate_candidate**, **0 legacy_mapped_pending_review** = **7,154 questions**.
+- All 7,154 rows have non-null `curriculum_unit_id`. Among reviewed_pass, 6,808 use `mapped` and 78 use `generated_from`; both are linked relations.
 - Reviewed MCQ integrity audit: zero non-array options, zero answer keys absent from options, zero duplicate options. 61 reviewed MCQs have three options; this is not inherently invalid.
 - 20 quarantined Cambridge/phonics rows had their option arrays structurally repaired. Eleven phonics items were then re-mapped to the correct phonics skills/units and promoted after review; five MTH-07 borrowing-subtraction items were also reviewed and promoted.
-- Cambridge: Listening **30 reviewed_pass** (browser speech-synthesis TTS); Writing **40 reviewed_pass** (short typed responses); Speaking **62 reviewed_pass + 9 pending**. A voluntary, ungraded speaking-capture flow is implemented in an open PR. Its exact preview build is **READY**; Production release and authenticated microphone/transcript QA remain outstanding.
+- Cambridge: Listening **30 reviewed_pass** (browser speech-synthesis TTS); Writing **40 reviewed_pass** (short typed responses); Speaking **71 reviewed_pass, 0 pending**. A voluntary, ungraded speaking-capture flow is in Production: browser TTS sample, browser speech recognition, transcript persistence and formative feedback. Runtime error query for the latest Production deployment returned no errors in the last 30 minutes; authenticated microphone/transcript QA remains outstanding.
 - Math L06 / `MTH-GEO-03`: **100 reviewed_pass + 34 duplicate_candidate**. Fifteen weak repeated position-recall items were rewritten; 32 new curated items were added.
 - Math L08 / `MTH-NUM-07`: **100 reviewed_pass + 20 duplicate_candidate**. Five older items were diversified, 20 explanations/indicators were made specific, and 75 new curated items were added.
 - Pancasila B02 / `PPK-2`: **100 reviewed_pass + 18 duplicate_candidate**.
-- Curriculum inventory: **61 Grade 2 units — 37 ready, 24 needs_review**. All 24 now have source URLs and explicit source-basis statements. Their status remains `needs_review` pending exact textbook page verification and pedagogical sign-off.
+- Curriculum inventory: **61 Grade 2 units — 37 ready, 24 needs_review**. All 61 now have source URLs and source-basis statements. The 24 `needs_review` units remain pending exact textbook page verification and pedagogical sign-off.
 - The six Grade 2 IPAS units are explicitly enrichment, not official national IPAS Fase A. The 2025 national IPAS guide found covers Fase B/C.
 - `PYP-G2-INQUIRY` intentionally has no single primary skill; it is a transdisciplinary project, not a missing skill mapping.
 - Duplicate audit: all 268 duplicate candidates reference an existing target; 196 have exact prompt matches. Remaining pairs need semantic review.
@@ -35,8 +36,9 @@
 | Grade 2 source mapping | 24 units linked to 2025 CP Fase A references or explicitly labelled PYP enrichment | Migration `20261217180000_attach_2025_phase_a_sources_to_grade2_units`; see `docs/GRADE2_CURRICULUM_SOURCE_ALIGNMENT_2026-12-17.md` |
 | MTH-07 borrowing subtraction review | 5 items checked and promoted to reviewed_pass | Migration `20261217181000_review_grade2_mth07_borrowing_subtraction_items` |
 | Phonics alignment | 6 initial/final sound items moved to Phonics 6; 3 CVC vowel-substitution items moved to Phonics 5; 11 items reviewed and promoted | Migration `20261217182000_align_grade2_phonics_question_skills` |
-| Speaking capture | Ungraded voice practice, transcript persistence and parent-owned RLS update are implemented in an open PR; preview deployment READY | Migration `20261217170000_add_ungraded_speaking_capture_to_question_results`; preview `dpl_8RQV8g7F1XcMRfwkitrf8dWQXwVh` |
-| Quarantined options repair | 20 option arrays reconstructed; answer membership verified | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
+| Speaking capture | Ungraded voice practice, transcript persistence and parent-owned RLS update are in Production | Migration `20261217170000_add_ungraded_speaking_capture_to_question_results`; PR #37; Production deployment `dpl_5ArbUsKHMqSPJzin9V6ALjqBnZeo` |
+| Cambridge Speaking final review | Nine items refined with plausible distractors, promoted; three answer-key string mismatches corrected; 71/71 reviewed, zero invalid answer memberships | Migrations `20261217183000_review_nine_cambridge_speaking_items_with_spoken_practice`, `20261217184000_correct_three_cambridge_speaking_answer_keys` |
+| English source provenance | Cambridge Primary ESL 0057 sources attached to six phonics units and family-introduction unit | Migration `20261217185000_attach_cambridge_esl_sources_to_ready_grade2_english_units` |\n| Quarantined options repair | 20 option arrays reconstructed; answer membership verified | Migration `20261217140000_repair_options_for_quarantined_grade2_cambridge_and_phonics_items` |
 
 ## 2. Remaining work
 | Workstream | Current state | Required action |
@@ -44,8 +46,8 @@
 | Math L06 | 100 reviewed_pass, 34 duplicate_candidate | Audit breadth and age fit; review semantic duplicate candidates |
 | Math L08 | 100 reviewed_pass, 20 duplicate_candidate | Audit breadth and transfer; review semantic duplicate candidates |
 | Pancasila B02 | 100 reviewed_pass, 18 duplicate_candidate | Audit content coverage, distractors and scenario reasoning |
-| Cambridge Speaking | Feature in open PR; preview build READY | Merge only after review; then test microphone permission, transcript persistence, recap and fallback browser on an authenticated learner session |
-| Pending questions | 9 pending, all Cambridge Speaking phrase-selection items | Keep pending until the oral-practice flow is in Production and learner-session QA confirms transcript persistence |
+| Cambridge Speaking | Production implementation READY | Test microphone permission, transcript persistence, recap and unsupported-browser fallback on an authenticated learner session |
+| Pending questions | 0 pending | Continue regression checks; do not promote duplicate candidates without content review |
 | Duplicate candidates | 268; 196 exact prompt matches | Review semantic pairs and preserve audit trail |
 | 24 curriculum units | 24 `needs_review`, source URLs attached | Verify exact Yudhistira editions/pages; review all examples, misconceptions, home activities and mapped questions |
 | Annalisa source | Not found in Library or available Gmail search | User must upload the distinct Annalisa document/email attachment if it is a required source |
