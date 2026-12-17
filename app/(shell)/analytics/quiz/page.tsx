@@ -30,6 +30,7 @@ function QuizContent() {
   
   const subjectFilter = searchParams.get("subject") || "Matematika";
   const skillFilter = searchParams.get("skill");
+  const unitFilter = searchParams.get("unit");
   const limitCount = parseInt(searchParams.get("count") || "10");
   const requestedStudentId = searchParams.get("studentId");
   const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
@@ -128,6 +129,33 @@ function QuizContent() {
           return;
         }
       }
+      // A curriculum-unit launch must use the complete bank linked to that unit.
+      // The curriculum page passes both skill and unit; previously unit was ignored,
+      // which narrowed large multi-skill units to only the primary skill's subset.
+      let selectedUnit: SupabaseRow | null = null;
+      if (unitFilter) {
+        const { data: unit, error: unitError } = await supabase
+          .from("curriculum_unit_content")
+          .select("*")
+          .eq("id", unitFilter)
+          .eq("subject", subjectFilter)
+          .eq("content_status", "ready")
+          .maybeSingle();
+        if (unitError || !unit) {
+          setLoadError("Unit kurikulum tidak ditemukan atau belum siap digunakan.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+        const unitSkillIds = Array.isArray(unit.skill_ids) ? unit.skill_ids.map(String) : [];
+        if (skillFilter && unit.primary_skill_id !== skillFilter && !unitSkillIds.includes(skillFilter)) {
+          setLoadError("Keterampilan tidak sesuai dengan unit kurikulum yang dipilih.");
+          setQuestions([]);
+          setLoading(false);
+          return;
+        }
+        selectedUnit = unit as SupabaseRow;
+      }
       // Ambil SEMUA soal mapel ini (per 1000 baris), bukan hanya 100 soal pertama.
       const all: QuestionRow[] = [];
       for (let from = 0; from < 20000; from += 1000) {
@@ -138,7 +166,11 @@ function QuizContent() {
           .order("id", { ascending: true })
           .range(from, from + 999);
         if (error || !data) break;
-        all.push(...(skillFilter ? data.filter((q: SupabaseRow) => q.skill_id === skillFilter) : data));
+        all.push(...(unitFilter
+          ? data.filter((q: SupabaseRow) => q.curriculum_unit_id === unitFilter)
+          : skillFilter
+            ? data.filter((q: SupabaseRow) => q.skill_id === skillFilter)
+            : data));
         if (data.length < 1000) break;
       }
 
@@ -151,13 +183,15 @@ function QuizContent() {
       // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
       if (skillFilter && pool.length < limitCount) {
         const info = MATERI[skillFilter];
-        const { data: curriculumUnit } = await supabase
-          .from("curriculum_unit_content")
-          .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
-          .eq("subject", subjectFilter)
-          .contains("skill_ids", [skillFilter])
-          .limit(1)
-          .maybeSingle();
+        const { data: curriculumUnit } = selectedUnit
+          ? { data: selectedUnit }
+          : await supabase
+              .from("curriculum_unit_content")
+              .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
+              .eq("subject", subjectFilter)
+              .contains("skill_ids", [skillFilter])
+              .limit(1)
+              .maybeSingle();
         const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
         if (kinds.length > 0) {
           const existing = new Set(all.map((q) => questionKey(q)));
