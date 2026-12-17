@@ -269,7 +269,7 @@ function QuizContent() {
                 scopes: infoScopes,
                 extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ". " +
                   (subjectFilter === "English"
-                    ? "Seluruh pertanyaan, pilihan, jawaban, dan penjelasan wajib menggunakan bahasa Inggris yang sederhana dan sesuai usia."
+                    ? "Pertanyaan dan instruksi wajib menggunakan English sederhana disertai bantuan terjemahan Bahasa Indonesia pada baris berikutnya. Pilihan jawaban yang sedang diuji tetap dalam English. Penjelasan wajib tersedia dalam English sederhana dan Bahasa Indonesia."
                     : "Seluruh pertanyaan, pilihan jawaban, kunci, dan penjelasan wajib menggunakan bahasa Indonesia. Dilarang membuat soal berkalimat bahasa Inggris untuk mapel ini; istilah asing hanya boleh dipakai jika benar-benar diperlukan dan diberi padanan bahasa Indonesia."),
                 difficulty: "Campuran",
                 count: countNeeded,
