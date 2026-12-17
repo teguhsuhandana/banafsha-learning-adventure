@@ -437,7 +437,7 @@ function QuizContent() {
           });
           const translationData = await translationResponse.json();
           if (!translationResponse.ok) throw new Error(translationData.error || "Terjemahan belum tersedia.");
-          const match = String(translationData.text || "").match(/\\[[\\s\\S]*\\]/);
+          const match = String(translationData.text || "").match(/\[[\s\S]*\]/);
           if (!match) throw new Error("Format terjemahan tidak valid.");
           const translatedRows = JSON.parse(match[0]) as Array<{ id: string; prompt_id: string; explanation_id: string }>;
           const translatedById = new Map(translatedRows.map((row) => [String(row.id), row]));
