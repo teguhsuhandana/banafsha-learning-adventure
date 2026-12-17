@@ -221,11 +221,11 @@ declare global {
   }
 }
 
-export function SpeakPractice({ target }: { target: string }) {
+export function SpeakPractice({ target, onTranscript }: { target: string; onTranscript?: (transcript: string, feedback: string) => void }) {
   const [heard, setHeard] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const Recognition = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : undefined;
-  if (!Recognition || /^https?:\/\//i.test(target)) return null;
+  if (!Recognition || /^https?:\/\//i.test(target)) return <p role="status" className="text-xs text-muted-foreground">Latihan suara tidak tersedia di browser ini. Coba gunakan Chrome dan izinkan mikrofon saat diminta.</p>;
   const RecognitionCtor = Recognition;
 
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim();
@@ -237,7 +237,16 @@ export function SpeakPractice({ target }: { target: string }) {
     rec.maxAlternatives = 3;
     rec.onresult = (e) => {
       const alts: string[] = Array.from(e.results[0]).map((a) => a.transcript);
+      const transcript = alts[0] ?? "";
       setHeard(alts.join(" | "));
+      const goal = clean(target);
+      const normalized = alts.map(clean);
+      const feedback = normalized.includes(goal)
+        ? "matched"
+        : normalized.some((a) => goal.split(" ").filter((w) => a.split(" ").includes(w)).length >= Math.ceil(goal.split(" ").length / 2))
+          ? "partial"
+          : "retry";
+      if (transcript.trim()) onTranscript?.(transcript.trim(), feedback);
     };
     rec.onend = () => setListening(false);
     rec.onerror = () => {
