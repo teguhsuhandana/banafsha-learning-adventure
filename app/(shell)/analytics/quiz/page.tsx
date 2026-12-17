@@ -60,6 +60,7 @@ function QuizContent() {
   }, [requestedStudentId]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
+  const [answerSaved, setAnswerSaved] = useState(false);
   const [shortAnswerDraft, setShortAnswerDraft] = useState("");
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
@@ -631,6 +632,11 @@ function QuizContent() {
   }
 
   const currentQ = questions[currentIndex];
+  const isSpeakingQuestion = subjectFilter === "English" && (
+    currentQ.skill_id === "ENG-CAM-S2-SPK" ||
+    skillFilter === "ENG-CAM-S2-SPK" ||
+    unitFilter === "CAM-ESL-S2-SPK"
+  );
 
   async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
@@ -655,6 +661,7 @@ function QuizContent() {
       attemptSavedRef.current = true;
     }
     setSelectedAnswer(option);
+    setAnswerSaved(false);
     setTotalDikerjakan((prev) => prev + 1);
     
     const isCorrect = currentQ.q_type === "SHORT_ANSWER"
@@ -700,12 +707,35 @@ function QuizContent() {
       assessment_indicator: answeredResult.assessmentIndicator,
     });
     setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
+    setAnswerSaved(!answerSave.error);
+  }
+
+  function saveSpeakingCapture(transcript: string, feedback: string) {
+    const response = history[history.length - 1];
+    if (!response?.resultId || !activeStudent || !attemptIdRef.current) return;
+    const capturedAt = new Date().toISOString();
+    setHistory((previous) => previous.map((entry, index) => index === previous.length - 1
+      ? { ...entry, speakingTranscript: transcript, speakingFeedback: feedback, speakingStatus: "captured", speakingCapturedAt: capturedAt }
+      : entry));
+    void supabase.from("question_results").update({
+      speaking_transcript: transcript,
+      speaking_feedback: feedback,
+      speaking_status: "captured",
+      speaking_captured_at: capturedAt,
+    }).eq("id", response.resultId)
+      .eq("parent_id", activeStudent.parent_id)
+      .eq("student_id", activeStudent.id)
+      .eq("attempt_id", attemptIdRef.current)
+      .then(({ error }) => {
+        if (error) setAnswerSaveError("Latihan berbicara belum tersimpan: " + error.message);
+      });
   }
 
   function nextQuestion() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
+      setAnswerSaved(false);
       setShortAnswerDraft("");
     } else {
       setIsFinished(true);
@@ -857,7 +887,15 @@ function QuizContent() {
             {subjectFilter === "English" && currentQ.explain_id ? (
               <p className="mt-1 text-sm font-medium">({currentQ.explain_id})</p>
             ) : null}
-            {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
+            {isSpeakingQuestion ? (
+              <div className="mt-3 rounded-2xl border border-primary/20 bg-card/70 p-3 text-card-foreground">
+                <p className="font-bold">Latihan berbicara (tanpa nilai)</p>
+                <p className="mb-2 text-sm">Dengarkan contoh jawaban, lalu ucapkan dengan suara sendiri. Latihan ini tidak menambah atau mengurangi skor.</p>
+                <AudioButton text={String(currentQ.answer)} maxPlays={2} />
+                {answerSaved ? <SpeakPractice target={String(currentQ.answer)} onTranscript={saveSpeakingCapture} /> : <p className="text-xs text-muted-foreground">Menyiapkan penyimpanan jawaban...</p>}
+                {history[history.length - 1]?.speakingStatus === "captured" ? <p className="mt-2 text-xs text-green-700">Ucapan tersimpan: {history[history.length - 1]?.speakingTranscript}</p> : null}
+              </div>
+            ) : currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
             <FlagButton key={currentQ.id} questionId={String(currentQ.id)} student={studentName} />
             <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
               {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
