@@ -419,10 +419,10 @@ function QuizContent() {
             "Untuk explanation, berikan penjelasan Bahasa Indonesia yang membantu anak memahami alasan jawaban.",
             "Untuk phonics, pertahankan huruf, bunyi, dan contoh kata bahasa Inggris yang sedang diuji; terjemahkan hanya instruksinya.",
             "Jangan menambah petunjuk yang membocorkan jawaban. Setiap id harus muncul tepat satu kali.",
-            "Keluarkan HANYA JSON array dengan bentuk: [{\"id\":\"...",\"prompt_id\":\"...",\"explanation_id\":\"..."}].",
+            "Keluarkan HANYA JSON array. Setiap elemen wajib memiliki tiga field: id, prompt_id, explanation_id.",
             "Soal:",
             JSON.stringify(translationInput),
-          ].join("\\n");
+          ].join("\n");
           const translationResponse = await fetch("/api/generate-soal", {
             method: "POST",
             headers: {
