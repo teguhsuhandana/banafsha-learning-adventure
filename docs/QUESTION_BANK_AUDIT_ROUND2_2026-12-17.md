@@ -100,3 +100,29 @@ All 60 units remain `in_progress`. A unit must not be labelled `ready` merely be
 ## 7. Additional Mathematics L06 verification
 - All 58 coordinate-route items were recalculated from their stated starting coordinates and movement instructions; **58/58 answer keys matched**.
 - Three spatial-position scenarios were rewritten because the reference objects were unnatural or incomplete (object inside a table, shoes outside a table, and an object “between a table”). They now use a box or two tables as clear reference objects.
+
+
+## 8. Grade 2 option-integrity audit — 17 December 2026
+A second targeted audit identified a serious defect missed by the earlier structural checks: some MCQ records had a fourth option containing a comma-joined copy of all four choices. This made the displayed choice set malformed even though the answer key was present and the array had four elements.
+
+- 94 active MCQs matched the malformed-option signature.
+- 77 records were safely reconstructed because the joined string could be split into four exact choices and the other three choices matched exactly.
+- 20 records were moved to `legacy_mapped_pending_review` because safe reconstruction could not be proven. They are excluded from active quiz delivery until individually reviewed.
+- Post-repair validation returned **0 active MCQs** matching the malformed-option signature.
+- Active reviewed-pass count is now **6,634**; duplicate candidates remain **268**; pending-review rows are **25** (20 newly quarantined English items plus 5 prior Math legacy rows). Total rows remain 6,927.
+
+### Updated active counts
+| Subject | Active reviewed-pass |
+|---|---:|
+| Bahasa Indonesia | 942 |
+| English | 2,381 |
+| IPAS | 702 |
+| Matematika | 1,479 |
+| Pendidikan Pancasila | 445 |
+| Seni & Budaya | 685 |
+| **Total** | **6,634** |
+
+This repair closes the specific malformed-choice defect, not the full pedagogical sign-off. In particular, Cambridge Speaking remains a phrase-selection warm-up rather than an oral-production assessment; Cambridge Listening has no active audio-based items; Cambridge Writing remains underfilled. These strands must not be presented as fully assessed skills.
+
+### Grade 2 curriculum metadata findings
+The audit also found several unit records whose learning objectives were still generic template text rather than measurable objectives specific to the unit (notably Bahasa Indonesia, IPAS, Pendidikan Pancasila, and Seni & Budaya). This is a content-authoring gap and must be corrected before those units can receive pedagogical sign-off. Singapore Math enrichment remains separate from the school-core track; advanced number ranges and operations must stay optional and prerequisite-gated.
