@@ -192,7 +192,7 @@ function LessonContent() {
   const teachingSteps = Array.isArray(curriculumUnit?.teaching_sequence) ? curriculumUnit.teaching_sequence.map(curriculumItemText).filter(Boolean) : [];
   const unitActivities = Array.isArray(curriculumUnit?.home_activities) ? curriculumUnit.home_activities.map(curriculumItemText).filter(Boolean) : [];
   const unitPracticeTypes = Array.isArray(curriculumUnit?.practice_types) ? curriculumUnit.practice_types.map(curriculumItemText).filter(Boolean) : [];
-  const performanceOnly = ["ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"].includes(skillId);
+  const performanceOnly = ["ENG-CAM-S2-SPK", "ENG-CAM-S2-WRITE"].includes(skillId);
   const path = curriculumPathForSkill(skillId);
   const quizParams = new URLSearchParams({
     subject: skill?.subject || "",
