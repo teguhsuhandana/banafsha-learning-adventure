@@ -11,9 +11,6 @@ import { MATERI } from "@/lib/materi-map";
 import { downloadTable } from "@/lib/backup";
 import {
   SCOPES,
-  SYSTEM_GENERIC,
-  SYSTEM_SOLVER,
-  SYSTEM_V3,
   buildGenerationPrompt,
   checkMath,
   mapDifficulty,
@@ -21,7 +18,9 @@ import {
   type Scope,
 } from "@/lib/assessment-prompt";
 
-async function askAI(prompt: string, system: string, temperature: number): Promise<string> {
+type AiTask = "generate_v3" | "generate_generic" | "solve";
+
+async function askAI(prompt: string, task: AiTask, temperature: number): Promise<string> {
   const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
   if (sessionError || !sessionData.session) throw new Error("Silakan masuk kembali sebelum menggunakan AI.");
   const response = await fetch("/api/generate-soal", {
@@ -30,7 +29,7 @@ async function askAI(prompt: string, system: string, temperature: number): Promi
       "Content-Type": "application/json",
       Authorization: "Bearer " + sessionData.session.access_token,
     },
-    body: JSON.stringify({ prompt, system, temperature }),
+    body: JSON.stringify({ prompt, task, temperature }),
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Gagal menghubungi server AI");
@@ -342,7 +341,7 @@ export default function GeneratorPage() {
         optionCount: subject === "Matematika" ? 3 : 4,
       });
       log("⏳ AI sedang membuat soal...");
-      const generated = parseArray(await askAI(prompt, scopes.length > 0 ? SYSTEM_V3 : SYSTEM_GENERIC, 0.9));
+      const generated = parseArray(await askAI(prompt, scopes.length > 0 ? "generate_v3" : "generate_generic", 0.9));
       log("✅ AI membuat " + generated.length + " soal. ⏳ Pemeriksaan tahap 1...");
 
       const nearDuplicateSet = dedupeNearDuplicates([
@@ -380,7 +379,7 @@ export default function GeneratorPage() {
 
       log("⏳ Pemeriksaan tahap 2 (AI menjawab sendiri)...");
       const solverPrompt = stage1.map((q, i) => i + 1 + ". " + q.prompt + "\n   Pilihan: " + q.options.join(" | ")).join("\n");
-      const solved = parseArray(await askAI(solverPrompt, SYSTEM_SOLVER, 0));
+      const solved = parseArray(await askAI(solverPrompt, "solve", 0));
       const accepted: SupabaseRow[] = [];
       stage1.forEach((q, i) => {
         if (normalizeText(String(solved[i] ?? "")) === normalizeText(String(q.answer ?? ""))) accepted.push(q);

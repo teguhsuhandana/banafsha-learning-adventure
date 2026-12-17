@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 
 export default function DataSiswaPage() {
   const [totalSoal, setTotalSoal] = useState<number | string>("...");
   const [loading, setLoading] = useState(true);
+  const [student, setStudent] = useState<ActiveStudent | null>(null);
+  const [studentLoaded, setStudentLoaded] = useState(false);
 
   useEffect(() => {
     async function fetchStats() {
@@ -19,7 +22,15 @@ export default function DataSiswaPage() {
         setLoading(false);
       }
     }
+    async function fetchStudent() {
+      try {
+        setStudent(await resolveActiveStudent(supabase));
+      } finally {
+        setStudentLoaded(true);
+      }
+    }
     fetchStats();
+    fetchStudent();
   }, []);
 
   return (
@@ -27,11 +38,10 @@ export default function DataSiswaPage() {
       <h1 className="text-3xl font-bold">🌟 Profil Siswa</h1>
 
       <div className="flex items-center gap-6 p-6 bg-card border rounded-3xl shadow-sm">
-        <div className="w-24 h-24 bg-primary/10 text-primary rounded-full flex items-center justify-center text-4xl font-bold">B</div>
+        <div className="w-24 h-24 bg-primary/10 text-primary rounded-full flex items-center justify-center text-4xl font-bold">{student?.full_name?.charAt(0).toUpperCase() ?? "?"}</div>
         <div>
-          <h2 className="text-2xl font-bold text-foreground">Banafsha</h2>
-          <p className="text-muted-foreground">Kelas 2 SD - Kurikulum Merdeka</p>
-          <p className="text-muted-foreground text-sm mt-1">banafsha@sekolah.id</p>
+          <h2 className="text-2xl font-bold text-foreground">{studentLoaded ? (student?.full_name ?? "Belum ada profil siswa") : "Memuat..."}</h2>
+          {student && <p className="text-muted-foreground">Kelas {student.grade_level} SD - Kurikulum Merdeka</p>}
         </div>
       </div>
 
@@ -43,7 +53,7 @@ export default function DataSiswaPage() {
         </div>
         <div className="p-6 bg-card border rounded-3xl shadow-sm text-center">
           <h3 className="text-lg font-semibold text-muted-foreground mb-2">Status Belajar</h3>
-          <p className="text-2xl font-bold text-green-600 mt-2">Aktif</p>
+          <p className="text-2xl font-bold text-green-600 mt-2">{student ? "Aktif" : "-"}</p>
         </div>
       </div>
     </div>

@@ -2,15 +2,15 @@ import type { Metadata } from "next"
 
 import { ErrorScreen } from "./errors/error-screen"
 
-export const metadata: Metadata = { title: "Page not found" }
+export const metadata: Metadata = { title: "Halaman tidak ditemukan" }
 
 export default function NotFound() {
   return (
     <ErrorScreen
       code="404"
-      title="Page not found"
-      description="We could not find that page. It may have moved, or the link may be mistyped."
-      secondary={{ label: "View the landing page", href: "/landing" }}
+      title="Halaman tidak ditemukan"
+      description="Halaman ini tidak ditemukan. Mungkin alamatnya salah ketik atau sudah dipindah."
+      secondary={{ label: "Kembali ke beranda", href: "/" }}
     />
   )
 }

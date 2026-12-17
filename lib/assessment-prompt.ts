@@ -197,3 +197,5 @@ export function checkMath(prompt: string, answer: string, maxNumber?: number): "
   }
   return "ok";
 }
+
+export const SYSTEM_TRANSLATE = `Kamu penerjemah pendidikan anak SD yang teliti. Pertahankan maksud pedagogis, konteks, dan istilah English yang sedang dipelajari. Jangan mengubah fakta atau memberi bocoran jawaban. Keluarkan hanya JSON valid.`;
