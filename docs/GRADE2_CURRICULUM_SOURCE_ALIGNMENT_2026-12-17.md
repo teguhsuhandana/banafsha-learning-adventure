@@ -29,6 +29,17 @@ Use the supplied Cambridge Primary Mathematics framework as a strand-level enric
 The official PYP brochure describes a student-centred, inquiry-based, transdisciplinary framework for ages 3–12. It identifies six subject areas and six themes: Who we are; Where we are in place and time; How we express ourselves; How the world works; How we organize ourselves; Sharing the planet. Use these as optional inquiry/project design prompts, not as a replacement national syllabus.
 The existing `PYP-G2-INQUIRY` unit intentionally has no single `primary_skill_id`: it is a cross-disciplinary project and is not an orphaned subject skill.
 
+
+## Cambridge Primary English as a Second Language (0057)
+The official Cambridge Primary ESL 0057 framework is appropriate for learners who speak another language at home. It is CEFR-informed and integrates five strands: Reading, Writing, Speaking, Listening and Use of English. The framework's public overview is the source for the six phonics units and the family-introduction unit. The complete Stage 2 progression grid is access-controlled, so these units are described as age-appropriate BANAFSHA adaptations; no exact Stage 2 objective code is claimed.
+
+The Product Master phonics progression (letters → letter sounds → short vowels → CVC → blending → digraphs and later patterns) remains the local sequence used in the app. Cambridge ESL 0057 is the international reference, not a replacement for the Product Master or Indonesian school-core CP. The family-introduction theme is drawn from the Product Master R2 sequence and contextualized with Cambridge ESL everyday communication.
+
+Cambridge Pre A1 Starters may be used as a low-pressure task-design reference for familiar topics, short instructions, simple questions, naming/describing, and face-to-face speaking. It is not used as a high-stakes exam or pass/fail target in Banafsha. Speaking remains ungraded; the app stores only a browser-recognized transcript, not raw audio.
+
+## Provenance completeness
+As of 17 December 2026, all **61 Grade 2 curriculum units** have a source URL and a source-basis statement in Supabase. This does not mean all 61 have passed final pedagogical sign-off: the 24 units still marked `needs_review` require exact Yudhistira edition/page verification and content sign-off.
+
 ## Source documents still missing
 - A separate source/attachment explicitly called **Annalisa** was not found in the accessible Library or the available Gmail search results.
 - Exact Yudhistira edition and page references for the 8 Bahasa Indonesia and 4 Pendidikan Pancasila chapters have not been confirmed.
