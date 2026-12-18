@@ -8,12 +8,9 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { AudioButton, QuestionVisual, SpeakPractice, VerticalSum } from "@/components/kid/question-media";
 import { parseVertical } from "@/lib/vertical";
-import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, normalizeText, parseOptions, pickAdaptive, pickFresh, questionKey, shuffle } from "@/lib/question-pool";
+import { dedupeByPrompt, dedupeNearDuplicates, isGoodQuestion, normalizeText, parseOptions, pickAdaptive, pickFresh, shuffle } from "@/lib/question-pool";
 import { isQuestionAllowedForPath, isSkillAllowedForPath } from "@/lib/curriculum";
 import { accuracyOf, computeMastery, dueQuestionIds, skillWeights, type ResultRow } from "@/lib/mastery";
-import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
-import { MATERI } from "@/lib/materi-map";
-import { SCOPES, buildGenerationPrompt, checkMath, mapDifficulty } from "@/lib/assessment-prompt";
 import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 
 
@@ -60,7 +57,6 @@ function QuizContent() {
   }, [requestedStudentId]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
-  const [answerSaved, setAnswerSaved] = useState(false);
   const [shortAnswerDraft, setShortAnswerDraft] = useState("");
   const [score, setScore] = useState(0);
   const [totalDikerjakan, setTotalDikerjakan] = useState(0);
@@ -226,155 +222,7 @@ function QuizContent() {
       // Questions generated in this request are added separately after their own validation.
       let pool = dedupeByPrompt(all.filter((q) => q.quality_status === "reviewed_pass" && isGoodQuestion(q))).filter((q) => isQuestionAllowedForPath(q, level));
 
-      // Jika keterampilan dipilih tetapi bank belum cukup, buat soal otomatis dari peta materi.
-      // Generator deterministik diprioritaskan karena kunci jawabannya dihitung oleh kode, bukan ditebak AI.
-      if (skillFilter && pool.length < limitCount) {
-        const info = MATERI[skillFilter];
-        const { data: curriculumUnit } = selectedUnit
-          ? { data: selectedUnit }
-          : await supabase
-              .from("curriculum_unit_content")
-              .select("id, unit_title, content_summary, learning_objectives, key_concepts, teaching_sequence, worked_examples, practice_types")
-              .eq("subject", subjectFilter)
-              .contains("skill_ids", [skillFilter])
-              .limit(1)
-              .maybeSingle();
-        const kinds = info ? AUTO_KINDS.filter((kind) => info.autos.includes(kind.id)).map((kind) => kind.id) : [];
-        if (kinds.length > 0) {
-          const existing = new Set(all.map((q) => questionKey(q)));
-          const generated = makeMixed(kinds, limitCount - pool.length, existing, skillFilter).filter((q) =>
-            isGoodQuestion({
-              id: "AUTO-CHECK",
-              subject: subjectFilter,
-              skill_id: q.skill_id,
-              prompt: q.prompt,
-              options_json: q.options,
-              answer: q.answer,
-              audio: q.audio,
-              visual: q.visual,
-              explain: q.explain,
-            })
-          );
-          if (generated.length > 0) {
-            const stamp = Date.now();
-            const payload = generated.map((q, index) => ({
-              id: "AUTO-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
-              skill_id: skillFilter,
-              subject: subjectFilter,
-              curriculum_unit_id: curriculumUnit?.id ?? null,
-              curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
-              q_type: "MCQ",
-              difficulty: q.difficulty,
-              prompt: q.prompt,
-              options_json: q.options,
-              answer: q.answer,
-              explain: q.explain,
-              assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
-              cognitive_level: q.difficulty === "Mudah" ? "Remember/Understand" : q.difficulty === "HOTS" ? "Analyze" : "Apply",
-              quality_status: "legacy_mapped_pending_review",
-              ...(q.audio ? { audio: q.audio } : {}),
-              ...(q.visual ? { visual: q.visual } : {}),
-            }));
-            const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
-            if (insertError) {
-              setLoadError("Soal otomatis belum bisa disimpan: " + insertError.message);
-            } else if (inserted) {
-              all.push(...inserted);
-              pool = dedupeByPrompt([...pool, ...inserted.filter(isGoodQuestion)]);
-            }
-          }
-        }
-
-        // Keterampilan yang tidak punya pola deterministik memakai generator AI dengan batas materi katalog.
-        if (pool.length < limitCount) {
-          const skill = (await supabase.from("skills").select("name, grade_level").eq("skill_id", skillFilter).maybeSingle()).data;
-          // Prefer the maintained prompt map, but fall back to the actual curriculum unit
-          // so newly added skills do not become dead ends just because a static map is older.
-          const mappedScopes = info ? SCOPES.filter((scope) => info.scopeIds.includes(scope.id)) : [];
-          const dynamicScopeText = curriculumUnit ? [
-            curriculumUnit.content_summary,
-            JSON.stringify(curriculumUnit.learning_objectives ?? []),
-            JSON.stringify(curriculumUnit.key_concepts ?? []),
-            JSON.stringify(curriculumUnit.teaching_sequence ?? []),
-            JSON.stringify(curriculumUnit.worked_examples ?? []),
-            JSON.stringify(curriculumUnit.practice_types ?? []),
-          ].filter(Boolean).join("\n") : "";
-          const infoScopes = mappedScopes.length > 0
-            ? mappedScopes
-            : curriculumUnit && dynamicScopeText.trim()
-              ? [{ id: curriculumUnit.id, subject: subjectFilter, label: curriculumUnit.unit_title, text: dynamicScopeText }]
-              : [];
-          if (!skill || infoScopes.length === 0) {
-            setLoadError("Keterampilan ini belum terhubung ke materi pembelajaran yang dapat digunakan untuk membuat soal. Periksa pemetaan katalog materi.");
-          } else {
-            try {
-              const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-              if (sessionError || !sessionData.session) throw new Error("Sesi login tidak ditemukan. Silakan masuk kembali.");
-              const countNeeded = limitCount - pool.length;
-              const prompt = buildGenerationPrompt({
-                subject: subjectFilter,
-                scopes: infoScopes,
-                extraText: "Keterampilan yang diuji hanya: " + skill.name + ". Tingkat kelas: " + (skill.grade_level || 2) + ". " +
-                  (subjectFilter === "English"
-                    ? "Pertanyaan dan instruksi wajib menggunakan English sederhana disertai bantuan terjemahan Bahasa Indonesia pada baris berikutnya. Pilihan jawaban yang sedang diuji tetap dalam English. Penjelasan wajib tersedia dalam English sederhana dan Bahasa Indonesia."
-                    : "Seluruh pertanyaan, pilihan jawaban, kunci, dan penjelasan wajib menggunakan bahasa Indonesia. Dilarang membuat soal berkalimat bahasa Inggris untuk mapel ini; istilah asing hanya boleh dipakai jika benar-benar diperlukan dan diberi padanan bahasa Indonesia."),
-                difficulty: "Campuran",
-                count: countNeeded,
-                avoidList: all.filter((q) => q.skill_id === skillFilter).map((q) => q.prompt).slice(-100).join("\n").slice(0, 6000),
-                optionCount: 4,
-              });
-              const response = await fetch("/api/generate-soal", {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: "Bearer " + sessionData.session.access_token,
-                },
-                body: JSON.stringify({ prompt, task: "generate_v3", temperature: 0.5 }),
-              });
-              const responseData = await response.json();
-              if (!response.ok) throw new Error(responseData.error || "Generator AI tidak tersedia.");
-              const match = String(responseData.text || "").match(/\[[\s\S]*\]/);
-              if (!match) throw new Error("Format soal dari AI tidak valid.");
-              const aiRows = JSON.parse(match[0]);
-              const maxNumber = infoScopes.map((scope) => ("maxNumber" in scope ? scope.maxNumber : undefined)).filter((n): n is number => typeof n === "number").reduce((a, b) => Math.max(a, b), 0) || undefined;
-              const accepted = (Array.isArray(aiRows) ? aiRows : []).filter((q: SupabaseRow) => {
-                if (q.status !== "READY" || q.needs_visual || q.needs_audio) return false;
-                if (String(q.recomputed_answer).trim() !== String(q.answer).trim()) return false;
-                const candidate = { id: "AI-CHECK", subject: subjectFilter, prompt: String(q.prompt || ""), options_json: q.options, answer: String(q.answer || ""), explain: String(q.explanation || "") };
-                if (!isGoodQuestion(candidate)) return false;
-                if (subjectFilter === "Matematika" && checkMath(candidate.prompt, candidate.answer, maxNumber) !== "ok") return false;
-                return true;
-              }).slice(0, countNeeded);
-              if (accepted.length === 0) throw new Error("AI belum menghasilkan soal yang lolos pemeriksaan mutu untuk keterampilan ini.");
-              const stamp = Date.now();
-              const payload = accepted.map((q: SupabaseRow, index: number) => ({
-                id: "AI-" + stamp + "-" + index + "-" + Math.random().toString(36).slice(2, 7),
-                skill_id: skillFilter,
-                subject: subjectFilter,
-                curriculum_unit_id: curriculumUnit?.id ?? null,
-                curriculum_unit_link_type: curriculumUnit ? "generated_from" : "mapped",
-                q_type: "MCQ",
-                difficulty: mapDifficulty(q.difficulty, "Campuran"),
-                prompt: q.prompt,
-                options_json: q.options.map((option: unknown) => String(option)),
-                answer: String(q.answer),
-                explain: String(q.explanation || "Mari kita periksa kembali langkah-langkahnya."),
-                assessment_indicator: "Peserta didik dapat " + String(curriculumUnit?.learning_objectives?.[0] || ("menunjukkan penguasaan " + (curriculumUnit?.unit_title || skillFilter))),
-                cognitive_level: mapDifficulty(q.difficulty, "Campuran") === "Mudah" ? "Remember/Understand" : mapDifficulty(q.difficulty, "Campuran") === "HOTS" ? "Analyze" : "Apply",
-                quality_status: "legacy_mapped_pending_review",
-              }));
-              const { data: inserted, error: insertError } = await supabase.from("questions").insert(payload).select("*");
-              if (insertError) throw new Error("Soal AI gagal disimpan: " + insertError.message);
-              if (inserted) {
-                all.push(...inserted);
-                pool = dedupeByPrompt([...pool, ...inserted.filter(isGoodQuestion)]);
-              }
-            } catch (error) {
-              setLoadError(error instanceof Error ? error.message : "Soal untuk misi ini belum berhasil disiapkan.");
-            }
-          }
-        }
-      }
+      // Soal hanya diambil dari bank yang sudah ditinjau. Tidak ada pembuatan soal otomatis atau AI saat latihan.
 
       // Strict curriculum path across all subjects. Never fill an empty core pool
       // with enrichment questions: children should see a clear empty-state instead.
@@ -441,72 +289,12 @@ function QuizContent() {
       }
 
       // Urutan pilihan jawaban juga diacak.
-      let prepared = result.picked.map((q) => {
+      const prepared = result.picked.map((q) => {
         const opts = parseOptions(q.options_json);
         return opts.length > 0 ? { ...q, options_json: shuffle(opts) } : q;
       });
 
-      // English remains the learning language, but every quiz prompt and feedback
-      // must also provide an age-appropriate Indonesian meaning. Keep answer choices
-      // in English so the child still practises the target vocabulary/phrases.
-      if (subjectFilter === "English" && prepared.length > 0) {
-        try {
-          const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-          if (sessionError || !sessionData.session) throw new Error("Sesi login tidak ditemukan.");
-          const translationInput = prepared.map((q, index) => ({
-            id: String(q.id || index),
-            prompt: String(q.prompt || ""),
-            explanation: String(q.explain || ""),
-          }));
-          const translationPrompt = [
-            "Terjemahkan bantuan untuk soal English anak SD kelas 2 (usia 7-9 tahun) ke Bahasa Indonesia yang alami, sederhana, dan akurat.",
-            "Pertahankan teks bahasa Inggris asli; jangan menerjemahkan atau mengubahnya.",
-            "Jangan menerjemahkan pilihan jawaban atau kosakata yang sedang diuji.",
-            "Untuk pertanyaan/instruksi, berikan terjemahan makna yang jelas dan singkat.",
-            "Untuk explanation, berikan penjelasan Bahasa Indonesia yang membantu anak memahami alasan jawaban.",
-            "Untuk phonics, pertahankan huruf, bunyi, dan contoh kata bahasa Inggris yang sedang diuji; terjemahkan hanya instruksinya.",
-            "Jangan menambah petunjuk yang membocorkan jawaban. Setiap id harus muncul tepat satu kali.",
-            "Keluarkan HANYA JSON array. Setiap elemen wajib memiliki tiga field: id, prompt_id, explanation_id.",
-            "Soal:",
-            JSON.stringify(translationInput),
-          ].join("\n");
-          const translationResponse = await fetch("/api/generate-soal", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer " + sessionData.session.access_token,
-            },
-            body: JSON.stringify({
-              prompt: translationPrompt,
-              task: "translate",
-              temperature: 0.1,
-            }),
-          });
-          const translationData = await translationResponse.json();
-          if (!translationResponse.ok) throw new Error(translationData.error || "Terjemahan belum tersedia.");
-          const match = String(translationData.text || "").match(/\[[\s\S]*\]/);
-          if (!match) throw new Error("Format terjemahan tidak valid.");
-          const translatedRows = JSON.parse(match[0]) as Array<{ id: string; prompt_id: string; explanation_id: string }>;
-          const translatedById = new Map(translatedRows.map((row) => [String(row.id), row]));
-          if (translatedById.size !== prepared.length || prepared.some((q, index) => {
-            const row = translatedById.get(String(q.id || index));
-            return !row || !String(row.prompt_id || "").trim() || !String(row.explanation_id || "").trim();
-          })) {
-            throw new Error("Terjemahan belum lengkap untuk semua soal. Silakan ulangi latihan.");
-          }
-          prepared = prepared.map((q, index) => {
-            const translated = translatedById.get(String(q.id || index))!;
-            return { ...q, prompt_id: translated.prompt_id.trim(), explain_id: translated.explanation_id.trim() };
-          });
-        } catch (error) {
-          setLoadError(error instanceof Error
-            ? "Bantuan terjemahan Bahasa Indonesia belum berhasil disiapkan: " + error.message
-            : "Bantuan terjemahan Bahasa Indonesia belum berhasil disiapkan. Silakan coba lagi.");
-          setQuestions([]);
-          setLoading(false);
-          return;
-        }
-      }
+      // Terjemahan dan penjelasan Bahasa Indonesia hanya dari data yang sudah ditinjau (tanpa AI saat latihan).
       startedAtRef.current = Date.now();
       setQuestions(prepared);
       setLoading(false);
@@ -632,11 +420,6 @@ function QuizContent() {
   }
 
   const currentQ = questions[currentIndex];
-  const isSpeakingQuestion = subjectFilter === "English" && (
-    currentQ.skill_id === "ENG-CAM-S2-SPK" ||
-    skillFilter === "ENG-CAM-S2-SPK" ||
-    unitFilter === "CAM-ESL-S2-SPK"
-  );
 
   async function handleAnswer(option: string) {
     if (selectedAnswer !== null) return;
@@ -661,7 +444,6 @@ function QuizContent() {
       attemptSavedRef.current = true;
     }
     setSelectedAnswer(option);
-    setAnswerSaved(false);
     setTotalDikerjakan((prev) => prev + 1);
     
     const isCorrect = currentQ.q_type === "SHORT_ANSWER"
@@ -707,35 +489,12 @@ function QuizContent() {
       assessment_indicator: answeredResult.assessmentIndicator,
     });
     setAnswerSaveError(answerSave.error ? "Jawaban belum tersimpan: " + answerSave.error.message : "");
-    setAnswerSaved(!answerSave.error);
-  }
-
-  function saveSpeakingCapture(transcript: string, feedback: string) {
-    const response = history[history.length - 1];
-    if (!response?.resultId || !activeStudent || !attemptIdRef.current) return;
-    const capturedAt = new Date().toISOString();
-    setHistory((previous) => previous.map((entry, index) => index === previous.length - 1
-      ? { ...entry, speakingTranscript: transcript, speakingFeedback: feedback, speakingStatus: "captured", speakingCapturedAt: capturedAt }
-      : entry));
-    void supabase.from("question_results").update({
-      speaking_transcript: transcript,
-      speaking_feedback: feedback,
-      speaking_status: "captured",
-      speaking_captured_at: capturedAt,
-    }).eq("id", response.resultId)
-      .eq("parent_id", activeStudent.parent_id)
-      .eq("student_id", activeStudent.id)
-      .eq("attempt_id", attemptIdRef.current)
-      .then(({ error }) => {
-        if (error) setAnswerSaveError("Latihan berbicara belum tersimpan: " + error.message);
-      });
   }
 
   function nextQuestion() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex(currentIndex + 1);
       setSelectedAnswer(null);
-      setAnswerSaved(false);
       setShortAnswerDraft("");
     } else {
       setIsFinished(true);
@@ -887,15 +646,7 @@ function QuizContent() {
             {subjectFilter === "English" && currentQ.explain_id ? (
               <p className="mt-1 text-sm font-medium">({currentQ.explain_id})</p>
             ) : null}
-            {isSpeakingQuestion ? (
-              <div className="mt-3 rounded-2xl border border-primary/20 bg-card/70 p-3 text-card-foreground">
-                <p className="font-bold">Latihan berbicara (tanpa nilai)</p>
-                <p className="mb-2 text-sm">Dengarkan contoh jawaban, lalu ucapkan dengan suara sendiri. Latihan ini tidak menambah atau mengurangi skor.</p>
-                <AudioButton text={String(currentQ.answer)} maxPlays={2} />
-                {answerSaved ? <SpeakPractice target={String(currentQ.answer)} onTranscript={saveSpeakingCapture} /> : <p className="text-xs text-muted-foreground">Menyiapkan penyimpanan jawaban...</p>}
-                {history[history.length - 1]?.speakingStatus === "captured" ? <p className="mt-2 text-xs text-green-700">Ucapan tersimpan: {history[history.length - 1]?.speakingTranscript}</p> : null}
-              </div>
-            ) : currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
+            {currentQ.audio ? <SpeakPractice target={String(currentQ.audio)} /> : null}
             <FlagButton key={currentQ.id} questionId={String(currentQ.id)} student={studentName} />
             <button onClick={nextQuestion} className="mt-3 w-full rounded-full bg-primary py-3 text-lg font-bold text-primary-foreground shadow-[0_4px_0] shadow-primary/50 active:translate-y-0.5">
               {currentIndex + 1 < questions.length ? "Lanjut ➡️" : "Lihat Hasil 🏁"}
