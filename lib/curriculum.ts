@@ -3,7 +3,7 @@ export type CurriculumPath = "inti" | "pengayaan" | "semua";
 
 const CORE_SKILLS = new Set<string>([
   // Perkalian tahap 1 (faktor 2 dan 3) dan bangun/pecahan/pola/data kelas 2 masuk jalur inti.
-  "MTH-I03", "MTH-I05", "MTH-SG-P2-03",
+  "MTH-I03", "MTH-I05", "MTH-SG-P2-03", "MTH-SG-P2-05", "MTH-I04",
   // Silabus Singapura P2 (Okt 2025): bilangan sampai 1000, bersusun 3 digit, dan membandingkan pecahan.
   "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-04",
   // Legacy Grade 2 skills retained so existing history never loses its identity.
@@ -36,7 +36,7 @@ const ENRICHMENT_SKILLS = new Set<string>([
   ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
   "MTH-05", "MTH-07", "MTH-13",
   "MTH-I01", "MTH-I02", "MTH-I04",
-  "MTH-SG-P2-05",
+  // Uang rupiah (silabus P2: uang dalam mata uang) masuk inti.
   "ENG-I01", "ENG-I02", "ENG-I03",
   "ENG-PHO-01", "ENG-PHO-02", "ENG-PHO-03", "ENG-PHO-04", "ENG-PHO-05", "ENG-PHO-06",
   "ENG-CAM-S2-LIS", "ENG-CAM-S2-SPK", "ENG-CAM-S2-READ", "ENG-CAM-S2-WRITE", "ENG-CAM-S2-USE",
@@ -71,21 +71,21 @@ export function isSkillAllowedForPath(skillId: string | null | undefined, reques
  * bridge-level number ranges under a core skill ID; they must not appear in a core
  * or mixed session until they are reviewed and assigned to the correct skill.
  */
-// Perkalian tahap 1: hanya tabel 2 dan 3 (pengali sampai 10). Tabel 4 dan 5 dibuka kemudian.
+// Perkalian: tabel 2, 3 (tahap 1), lalu 4, 5, dan 10 (tahap 2). Faktor lain tidak masuk jalur inti.
 const MULTIPLICATION_SKILLS = new Set<string>(["MTH-I03", "MTH-SG-P2-03"]);
-const MULTIPLICATION_STAGE_ONE_FACTORS = new Set<string>(["2", "3"]);
+const MULTIPLICATION_ALLOWED_FACTORS = new Set<string>(["2", "3", "4", "5", "10"]);
 
 function isWithinMultiplicationStageOne(skillId: string, prompt: string, answer: string): boolean {
   const products = [...(prompt + " " + answer).matchAll(/(\d+)\s*[×x]\s*(\d+)/g)];
   for (const match of products) {
     const [, left, right] = match;
-    const factor = MULTIPLICATION_STAGE_ONE_FACTORS.has(left) ? left : right;
-    if (!MULTIPLICATION_STAGE_ONE_FACTORS.has(factor)) return false;
+    const factor = MULTIPLICATION_ALLOWED_FACTORS.has(left) ? left : right;
+    if (!MULTIPLICATION_ALLOWED_FACTORS.has(factor)) return false;
     if (Number(left) > 10 || Number(right) > 10) return false;
   }
   const numbers = (prompt + " " + answer).match(/\d+/g) ?? [];
   if (MULTIPLICATION_SKILLS.has(skillId)) {
-    return numbers.every((value) => Number(value) <= 30);
+    return numbers.every((value) => Number(value) <= 100);
   }
   return true;
 }
