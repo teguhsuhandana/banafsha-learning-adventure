@@ -32,6 +32,7 @@ export const NAV: NavGroup[] = [
       { title: "Laporan Orang Tua", href: "/report", icon: FileTextIcon, shortcut: "r" },
       { title: "Buat Soal Baru", href: "/generator", icon: SparklesIcon, shortcut: "g" },
       { title: "Cetak Lembar Soal", href: "/print", icon: PrinterIcon, shortcut: "p" },
+      { title: "Tinjauan Soal", href: "/review", icon: FileTextIcon, shortcut: "j" },
     ],
   },
 ]
