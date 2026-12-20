@@ -2,6 +2,8 @@ export type CurriculumBand = "inti" | "pengayaan" | "tambahan" | "belum-diklasif
 export type CurriculumPath = "inti" | "pengayaan" | "semua";
 
 const CORE_SKILLS = new Set<string>([
+  // Keluarga tingkat 3 (kalimat lengkap), Bahasa Inggris kelas 2.
+  "CUSTOM-10d1b7b0-4b9c-42c5-8671-fc5bb85beabf",
   // Perkalian tahap 1 (faktor 2 dan 3) dan bangun/pecahan/pola/data kelas 2 masuk jalur inti.
   "MTH-I05", "MTH-SG-P2-03", "MTH-SG-P2-05",
   // Penjumlahan dan pengurangan bersusun sampai 100 (CP Fase A kelas 2).
