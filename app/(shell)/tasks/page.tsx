@@ -69,24 +69,24 @@ export default function BankSoalPage() {
   }
 
   return (
-    <main className="mx-auto mt-4 w-full min-w-0 max-w-6xl space-y-7 overflow-x-clip p-3 sm:p-8">
+    <main className="mx-auto mt-4 w-full min-w-0 max-w-6xl space-y-6 overflow-x-clip p-0 sm:space-y-7">
       <header>
         <h1 className="break-words text-2xl font-bold text-foreground sm:text-3xl">📚 Bank Soal</h1>
         <p className="mt-2 max-w-full break-words text-sm text-muted-foreground sm:text-base">Telusuri seluruh soal BANAFSHA. Daftar dimuat bertahap agar tetap ringan dan tidak berhenti di 100 soal pertama.</p>
         <p className="mt-2 text-sm font-semibold text-primary">Total soal: {subjectStats.reduce((sum, item) => sum + item.count, 0).toLocaleString("id-ID")}</p>
       </header>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <button onClick={() => chooseSubject("ALL")} aria-pressed={selectedSubject === "ALL"} className={"rounded-2xl border p-4 text-center transition " + (selectedSubject === "ALL" ? "border-primary bg-primary/10" : "bg-card hover:bg-muted")}>
+      <section className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <button onClick={() => chooseSubject("ALL")} aria-pressed={selectedSubject === "ALL"} className={"min-w-0 rounded-2xl border p-3 text-center transition sm:p-4 " + (selectedSubject === "ALL" ? "border-primary bg-primary/10" : "bg-card hover:bg-muted")}>
           <BookOpen className="mx-auto mb-2 text-primary" size={24} />
           <p className="text-xs font-bold uppercase text-muted-foreground">Semua</p>
-          <p className="text-2xl font-bold">{subjectStats.reduce((sum, item) => sum + item.count, 0)}</p>
+          <p className="break-words text-xl font-bold sm:text-2xl">{subjectStats.reduce((sum, item) => sum + item.count, 0)}</p>
         </button>
         {subjectStats.map((stat) => (
           <button key={stat.subject} onClick={() => chooseSubject(stat.subject)} aria-pressed={selectedSubject === stat.subject} className={"rounded-2xl border p-4 text-center transition " + (selectedSubject === stat.subject ? "border-primary bg-primary/10" : "bg-card hover:bg-muted")}>
             <BookOpen className="mx-auto mb-2 text-muted-foreground" size={24} />
             <p className="break-words text-xs font-bold uppercase text-muted-foreground">{stat.subject}</p>
-            <p className="text-2xl font-bold">{stat.count}</p>
+            <p className="break-words text-xl font-bold sm:text-2xl">{stat.count}</p>
           </button>
         ))}
       </section>
