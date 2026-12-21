@@ -69,10 +69,10 @@ export default function BankSoalPage() {
   }
 
   return (
-    <main className="mx-auto mt-4 max-w-6xl space-y-7 p-4 sm:p-8">
+    <main className="mx-auto mt-4 w-full min-w-0 max-w-6xl space-y-7 overflow-x-clip p-3 sm:p-8">
       <header>
-        <h1 className="text-3xl font-bold text-foreground">📚 Bank Soal</h1>
-        <p className="mt-2 text-muted-foreground">Telusuri seluruh soal BANAFSHA. Daftar dimuat bertahap agar tetap ringan dan tidak berhenti di 100 soal pertama.</p>
+        <h1 className="break-words text-2xl font-bold text-foreground sm:text-3xl">📚 Bank Soal</h1>
+        <p className="mt-2 max-w-full break-words text-sm text-muted-foreground sm:text-base">Telusuri seluruh soal BANAFSHA. Daftar dimuat bertahap agar tetap ringan dan tidak berhenti di 100 soal pertama.</p>
         <p className="mt-2 text-sm font-semibold text-primary">Total soal: {subjectStats.reduce((sum, item) => sum + item.count, 0).toLocaleString("id-ID")}</p>
       </header>
 
@@ -93,30 +93,30 @@ export default function BankSoalPage() {
 
       {errorText && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{errorText}</p>}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-          <h2 className="text-xl font-bold">Daftar Soal {selectedSubject === "ALL" ? "Semua Mapel" : selectedSubject}</h2>
-          <span className="text-sm text-muted-foreground">{total.toLocaleString("id-ID")} soal · Halaman {page} dari {pageCount}</span>
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 border-b pb-3">
+          <h2 className="min-w-0 break-words text-lg font-bold sm:text-xl">Daftar Soal {selectedSubject === "ALL" ? "Semua Mapel" : selectedSubject}</h2>
+          <span className="max-w-full break-words text-xs text-muted-foreground sm:text-sm">{total.toLocaleString("id-ID")} soal · Halaman {page} dari {pageCount}</span>
         </div>
         {loading ? <div className="flex justify-center p-10"><Loader2 className="animate-spin" size={30} /></div> : questions.length ? (
           <div className="grid gap-3">
             {questions.map((q, index) => (
-              <article key={q.id} className="rounded-2xl border bg-card p-4 shadow-sm">
+              <article key={q.id} className="min-w-0 max-w-full rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <p className="text-xs font-bold text-primary">{q.subject} · {q.skill_id || "Tanpa skill"}</p>
+                  <p className="min-w-0 break-all text-xs font-bold text-primary">{q.subject} · {q.skill_id || "Tanpa skill"}</p>
                   <span className="text-xs text-muted-foreground">No. {(page - 1) * PAGE_SIZE + index + 1}</span>
                 </div>
-                <p className="mt-2 font-medium text-foreground">{q.prompt}</p>
+                <p className="mt-2 min-w-0 break-words font-medium text-foreground">{q.prompt}</p>
                 <details className="mt-2 text-sm">
                   <summary className="cursor-pointer font-semibold text-green-700">Lihat kunci jawaban</summary>
-                  <p className="mt-2 rounded-lg bg-muted p-3">{q.answer}</p>
+                  <p className="mt-2 min-w-0 break-words rounded-lg bg-muted p-3">{q.answer}</p>
                 </details>
               </article>
             ))}
           </div>
         ) : <p className="rounded-2xl bg-card p-8 text-center text-muted-foreground">Belum ada soal pada mata pelajaran ini.</p>}
-        <div className="flex items-center justify-between gap-3">
-          <button disabled={loading || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 font-semibold disabled:opacity-40"><ChevronLeft size={18} /> Sebelumnya</button>
-          <span className="text-sm text-muted-foreground">Menampilkan {total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} dari {total}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button disabled={loading || page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="inline-flex min-w-0 items-center justify-center gap-1 rounded-xl border px-3 py-2 text-sm font-semibold disabled:opacity-40 sm:gap-2 sm:px-4"><ChevronLeft size={18} /> Sebelumnya</button>
+          <span className="order-first w-full text-center text-xs text-muted-foreground sm:order-none sm:w-auto sm:text-sm">Menampilkan {total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} dari {total}</span>
           <button disabled={loading || page >= pageCount} onClick={() => setPage((value) => Math.min(pageCount, value + 1))} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2 font-semibold disabled:opacity-40">Berikutnya <ChevronRight size={18} /></button>
         </div>
       </section>
