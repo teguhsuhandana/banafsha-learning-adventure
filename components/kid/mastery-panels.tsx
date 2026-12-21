@@ -50,10 +50,10 @@ export function MasteryMap({ rows, skillNames }: { rows: ResultRow[]; skillNames
         const correct = list.reduce((n, m) => n + m.correct, 0);
         const weak = list.filter((m) => m.level === "perlu").slice(0, 3);
         return (
-          <div key={subject} className="rounded-3xl bg-card p-5 shadow-sm">
+          <div key={subject} className="min-w-0 rounded-2xl bg-card p-4 shadow-sm sm:rounded-3xl sm:p-5">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-1">
-              <div className="flex items-center gap-2"><SubjectIcon subject={subject} size={38} className="rounded-xl" /><h3 className="text-lg font-bold">{subject}</h3></div>
-              <span className="text-sm font-bold text-muted-foreground">{correct} dari {total} soal benar ({percentOf(correct, total)}%)</span>
+              <div className="flex min-w-0 items-center gap-2"><SubjectIcon subject={subject} size={38} className="rounded-xl" /><h3 className="min-w-0 break-words text-lg font-bold">{subject}</h3></div>
+              <span className="min-w-0 break-words text-left text-xs font-bold text-muted-foreground sm:text-right sm:text-sm">{correct} dari {total} soal benar ({percentOf(correct, total)}%)</span>
             </div>
             <div className="mb-3"><MasterySummary masteries={list} /></div>
             <div className="space-y-3">
@@ -61,8 +61,8 @@ export function MasteryMap({ rows, skillNames }: { rows: ResultRow[]; skillNames
                 const info = LEVEL_INFO[m.level];
                 return (
                   <div key={m.skillId}>
-                    <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="font-medium">{skillLabel(m.skillId, skillNames)}</span>
+                    <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 text-sm">
+                      <span className="min-w-0 break-words font-medium">{skillLabel(m.skillId, skillNames)}</span>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${info.tone}`}>{info.emoji} {info.label}</span>
                     </div>
                     <div className="mt-1 h-2.5 rounded-full bg-muted">
