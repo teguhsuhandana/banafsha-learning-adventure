@@ -147,7 +147,7 @@ export default function CurriculumPage() {
   const unmapped = materials.filter((item) => item.extraction_status === "approved" && !mappedMaterialIds.has(item.id)).length;
 
   return (
-    <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-7">
+    <main className="mx-auto w-full max-w-6xl min-w-0 space-y-6 py-2">
       <header className="rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-sky-900 p-6 text-white shadow-lg sm:p-8">
         <div className="flex items-center gap-3 text-sky-200"><GraduationCap size={24} /><span className="text-xs font-bold uppercase tracking-[.18em]">Pusat Kendali Kurikulum</span></div>
         <h1 className="mt-3 text-3xl font-black sm:text-4xl">Peta Kurikulum & Progres Belajar</h1>
