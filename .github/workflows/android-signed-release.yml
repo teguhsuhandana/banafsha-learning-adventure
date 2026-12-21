@@ -10,17 +10,17 @@ on:
       version_name:
         description: "Android release version (example: 1.0.0)"
         required: true
-        default: "1.0.1"
+        default: "1.0.2"
         type: string
       version_code:
         description: Android version code (must increase for every update)
         required: true
-        default: "2"
+        default: "3"
         type: string
       release_tag:
         description: GitHub release tag
         required: true
-        default: "android-v1.0.1"
+        default: "android-v1.0.2"
         type: string
 
 permissions:
@@ -108,8 +108,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.1' }}
-          RELEASE_VERSION_CODE: ${{ inputs.version_code || '2' }}
+          RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.2' }}
+          RELEASE_VERSION_CODE: ${{ inputs.version_code || '3' }}
         run: |
           set -euo pipefail
           KEYSTORE_PATH="$GITHUB_WORKSPACE/android-wrapper/android/banafsha-release.jks"
@@ -179,6 +179,30 @@ jobs:
           done
           exit 1
 
+      - name: Verify launcher icon is packaged in the APK
+        working-directory: android-wrapper/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
+          test -x "$APKANALYZER"
+          "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
+          grep -q 'android:icon=' manifest-from-apk.xml
+          grep -q 'android:roundIcon=' manifest-from-apk.xml
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | tee apk-badging.txt
+          grep -q "application-icon-" apk-badging.txt
+          "$AAPT" dump resources "$APK" > apk-resources.txt
+          grep -q 'mipmap/ic_launcher' apk-resources.txt
+          grep -q 'mipmap/ic_launcher_round' apk-resources.txt
+          grep -q 'drawable/ic_launcher_foreground' apk-resources.txt
+          unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml'
+          unzip -l "$APK" | grep -q 'res/drawable/ic_launcher_foreground.png'
+          echo "Verified: compiled APK manifest points to launcher icon resources and the adaptive owl artwork is packaged."
+
       - name: Verify release signatures
         working-directory: android-wrapper/android
         env:
@@ -221,7 +245,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || 'android-v1.0.1' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'android-v1.0.2' }}
         run: |
           set -euo pipefail
           mkdir -p release-output
@@ -234,7 +258,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_files.outputs.tag }}
-          name: BANAFSHA Android ${{ inputs.version_name || '1.0.1' }}
+          name: BANAFSHA Android ${{ inputs.version_name || '1.0.2' }}
           generate_release_notes: true
           files: |
             release-output/*.apk

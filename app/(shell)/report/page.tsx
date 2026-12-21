@@ -140,15 +140,15 @@ export default function ReportPage() {
   const last8 = [...myAttempts].slice(0, 8).reverse();
 
   return (
-    <div className="mx-auto mt-2 max-w-5xl space-y-8 p-4 sm:p-8">
+    <main className="mx-auto mt-2 w-full min-w-0 max-w-5xl space-y-8 overflow-x-clip p-3 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">📄 Laporan Perkembangan Belajar</h1>
+          <h1 className="break-words text-2xl font-bold sm:text-3xl">📄 Laporan Perkembangan Belajar</h1>
           <p className="text-muted-foreground">Ringkasan untuk orang tua. Dibuat {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}.</p>
         </div>
-        <div className="flex items-center gap-2 print:hidden">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 print:hidden">
           {students.length > 0 && (
-            <select aria-label="Pilih profil anak" value={student} onChange={(e) => setStudent(e.target.value)} className="rounded-2xl border bg-card px-3 py-2 text-sm">
+            <select aria-label="Pilih profil anak" value={student} onChange={(e) => setStudent(e.target.value)} className="w-full min-w-0 max-w-full rounded-2xl border bg-card px-3 py-2 text-sm sm:w-auto">
               {students.map((profile) => (
                 <option key={profile.id} value={profile.id}>{profile.full_name} · Kelas {profile.grade_level}</option>
               ))}
@@ -197,33 +197,29 @@ export default function ReportPage() {
         </section>
       )}
 
-      <section className="rounded-3xl bg-card p-6 shadow-sm">
-        <h2 className="mb-3 text-xl font-bold">📚 Ringkasan per mata pelajaran</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b text-muted-foreground">
-                <th className="py-2 pe-3">Mapel</th><th className="pe-3">Latihan</th><th className="pe-3">Soal benar</th><th className="pe-3">Persen benar</th>
-                <th className="pe-3">🌟 Dikuasai</th><th className="pe-3">🚀 Berkembang</th><th className="pe-3">💪 Perlu pendalaman</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...bySubject.entries()].map(([subject, v]) => {
-                const ms = masteries.filter((m) => m.subject === subject);
-                return (
-                  <tr key={subject} className="border-b last:border-0">
-                    <td className="py-2 pe-3 font-bold"><span className="inline-flex items-center gap-2"><SubjectIcon subject={subject} size={26} className="rounded-md" />{subject}</span></td>
-                    <td className="pe-3">{v.n}</td>
-                    <td className="pe-3">{v.c} dari {v.t}</td>
-                    <td className="pe-3 font-bold">{percentOf(v.c, v.t)}%</td>
-                    <td className="pe-3">{ms.filter((m) => m.level === "dikuasai").length}</td>
-                    <td className="pe-3">{ms.filter((m) => m.level === "berkembang").length}</td>
-                    <td className="pe-3">{ms.filter((m) => m.level === "perlu").length}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+      <section className="min-w-0 rounded-3xl bg-card p-4 shadow-sm sm:p-6">
+        <h2 className="mb-3 text-lg font-bold sm:text-xl">📚 Ringkasan per mata pelajaran</h2>
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          {[...bySubject.entries()].map(([subject, v]) => {
+            const ms = masteries.filter((m) => m.subject === subject);
+            return (
+              <article key={subject} className="min-w-0 rounded-2xl border bg-background p-3">
+                <div className="flex min-w-0 items-center gap-2 border-b pb-2">
+                  <SubjectIcon subject={subject} size={26} className="shrink-0 rounded-md" />
+                  <h3 className="min-w-0 break-words font-bold">{subject}</h3>
+                </div>
+                <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                  <div><dt className="text-xs text-muted-foreground">Latihan</dt><dd className="font-bold">{v.n}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Soal benar</dt><dd className="font-bold">{v.c} dari {v.t}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">Persen benar</dt><dd className="font-bold">{percentOf(v.c, v.t)}%</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">🌟 Dikuasai</dt><dd className="font-bold">{ms.filter((m) => m.level === "dikuasai").length}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">🚀 Berkembang</dt><dd className="font-bold">{ms.filter((m) => m.level === "berkembang").length}</dd></div>
+                  <div><dt className="text-xs text-muted-foreground">💪 Perlu pendalaman</dt><dd className="font-bold">{ms.filter((m) => m.level === "perlu").length}</dd></div>
+                </dl>
+              </article>
+            );
+          })}
+          {bySubject.size === 0 && <p className="text-sm text-muted-foreground">Belum ada data latihan per mata pelajaran.</p>}
         </div>
       </section>
 
@@ -322,6 +318,6 @@ export default function ReportPage() {
       <p className="text-xs text-muted-foreground print:block">
         Tingkat: {Object.values(LEVEL_INFO).map((l: { emoji: string; label: string }) => l.emoji + " " + l.label).join(" • ")}. Laporan ini dihitung otomatis dari jawaban anak dan bukan pengganti penilaian guru.
       </p>
-    </div>
+    </main>
   );
 }
