@@ -5,10 +5,10 @@ const config: CapacitorConfig = {
   appName: 'BANAFSHA',
   webDir: 'www',
   server: {
-    // Preserve the production web app selected by the owner.
-    url: 'https://banafsha-online.vercel.app',
+    // Use the active, verified Vercel production project; banafsha-online is retired.
+    url: 'https://banafsha-learning-adventure.vercel.app',
     cleartext: false,
-    allowNavigation: ['banafsha-online.vercel.app'],
+    allowNavigation: ['banafsha-learning-adventure.vercel.app'],
   },
   android: {
     allowMixedContent: false,
