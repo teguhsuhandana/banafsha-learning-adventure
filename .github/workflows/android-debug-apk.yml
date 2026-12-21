@@ -2,6 +2,10 @@ name: Build BANAFSHA Android APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'android-wrapper/**'
+      - '.github/workflows/android-debug-apk.yml'
 
 permissions:
   contents: read
