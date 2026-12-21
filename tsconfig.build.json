@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "exclude": [
     "node_modules",
+    "android-wrapper",
     "**/*.test.ts",
     "**/*.test.tsx",
     "tests",
