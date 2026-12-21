@@ -57,19 +57,27 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 assembleDebug
 
-      - name: Verify APK manifest selects BANAFSHA launcher icons
+      - name: Verify compiled BANAFSHA adaptive launcher icon
         working-directory: android-wrapper/android
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
-          test -x "$APKANALYZER"
-          "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
-          grep -q 'android:icon="@mipmap/ic_launcher"' manifest-from-apk.xml
-          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' manifest-from-apk.xml
-          echo "APK manifest references the BANAFSHA launcher icon resources."
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | tee apk-badging.txt
+          ICON_XML="$(sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" apk-badging.txt)"
+          if [[ -z "$ICON_XML" ]]; then
+            echo "::error::APK does not expose a launcher icon resource."
+            exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" "$ICON_XML" > launcher-icon-tree.txt
+          grep -q 'adaptive-icon' launcher-icon-tree.txt
+          grep -q 'foreground' launcher-icon-tree.txt
+          grep -q 'background' launcher-icon-tree.txt
+          echo "Verified compiled BANAFSHA adaptive launcher icon: $ICON_XML"
+          cat launcher-icon-tree.txt
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
