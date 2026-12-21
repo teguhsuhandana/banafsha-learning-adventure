@@ -1,10 +1,6 @@
 name: BANAFSHA Signed Android Release
 
-"on":
-  push:
-    branches: [main]
-    paths:
-      - "android-wrapper/RELEASE_BUILD_TRIGGER.txt"
+on:
   workflow_dispatch:
     inputs:
       version_name:
@@ -206,6 +202,9 @@ jobs:
             echo "::error::Could not extract SHA-256 signing certificate fingerprints."
             exit 1
           fi
+          echo "APK signer SHA-256: $APK_CERT"
+          echo "Keystore SHA-256:    $KEY_CERT"
+          echo "AAB signer SHA-256:  $AAB_CERT"
           if [[ "$APK_CERT" != "$KEY_CERT" || "$AAB_CERT" != "$KEY_CERT" ]]; then
             echo "::error::APK/AAB signing certificate does not match the BANAFSHA release keystore."
             exit 1
