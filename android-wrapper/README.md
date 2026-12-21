@@ -1,34 +1,50 @@
 # BANAFSHA Android
 
-This is an isolated Android wrapper. It does not replace or restructure the Next.js
-web application and does not create or modify Supabase tables, policies, users, or data.
+This is an isolated Android wrapper. It does not replace or restructure the Next.js web
+application and does not create or modify Supabase tables, policies, users, or data.
 
 ## Production target
 
-The Android WebView is configured to load:
+The Android WebView loads `https://banafsha-online.vercel.app`, using the existing web
+authentication and backend. Internet access is required; offline learning is not yet
+implemented.
 
-`https://banafsha-online.vercel.app`
+## Debug testing
 
-The app therefore uses the existing web authentication and backend. An internet
-connection is required. This first edition does not provide offline lessons or
-offline progress synchronization.
+The **Build BANAFSHA Android APK** workflow creates a debug APK for internal testing.
+It is not the permanent release package.
 
-## Build a debug APK
+## Signed release
 
-The repository workflow **Build BANAFSHA Android APK** creates the native
-Capacitor Android project in the CI runner and builds a debug APK. It does not
-commit generated Android/Gradle files into the web app source tree.
+The **BANAFSHA Android Release** workflow builds a signed Release APK and AAB, verifies
+their signatures, and publishes them with SHA-256 checksums as a GitHub Release. It
+requires four GitHub Actions repository secrets:
 
-Run the workflow manually from GitHub Actions, then download the
-`banafsha-android-debug-apk` artifact. A debug APK is for installation/testing;
-a distributable signed release requires a separately managed Android signing key.
+- `ANDROID_KEYSTORE_BASE64`: base64-encoded JKS/PKCS12 keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: release key alias.
+- `ANDROID_KEY_PASSWORD`: private-key password.
 
-## Important deployment prerequisite
+Generate the keystore once on a trusted computer, keep at least two secure offline
+backups, and never commit or upload the raw keystore. Configure these values in GitHub
+repository Settings → Secrets and variables → Actions. Never share passwords or
+keystore contents in chat. Use the same keystore and alias for every future update.
 
-Before the APK can be considered usable, the production URL must resolve to the
-BANAFSHA app and allow an Android WebView to access it without an interactive
-Vercel deployment-protection gate. The connected Vercel project currently does
-not list `banafsha-online.vercel.app` as one of its project domains, and the
-connected team's deployment lookup did not find that hostname. Do not disable
-deployment protection or change Supabase security as a workaround. Verify the
-URL's ownership/project mapping and access policy first.
+Run the workflow manually with a version name and an increasing version code. The
+GitHub Release is the durable distribution record; short-lived Actions artifacts are
+not used as the long-term release location.
+
+## Production URL prerequisite
+
+The app loads `https://banafsha-online.vercel.app`. The connected Vercel team currently
+exposes only the `banafsha-learning-adventure` project, and project/deployment lookup
+cannot verify ownership or deployment mapping for `banafsha-online.vercel.app`.
+Do not change the app URL, disable deployment protection, or alter Supabase security
+as a workaround. Confirm this URL serves BANAFSHA without an interactive Vercel
+protection/login gate before treating the Android build as production-ready.
+
+## Scope and data
+
+The Android shell uses existing web authentication and Supabase. It does not add or
+migrate database tables. Internet access is required; offline lessons and progress
+synchronization are not implemented.
