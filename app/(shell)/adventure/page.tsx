@@ -91,7 +91,7 @@ export default function AdventurePage() {
   };
 
   return (
-    <main className="adventure-hub mx-auto w-full max-w-7xl space-y-7 px-4 py-6 sm:px-7 sm:py-9">
+    <main className="adventure-hub mx-auto w-full max-w-7xl min-w-0 space-y-7 py-2 sm:py-4">
       <section className="hub-hero relative overflow-hidden rounded-[2.25rem] p-6 text-white shadow-2xl sm:p-9">
         <div className="hub-glow hub-glow-one" />
         <div className="hub-glow hub-glow-two" />
