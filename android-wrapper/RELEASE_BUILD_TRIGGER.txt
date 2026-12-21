@@ -1,12 +1,1 @@
-Build signed BANAFSHA Android release v1.0.0.
-Signed release workflow re-trigger for v1.0.0.
-Retry signed release trigger after YAML normalization.
-Signed Android release build requested after workflow validation.
-Release build after verified production URL and workflow lint fixes.
-Release build after SDK apksigner path and certificate verification fix.
-Release verification retry: 2026-12-21 fingerprint parser corrected; production URL restored.
-Release 1.0.1: regenerate owl launcher icon resources and explicitly bind Android manifest icons.
-Release 1.0.1 rebuild after icon-generator script validation correction.
-Release 1.0.2: enforce verified BANAFSHA owl launcher icon resources and responsive Android parent/teacher screens.
-Release 1.0.2 verification retry: inspect compiled adaptive-icon XML layers after Android resource path optimization.
-Release 1.0.3: rebuild signed APK/AAB using canonical android-wrapper, generated owl launcher icons, and compiled adaptive-icon verification.
+BANAFSHA Android 1.0.4: rebuild launcher icon using BANAFSHA-specific adaptive and legacy resources; verify manifest points to banafsha_launcher rather than Capacitor default.
