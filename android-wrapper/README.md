@@ -5,7 +5,7 @@ application and does not create or modify Supabase tables, policies, users, or d
 
 ## Production target
 
-The Android WebView loads `https://banafsha-online.vercel.app`, using the existing web
+The Android WebView loads `https://banafsha-learning-adventure.vercel.app`, using the existing web
 authentication and backend. Internet access is required; offline learning is not yet
 implemented.
 
@@ -36,12 +36,7 @@ not used as the long-term release location.
 
 ## Production URL prerequisite
 
-The app loads `https://banafsha-online.vercel.app`. The connected Vercel team currently
-exposes only the `banafsha-learning-adventure` project, and project/deployment lookup
-cannot verify ownership or deployment mapping for `banafsha-online.vercel.app`.
-Do not change the app URL, disable deployment protection, or alter Supabase security
-as a workaround. Confirm this URL serves BANAFSHA without an interactive Vercel
-protection/login gate before treating the Android build as production-ready.
+The app loads `https://banafsha-learning-adventure.vercel.app`. The connected Vercel team exposes the `banafsha-learning-adventure` project and its verified production domain is `banafsha-learning-adventure.vercel.app`. The Android wrapper now targets that verified production domain. Before distributing the signed release, test authentication and core learning flows on a physical Android device.
 
 ## Scope and data
 
