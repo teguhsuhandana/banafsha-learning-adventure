@@ -738,7 +738,7 @@ export default function GeneratorPage() {
   if (loadingSkills) return <div className="p-8 text-center">Memuat data...</div>;
 
   return (
-    <div className="mx-auto mt-2 max-w-4xl space-y-6 p-4 sm:p-8">
+    <div className="mx-auto mt-2 mx-auto mt-2 w-full min-w-0 max-w-4xl space-y-6">
       <div className="flex items-center gap-4">
         <span className="kid-owl text-6xl" aria-hidden="true">✨</span>
         <div>
