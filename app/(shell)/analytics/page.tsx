@@ -124,7 +124,7 @@ export default function LatihanSetup() {
   }
 
   return (
-    <main className="mx-auto mt-3 w-full max-w-6xl space-y-6 px-4 pb-12 sm:px-7">
+    <main className="mx-auto mt-3 w-full max-w-6xl min-w-0 space-y-6 pb-12">
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-indigo-950 via-indigo-900 to-sky-800 p-5 text-white shadow-xl sm:p-8">
         <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-sky-400/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 left-1/3 size-72 rounded-full bg-fuchsia-400/15 blur-3xl" />
