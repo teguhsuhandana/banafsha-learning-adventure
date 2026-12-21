@@ -1,3 +1,4 @@
 Build signed BANAFSHA Android release v1.0.0.
 Signed release workflow re-trigger for v1.0.0.
 Retry signed release trigger after YAML normalization.
+Signed Android release build requested after workflow validation.
