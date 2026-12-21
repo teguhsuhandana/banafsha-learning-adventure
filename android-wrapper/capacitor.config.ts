@@ -5,11 +5,10 @@ const config: CapacitorConfig = {
   appName: 'BANAFSHA',
   webDir: 'www',
   server: {
-    // The Android app loads the existing production app. Auth, content,
-    // student progress, and Supabase persistence remain on the current backend.
-    url: 'https://banafsha-learning-adventure.vercel.app',
+    // Preserve the production web app selected by the owner.
+    url: 'https://banafsha-online.vercel.app',
     cleartext: false,
-    allowNavigation: ['banafsha-learning-adventure.vercel.app'],
+    allowNavigation: ['banafsha-online.vercel.app'],
   },
   android: {
     allowMixedContent: false,
