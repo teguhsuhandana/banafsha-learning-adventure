@@ -2,8 +2,9 @@ name: BANAFSHA Android Release
 
 "on":
   push:
-    branches:
-      - "android-release/v1.0.0"
+    branches: [main]
+    paths:
+      - "android-wrapper/RELEASE_BUILD_TRIGGER.txt"
   workflow_dispatch:
     inputs:
       version_name:
