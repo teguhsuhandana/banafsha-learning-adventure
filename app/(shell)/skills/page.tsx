@@ -131,7 +131,7 @@ export default function SkillsPage() {
   }
 
   return (
-    <main className="mx-auto mt-4 max-w-6xl space-y-7 p-4 sm:p-8">
+    <main className="mx-auto mt-4 mx-auto mt-2 w-full min-w-0 max-w-6xl space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-black text-foreground">Katalog Keterampilan</h1>
