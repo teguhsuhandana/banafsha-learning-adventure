@@ -26,7 +26,7 @@ base64 -w 0 banafsha-release.jks
 
 macOS:
 ```bash
-base64 < banafsha-release.jks | tr -d '\n'
+base64 < banafsha-release.jks | tr -d '\\n'
 ```
 
 PowerShell:
@@ -52,7 +52,7 @@ secrets contain the same value. Do not send the values to anyone.
 
 ## 4. Run the release
 
-Open Actions → **BANAFSHA Android Release** → Run workflow. For the first release,
+Open Actions → **BANAFSHA Signed Android Release** → Run workflow. For the first release,
 use version name `1.0.0`, version code `1`, and tag `android-v1.0.0`.
 The workflow builds and verifies a signed APK and AAB, then publishes both plus
 SHA-256 checksums to the GitHub Release.
@@ -62,7 +62,8 @@ keystore and alias. Never regenerate or replace the key for an existing install.
 
 ## Important
 
-The Android app currently points at `https://banafsha-learning-adventure.vercel.app`. The connected Vercel project has the verified production domain
-`banafsha-learning-adventure.vercel.app`. Before broad distribution, install the signed
+The Android wrapper is configured to load the owner's selected production URL:
+`https://banafsha-online.vercel.app`. Do not replace it with a preview or alternate
+Vercel domain without explicit approval. Before broad distribution, install the signed
 APK on the target phone and test login, navigation, quiz submission, progress history,
 and parent reporting.
