@@ -1,6 +1,10 @@
 name: BANAFSHA Signed Android Release
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android-wrapper/RELEASE_BUILD_TRIGGER.txt"
   workflow_dispatch:
     inputs:
       version_name:
@@ -191,11 +195,11 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           APK_VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\\n' "$APK_VERIFY_OUTPUT"
+          printf '%s\n' "$APK_VERIFY_OUTPUT"
           jarsigner -verify "$AAB"
 
           # apksigner prefixes its digest with "V2 Signer:", so extract the final field.
-          APK_CERT="$(printf '%s\\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
+          APK_CERT="$(printf '%s\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
           KEY_CERT="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
           AAB_CERT="$(keytool -printcert -jarfile "$AAB" -v | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
 
