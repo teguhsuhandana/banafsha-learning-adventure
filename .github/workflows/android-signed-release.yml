@@ -20,7 +20,7 @@ on:
       release_tag:
         description: GitHub release tag
         required: true
-        default: "android-v1.0.2"
+        default: "android-v1.0.3"
         type: string
 
 permissions:
