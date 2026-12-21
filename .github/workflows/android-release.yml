@@ -152,6 +152,7 @@ jobs:
 
       - name: Prepare release files
         id: release_files
+        working-directory: .
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
