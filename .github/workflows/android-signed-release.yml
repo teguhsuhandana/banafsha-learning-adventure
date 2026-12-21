@@ -4,7 +4,6 @@ name: BANAFSHA Signed Android Release
   push:
     branches: [main]
     paths:
-      - ".github/workflows/android-signed-release.yml"
       - "android-wrapper/RELEASE_BUILD_TRIGGER.txt"
   workflow_dispatch:
     inputs:
