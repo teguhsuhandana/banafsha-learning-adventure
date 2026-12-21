@@ -3,7 +3,7 @@ name: BANAFSHA Android Release
 "on":
   push:
     branches:
-      - "android-release/**"
+      - "android-release/v1.0.0"
   workflow_dispatch:
     inputs:
       version_name:
