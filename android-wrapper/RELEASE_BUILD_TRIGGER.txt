@@ -4,3 +4,4 @@ Retry signed release trigger after YAML normalization.
 Signed Android release build requested after workflow validation.
 Release build after verified production URL and workflow lint fixes.
 Release build after SDK apksigner path and certificate verification fix.
+Release verification retry: 2026-12-21 fingerprint parser corrected; production URL restored.
