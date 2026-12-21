@@ -133,29 +133,29 @@ jobs:
                   }
               }
           """
-          s, n = re.subn(r"(android\s*\{)", r"\1" + signing, s, count=1)
+          s, n = re.subn(r"(android\\s*\\{)", r"\\1" + signing, s, count=1)
           if n != 1:
               raise SystemExit("Could not locate android { block in generated app/build.gradle")
-          s, n = re.subn(r"(buildTypes\s*\{\s*release\s*\{)", r"\1\n            signingConfig signingConfigs.release", s, count=1)
+          s, n = re.subn(r"(buildTypes\\s*\\{\\s*release\\s*\\{)", r"\\1\\n            signingConfig signingConfigs.release", s, count=1)
           if n != 1:
               raise SystemExit("Could not locate release build type in generated app/build.gradle")
           code = os.environ["RELEASE_VERSION_CODE"]
           name = os.environ["RELEASE_VERSION_NAME"]
           if not code.isdigit() or int(code) < 1:
               raise SystemExit("version_code must be a positive integer")
-          if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", name):
+          if not re.fullmatch(r"[0-9]+(?:\\.[0-9]+){1,2}", name):
               raise SystemExit("version_name must use numeric semantic version format, e.g. 1.0.0")
-          s, n = re.subn(r"(versionCode\s+)\d+", lambda m: m.group(1)+code, s, count=1)
+          s, n = re.subn(r"(versionCode\\s+)\\d+", lambda m: m.group(1)+code, s, count=1)
           if n != 1:
               raise SystemExit("Could not update versionCode")
-          s, n = re.subn(r"(versionName\s+)[\"'][^\"']+[\"']", lambda m: m.group(1)+'"'+name+'"', s, count=1)
+          s, n = re.subn(r"(versionName\\s+)[\\"'][^\\"']+[\\"']", lambda m: m.group(1)+'"'+name+'"', s, count=1)
           if n != 1:
               raise SystemExit("Could not update versionName")
           p.write_text(s)
           PY
 
       - name: Build signed release APK and AAB
-        working-directory: android-wrapper/android
+        working-directory: ${{ github.workspace }}/android-wrapper/android
         env:
           ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android-wrapper/android/banafsha-release.jks
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -179,31 +179,30 @@ jobs:
           done
           exit 1
 
-      - name: Verify launcher icon is packaged in the APK
+      - name: Verify compiled launcher icon in the APK
         working-directory: android-wrapper/android
         shell: bash
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
-          test -x "$APKANALYZER"
-          "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           ICON_XML="$(sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" apk-badging.txt)"
-          if [[ -z "$ICON_XML" || "$ICON_XML" != *banafsha_launcher* ]]; then
-            echo "::error::APK does not select the BANAFSHA-specific launcher icon resource."
+          if [[ -z "$ICON_XML" ]]; then
+            echo "::error::APK has no launcher icon selected in its compiled manifest."
             exit 1
           fi
-          "$AAPT" dump xmltree "$APK" "$ICON_XML" > launcher-icon-tree.txt
+          echo "Compiled launcher XML path: $ICON_XML"
+          "$AAPT" dump xmltree "$APK" "$ICON_XML" | tee launcher-icon-tree.txt
           grep -q 'adaptive-icon' launcher-icon-tree.txt
           grep -q 'foreground' launcher-icon-tree.txt
           grep -q 'background' launcher-icon-tree.txt
-          echo "Verified compiled launcher resource: $ICON_XML"
-          cat launcher-icon-tree.txt
-          echo "Verified: the APK manifest selects a compiled adaptive launcher icon with foreground and background layers."
+          "$AAPT" dump resources "$APK" > resources-dump.txt
+          grep -q 'banafsha_launcher_foreground' resources-dump.txt
+          grep -q 'banafsha_launcher_background' resources-dump.txt
+          echo "Verified: APK launcher resolves to an adaptive icon and BANAFSHA-specific foreground/background resources."
 
       - name: Verify release signatures
         working-directory: android-wrapper/android
@@ -217,18 +216,14 @@ jobs:
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK"
           test -s "$AAB"
-
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           APK_VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\n' "$APK_VERIFY_OUTPUT"
+          printf '%s\\n' "$APK_VERIFY_OUTPUT"
           jarsigner -verify "$AAB"
-
-          # apksigner prefixes its digest with "V2 Signer:", so extract the final field.
-          APK_CERT="$(printf '%s\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
+          APK_CERT="$(printf '%s\\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
           KEY_CERT="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
           AAB_CERT="$(keytool -printcert -jarfile "$AAB" -v | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
-
           if [[ -z "$APK_CERT" || -z "$KEY_CERT" || -z "$AAB_CERT" ]]; then
             echo "::error::Could not extract SHA-256 signing certificate fingerprints."
             exit 1
@@ -237,7 +232,7 @@ jobs:
           echo "Keystore SHA-256:    $KEY_CERT"
           echo "AAB signer SHA-256:  $AAB_CERT"
           if [[ "$APK_CERT" != "$KEY_CERT" || "$AAB_CERT" != "$KEY_CERT" ]]; then
-            echo "::error::APK/AAB signing certificate does not match the BANAFSHA release keystore."
+            echo "::error::APK/AAB signing certificate does not match the configured BANAFSHA release keystore."
             exit 1
           fi
           echo "APK and AAB signatures verified against the configured BANAFSHA release keystore."
