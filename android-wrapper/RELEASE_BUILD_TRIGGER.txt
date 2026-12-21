@@ -1,0 +1,2 @@
+Controlled release build request: BANAFSHA Android v1.0.0.
+This marker exists only on the android-release/v1.0.0 branch to trigger the signed release workflow.
