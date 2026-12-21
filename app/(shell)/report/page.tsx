@@ -140,7 +140,7 @@ export default function ReportPage() {
   const last8 = [...myAttempts].slice(0, 8).reverse();
 
   return (
-    <main className="mx-auto mt-2 w-full min-w-0 max-w-5xl space-y-8 overflow-x-clip p-3 sm:p-8">
+    <main className="mx-auto mt-2 w-full min-w-0 max-w-5xl space-y-6 overflow-x-clip p-0 sm:space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="break-words text-2xl font-bold sm:text-3xl">📄 Laporan Perkembangan Belajar</h1>
@@ -160,7 +160,7 @@ export default function ReportPage() {
       {name && <p className="text-lg font-bold">Nama: {name}</p>}
       {loadError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">Database melaporkan masalah: {loadError}</p>}
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         {[
           { l: "Sesi latihan", v: String(myAttempts.length) },
           { l: "Soal dijawab", v: String(totalQ) },
@@ -168,14 +168,14 @@ export default function ReportPage() {
           { l: "Materi dikuasai", v: strong.length + " dari " + masteries.length },
           { l: "Bukti belajar / portofolio", v: String(evidence.length) },
         ].map((k) => (
-          <div key={k.l} className="rounded-3xl bg-card p-4 text-center shadow-sm">
-            <p className="text-sm font-medium text-muted-foreground">{k.l}</p>
-            <p className="text-2xl font-bold text-primary">{k.v}</p>
+          <div key={k.l} className="min-w-0 rounded-2xl bg-card p-4 text-center shadow-sm sm:rounded-3xl">
+            <p className="break-words text-sm font-medium text-muted-foreground">{k.l}</p>
+            <p className="break-words text-xl font-bold text-primary sm:text-2xl">{k.v}</p>
           </div>
         ))}
       </div>
 
-      <section className="rounded-3xl bg-card p-6 shadow-sm">
+      <section className="min-w-0 rounded-2xl bg-card p-4 shadow-sm sm:rounded-3xl sm:p-6">
         <h2 className="text-xl font-bold">Portofolio dan bukti belajar</h2>
         {evidence.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Belum ada bukti aktivitas non-kuis yang tercatat untuk profil ini.</p> : (
           <div className="mt-3 space-y-2">{evidence.slice(0, 10).map((item) => <article key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{item.title}</strong><span className="text-xs text-muted-foreground">{new Date(item.observed_at).toLocaleDateString("id-ID")}</span></div><p className="mt-1 text-xs text-muted-foreground">{item.evidence_type} · {item.subject}{item.score == null ? "" : ` · ${item.score}/100`}</p>{item.description && <p className="mt-2 text-sm">{item.description}</p>}</article>)}</div>
