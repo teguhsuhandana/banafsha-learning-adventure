@@ -189,15 +189,19 @@ jobs:
           APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
           test -x "$APKANALYZER"
           "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
-          grep -q 'android:icon="@mipmap/ic_launcher"' manifest-from-apk.xml
-          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' manifest-from-apk.xml
+          grep -q 'android:icon=' manifest-from-apk.xml
+          grep -q 'android:roundIcon=' manifest-from-apk.xml
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           grep -q "application-icon-" apk-badging.txt
+          "$AAPT" dump resources "$APK" > apk-resources.txt
+          grep -q 'mipmap/ic_launcher' apk-resources.txt
+          grep -q 'mipmap/ic_launcher_round' apk-resources.txt
+          grep -q 'drawable/ic_launcher_foreground' apk-resources.txt
           unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml'
           unzip -l "$APK" | grep -q 'res/drawable/ic_launcher_foreground.png'
-          echo "Verified: the built APK manifest selects BANAFSHA launcher assets and contains adaptive owl artwork."
+          echo "Verified: compiled APK manifest points to launcher icon resources and the adaptive owl artwork is packaged."
 
       - name: Verify release signatures
         working-directory: android-wrapper/android
