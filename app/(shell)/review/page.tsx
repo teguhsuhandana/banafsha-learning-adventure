@@ -90,7 +90,7 @@ export default function ReviewPage() {
   }
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 overflow-x-clip p-3 sm:p-6">
+    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 overflow-x-clip p-0">
       <header className="space-y-1">
         <h1 className="break-words text-xl font-bold sm:text-2xl">Tinjauan Soal (untuk orang tua dan guru)</h1>
         <p className="text-sm text-muted-foreground">
