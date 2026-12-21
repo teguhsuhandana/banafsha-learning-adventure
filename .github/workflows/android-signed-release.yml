@@ -1,6 +1,6 @@
 name: BANAFSHA Signed Android Release
 
-on:
+"on":
   push:
     branches: [main]
     paths:
@@ -82,7 +82,7 @@ jobs:
         run: npm run android:icons
 
       - name: Configure release signing and app version
-        working-directory: .
+        working-directory: ${{ github.workspace }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -157,7 +157,7 @@ jobs:
 
       - name: Prepare release files
         id: release_files
-        working-directory: .
+        working-directory: ${{ github.workspace }}
         shell: bash
         env:
           RELEASE_TAG: ${{ inputs.release_tag || 'android-v1.0.0' }}
