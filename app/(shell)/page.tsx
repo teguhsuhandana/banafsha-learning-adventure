@@ -166,7 +166,7 @@ export default function DashboardPage() {
       : "Pilih misi baru dan kumpulkan bintang";
 
   return (
-    <main className="adventure-page mx-auto w-full max-w-7xl space-y-7 px-4 py-5 sm:px-7 sm:py-8">
+    <main className="adventure-page mx-auto w-full max-w-7xl min-w-0 space-y-7 py-1 sm:py-2">
       <section className="adventure-hero relative overflow-hidden rounded-[2rem] p-6 text-white shadow-xl sm:p-9">
         <div className="hero-orb hero-orb-one" />
         <div className="hero-orb hero-orb-two" />
