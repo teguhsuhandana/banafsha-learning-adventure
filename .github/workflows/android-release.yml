@@ -21,15 +21,12 @@ name: BANAFSHA Android Release
         required: true
         default: "android-v1.0.0"
         type: string
-  issue_comment:
-    types: [created]
 
 permissions:
   contents: write
 
 jobs:
   release:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'issue_comment' && github.event.comment.body == '/release-android') || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/android-release/')) }}
     name: Build and sign APK + AAB
     runs-on: ubuntu-latest
     defaults:
