@@ -191,12 +191,13 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           APK_VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
-          printf '%s\n' "$APK_VERIFY_OUTPUT"
+          printf '%s\\n' "$APK_VERIFY_OUTPUT"
           jarsigner -verify "$AAB"
 
-          printf '%s\n' "$APK_VERIFY_OUTPUT"
-          APK_CERT="$(printf '%s\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
+          # apksigner prefixes its digest with "V2 Signer:", so extract the final field.
+          APK_CERT="$(printf '%s\\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
           KEY_CERT="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
+          AAB_CERT="$(keytool -printcert -jarfile "$AAB" -v | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
 
           if [[ -z "$APK_CERT" || -z "$KEY_CERT" || -z "$AAB_CERT" ]]; then
             echo "::error::Could not extract SHA-256 signing certificate fingerprints."
@@ -205,7 +206,7 @@ jobs:
           echo "APK signer SHA-256: $APK_CERT"
           echo "Keystore SHA-256:    $KEY_CERT"
           echo "AAB signer SHA-256:  $AAB_CERT"
-          AAB_CERT="$(keytool -printcert -jarfile "$AAB" -v | awk -F': ' '/SHA256:/ {gsub(/:/, "", $NF); gsub(/[[:space:]]/, "", $NF); print tolower($NF); exit}')"
+          if [[ "$APK_CERT" != "$KEY_CERT" || "$AAB_CERT" != "$KEY_CERT" ]]; then
             echo "::error::APK/AAB signing certificate does not match the BANAFSHA release keystore."
             exit 1
           fi
