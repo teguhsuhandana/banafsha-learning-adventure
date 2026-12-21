@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'android-wrapper/**'
+      - 'tsconfig.build.json'
       - '.github/workflows/android-debug-apk.yml'
 
 permissions:
