@@ -80,6 +80,26 @@ jobs:
       - name: Apply BANAFSHA owl launcher icon
         run: npm run android:icons
 
+      - name: Configure resilient Maven Central mirror
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          mirror = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2/" }'
+          root = Path("android")
+          changed = []
+          for path in root.rglob("*.gradle"):
+              source = path.read_text()
+              if "mavenCentral()" in source and mirror not in source:
+                  source = source.replace("mavenCentral()", mirror + "\\n            mavenCentral()")
+                  path.write_text(source)
+                  changed.append(str(path))
+          if not changed:
+              raise SystemExit("No Maven Central repositories found in generated Android Gradle files")
+          print("Added Google-hosted Maven Central mirror to:", ", ".join(changed))
+          PY
+
       - name: Configure release signing and app version
         working-directory: ${{ github.workspace }}
         shell: bash
@@ -141,7 +161,23 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease bundleRelease
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            set +e
+            ./gradlew --no-daemon --max-workers=2 assembleRelease bundleRelease 2>&1 | tee gradle-release.log
+            status=${PIPESTATUS[0]}
+            set -e
+            if [[ "$status" -eq 0 ]]; then
+              exit 0
+            fi
+            if ! grep -Eq '429|Too Many Requests' gradle-release.log; then
+              exit "$status"
+            fi
+            echo "::warning::Maven Central rate limit detected; retrying Gradle build (attempt $attempt/3)."
+            sleep $((attempt * 30))
+          done
+          exit 1
 
       - name: Verify release signatures
         working-directory: android-wrapper/android
