@@ -90,31 +90,31 @@ export default function ReviewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 p-6">
+    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 overflow-x-clip p-3 sm:p-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Tinjauan Soal (untuk orang tua dan guru)</h1>
+        <h1 className="break-words text-xl font-bold sm:text-2xl">Tinjauan Soal (untuk orang tua dan guru)</h1>
         <p className="text-sm text-muted-foreground">
           Halaman ini tidak mencatat ke riwayat atau laporan anak. Setiap soal ditandai Layak, Perlu diperbaiki, atau Rusak.
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-3">
-        <select className="rounded-xl border p-2" value={subject} onChange={(e) => setSubject(e.target.value)}>
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <select className="w-full min-w-0 max-w-full rounded-xl border p-2 text-sm" value={subject} onChange={(e) => setSubject(e.target.value)}>
           {SUBJECTS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select className="min-w-72 rounded-xl border p-2" value={skillId} onChange={(e) => { setSkillId(e.target.value); setPage(0); }}>
+        <select className="w-full min-w-0 max-w-full rounded-xl border p-2 text-sm" value={skillId} onChange={(e) => { setSkillId(e.target.value); setPage(0); }}>
           {skills.map((s) => <option key={s.skill_id} value={s.skill_id}>{s.skill_id} · {s.name}</option>)}
         </select>
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <select className="rounded-xl border p-2" value={jenis} onChange={(e) => { setJenis(e.target.value as typeof jenis); setPage(0); }}>
+        <select className="w-full min-w-0 max-w-full rounded-xl border p-2 text-sm" value={jenis} onChange={(e) => { setJenis(e.target.value as typeof jenis); setPage(0); }}>
           <option value="semua">Semua jenis soal</option>
           <option value="gambar">Hanya soal bergambar</option>
           <option value="audio">Hanya soal audio</option>
           <option value="teks">Hanya soal teks</option>
         </select>
-        <select className="rounded-xl border p-2" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
+        <select className="w-full min-w-0 max-w-full rounded-xl border p-2 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}>
           <option value="semua">Semua status</option>
           <option value="belum">Belum ditinjau</option>
           <option value="layak">Layak</option>
@@ -123,7 +123,7 @@ export default function ReviewPage() {
         </select>
       </div>
 
-      <div className="rounded-xl border bg-white p-3 text-sm">
+      <div className="min-w-0 break-words rounded-xl border bg-white p-3 text-xs leading-6 sm:text-sm">
         Progres keterampilan ini: Layak {summary.layak ?? 0} · Perlu diperbaiki {summary.perlu_diperbaiki ?? 0} · Rusak {summary.rusak ?? 0} · Belum {summary.belum ?? 0}
       </div>
 
@@ -133,43 +133,43 @@ export default function ReviewPage() {
         {items.filter((q) => statusFilter === "semua" || (reviews[q.id]?.tahap2_tinjauan_manusia ?? "belum") === statusFilter).map((q, i) => {
           const status = reviews[q.id]?.tahap2_tinjauan_manusia ?? "belum";
           return (
-            <section key={q.id} className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm">
+            <section key={q.id} className="min-w-0 max-w-full space-y-3 rounded-2xl border bg-white p-3 shadow-sm sm:p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{q.id}</span>
+                <span className="min-w-0 break-all">{q.id}</span>
                 <span className="font-semibold">Status: {LABEL[status] ?? status}</span>
               </div>
               {q.visual ? <QuestionVisual visual={q.visual} /> : null}
               {q.audio ? <AudioButton key={q.id} text={String(q.audio)} /> : null}
-              <p className="whitespace-pre-line font-semibold">{PAGE * page + i + 1}. {q.prompt}</p>
+              <p className="min-w-0 break-words whitespace-pre-line font-semibold">{PAGE * page + i + 1}. {q.prompt}</p>
               {q.prompt_id ? <p className="text-sm text-muted-foreground">({q.prompt_id})</p> : null}
               <ul className="grid gap-2 sm:grid-cols-2">
                 {(q.options_json ?? []).map((o, idx) => (
-                  <li key={idx} className={"rounded-xl border p-2 " + (o === q.answer ? "border-green-500 bg-green-50" : "")}>{o}</li>
+                  <li key={idx} className={"min-w-0 break-words rounded-xl border p-2 text-sm " + (o === q.answer ? "border-green-500 bg-green-50" : "")}>{o}</li>
                 ))}
               </ul>
-              <p className="text-sm"><b>Kunci:</b> {q.answer}</p>
-              {q.explain ? <p className="text-sm"><b>Penjelasan:</b> {q.explain}</p> : null}
+              <p className="min-w-0 break-words text-sm"><b>Kunci:</b> {q.answer}</p>
+              {q.explain ? <p className="min-w-0 break-words text-sm"><b>Penjelasan:</b> {q.explain}</p> : null}
               {q.explain_id ? <p className="text-sm text-muted-foreground">({q.explain_id})</p> : null}
               <textarea
-                className="w-full rounded-xl border p-2 text-sm"
+                className="w-full min-w-0 max-w-full rounded-xl border p-2 text-sm"
                 placeholder="Catatan (opsional): apa yang perlu diperbaiki?"
                 value={notes[q.id] ?? ""}
                 onChange={(e) => setNotes((n) => ({ ...n, [q.id]: e.target.value }))}
               />
-              <div className="flex flex-wrap gap-2">
-                <button onClick={() => save(q, "layak")} className="rounded-xl bg-green-600 px-4 py-2 font-semibold text-white">Layak</button>
-                <button onClick={() => save(q, "perlu_diperbaiki")} className="rounded-xl bg-amber-500 px-4 py-2 font-semibold text-white">Perlu diperbaiki</button>
-                <button onClick={() => save(q, "rusak")} className="rounded-xl bg-red-600 px-4 py-2 font-semibold text-white">Rusak</button>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <button onClick={() => save(q, "layak")} className="w-full rounded-xl bg-green-600 px-3 py-3 text-sm font-semibold text-white">Layak</button>
+                <button onClick={() => save(q, "perlu_diperbaiki")} className="w-full rounded-xl bg-amber-500 px-3 py-3 text-sm font-semibold text-white">Perlu diperbaiki</button>
+                <button onClick={() => save(q, "rusak")} className="w-full rounded-xl bg-red-600 px-3 py-3 text-sm font-semibold text-white">Rusak</button>
               </div>
             </section>
           );
         })}
       </div>
 
-      <div className="flex justify-between">
+      <div className="flex flex-wrap justify-between gap-2">
         <button disabled={page === 0} onClick={() => setPage((p) => p - 1)} className="rounded-xl border px-4 py-2 disabled:opacity-40">Sebelumnya</button>
         <button disabled={items.length < PAGE} onClick={() => setPage((p) => p + 1)} className="rounded-xl border px-4 py-2 disabled:opacity-40">Berikutnya</button>
       </div>
-    </div>
+    </main>
   );
 }
