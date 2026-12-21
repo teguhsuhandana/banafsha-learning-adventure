@@ -1,1 +1,3 @@
 BANAFSHA Android 1.0.5: point Capacitor WebView to the active verified production project banafsha-learning-adventure.vercel.app; keep package id.banafsha.learning, existing signing key, and BANAFSHA owl launcher icon. Build signed APK/AAB with version code 6 after production URL and authentication configuration are checked.
+
+Release request: publish BANAFSHA Android 1.0.5 (versionCode 6) from the updated Android production target. Keep the existing signing identity and owl launcher assets; do not publish if build, icon, or signature verification fails.
