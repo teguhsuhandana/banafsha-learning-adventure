@@ -163,8 +163,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-output
-          cp android-wrapper/android/app/build/outputs/apk/release/app-release.apk release-output/BANAFSHA-${RELEASE_TAG}.apk
-          cp android-wrapper/android/app/build/outputs/bundle/release/app-release.aab release-output/BANAFSHA-${RELEASE_TAG}.aab
+          cp android-wrapper/android/app/build/outputs/apk/release/app-release.apk "release-output/BANAFSHA-${RELEASE_TAG}.apk"
+          cp android-wrapper/android/app/build/outputs/bundle/release/app-release.aab "release-output/BANAFSHA-${RELEASE_TAG}.aab"
           sha256sum release-output/* > release-output/SHA256SUMS.txt
           echo "tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
 
