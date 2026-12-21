@@ -1,5 +1,7 @@
 "use client"
 
+import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { BadgeCheckIcon, BellIcon, ChevronsUpDownIcon, LogOutIcon, SettingsIcon } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -13,13 +15,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar"
+import { authClient } from "@/kit/auth/auth-client"
 
 import { Link } from "../framework"
 import type { ShellUser } from "./types"
 
 export function initials(name: string): string {
   return name
-    .split(/\s+/)
+    .split(/\\s+/)
     .map((part) => part[0])
     .slice(0, 2)
     .join("")
@@ -27,6 +30,23 @@ export function initials(name: string): string {
 }
 
 export function UserMenuContent({ user }: { user: ShellUser }) {
+  const router = useRouter()
+  const [signingOut, setSigningOut] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+
+  async function handleSignOut() {
+    setSigningOut(true)
+    setLogoutError(null)
+    try {
+      await authClient.signOut()
+      router.replace("/sign-in")
+      router.refresh()
+    } catch {
+      setLogoutError("Tidak dapat keluar. Periksa koneksi lalu coba lagi.")
+      setSigningOut(false)
+    }
+  }
+
   return (
     <>
       <DropdownMenuGroup>
@@ -47,23 +67,27 @@ export function UserMenuContent({ user }: { user: ShellUser }) {
       <DropdownMenuGroup>
         <DropdownMenuItem render={<Link href="/settings/account" />}>
           <BadgeCheckIcon />
-          Account
+          Akun
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/notifications" />}>
           <BellIcon />
-          Notifications
+          Notifikasi
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />}>
           <SettingsIcon />
-          Settings
+          Pengaturan
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>
-        <DropdownMenuItem render={<Link href="/sign-in" />}>
+        <DropdownMenuItem
+          disabled={signingOut}
+          render={<button type="button" onClick={handleSignOut} disabled={signingOut} />}
+        >
           <LogOutIcon />
-          Log out
+          {signingOut ? "Sedang keluar..." : "Keluar"}
         </DropdownMenuItem>
+        {logoutError && <p role="alert" className="px-2 py-1 text-xs text-destructive">{logoutError}</p>}
       </DropdownMenuGroup>
     </>
   )
