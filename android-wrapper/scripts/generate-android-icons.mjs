@@ -13,7 +13,8 @@ if (!sourceMeta.width || !sourceMeta.height) {
   throw new Error("BANAFSHA owl source image is invalid or unreadable.");
 }
 
-// Adaptive launcher masks crop the outside edge. Keep the owl in the safe area.
+// Use BANAFSHA-specific resource names so Android launchers cannot keep
+// resolving the generic Capacitor ic_launcher fallback from an old install.
 const canvasSize = 432;
 const owlSafeSize = 270;
 const owlPng = await sharp(source)
@@ -34,7 +35,7 @@ const foreground = await sharp({
 
 const drawableDir = path.join(res, "drawable");
 await fs.mkdir(drawableDir, { recursive: true });
-await fs.writeFile(path.join(drawableDir, "ic_launcher_foreground.png"), foreground);
+await fs.writeFile(path.join(drawableDir, "banafsha_launcher_foreground.png"), foreground);
 
 const legacySizes = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
 for (const [density, size] of Object.entries(legacySizes)) {
@@ -45,7 +46,7 @@ for (const [density, size] of Object.entries(legacySizes)) {
     .flatten({ background: { r: 16, g: 20, b: 28 } })
     .png()
     .toBuffer();
-  for (const name of ["ic_launcher.png", "ic_launcher_round.png"]) {
+  for (const name of ["banafsha_launcher.png", "banafsha_launcher_round.png"]) {
     const target = path.join(dir, name);
     await fs.writeFile(target, png);
     const meta = await sharp(target).metadata();
@@ -56,19 +57,19 @@ for (const [density, size] of Object.entries(legacySizes)) {
 const valuesDir = path.join(res, "values");
 await fs.mkdir(valuesDir, { recursive: true });
 await fs.writeFile(
-  path.join(valuesDir, "ic_launcher_background.xml"),
-  '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="ic_launcher_background">#10141C</color></resources>\n'
+  path.join(valuesDir, "banafsha_launcher_background.xml"),
+  '<?xml version="1.0" encoding="utf-8"?>\n<resources><color name="banafsha_launcher_background">#10141C</color></resources>\n'
 );
 
 const adaptiveDir = path.join(res, "mipmap-anydpi-v26");
 await fs.mkdir(adaptiveDir, { recursive: true });
 const adaptive = '<?xml version="1.0" encoding="utf-8"?>\n' +
   '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">' +
-  '<background android:drawable="@color/ic_launcher_background"/>' +
-  '<foreground android:drawable="@drawable/ic_launcher_foreground"/>' +
+  '<background android:drawable="@color/banafsha_launcher_background"/>' +
+  '<foreground android:drawable="@drawable/banafsha_launcher_foreground"/>' +
   '</adaptive-icon>\n';
-await fs.writeFile(path.join(adaptiveDir, "ic_launcher.xml"), adaptive);
-await fs.writeFile(path.join(adaptiveDir, "ic_launcher_round.xml"), adaptive);
+await fs.writeFile(path.join(adaptiveDir, "banafsha_launcher.xml"), adaptive);
+await fs.writeFile(path.join(adaptiveDir, "banafsha_launcher_round.xml"), adaptive);
 
 const manifestPath = path.join(androidRoot, "AndroidManifest.xml");
 let manifest = await fs.readFile(manifestPath, "utf8");
@@ -77,28 +78,28 @@ if (!applicationMatch) throw new Error("AndroidManifest.xml has no application e
 let application = applicationMatch[0];
 application = application.replace(/\sandroid:icon="[^"]*"/, "");
 application = application.replace(/\sandroid:roundIcon="[^"]*"/, "");
-application = application.replace(/>$/, ' android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">');
+application = application.replace(/>$/, ' android:icon="@mipmap/banafsha_launcher" android:roundIcon="@mipmap/banafsha_launcher_round">');
 manifest = manifest.replace(applicationMatch[0], application);
 await fs.writeFile(manifestPath, manifest);
 
-if (!manifest.includes('android:icon="@mipmap/ic_launcher"') ||
-    !manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"')) {
-  throw new Error("Android manifest does not reference the BANAFSHA launcher icons.");
+if (!manifest.includes('android:icon="@mipmap/banafsha_launcher"') ||
+    !manifest.includes('android:roundIcon="@mipmap/banafsha_launcher_round"')) {
+  throw new Error("Android manifest does not explicitly select the BANAFSHA-specific launcher resources.");
 }
 
 for (const item of [
-  "mipmap-mdpi/ic_launcher.png",
-  "mipmap-hdpi/ic_launcher.png",
-  "mipmap-xhdpi/ic_launcher.png",
-  "mipmap-xxhdpi/ic_launcher.png",
-  "mipmap-xxxhdpi/ic_launcher.png",
-  "mipmap-anydpi-v26/ic_launcher.xml",
-  "mipmap-anydpi-v26/ic_launcher_round.xml",
-  "drawable/ic_launcher_foreground.png",
+  "mipmap-mdpi/banafsha_launcher.png",
+  "mipmap-hdpi/banafsha_launcher.png",
+  "mipmap-xhdpi/banafsha_launcher.png",
+  "mipmap-xxhdpi/banafsha_launcher.png",
+  "mipmap-xxxhdpi/banafsha_launcher.png",
+  "mipmap-anydpi-v26/banafsha_launcher.xml",
+  "mipmap-anydpi-v26/banafsha_launcher_round.xml",
+  "drawable/banafsha_launcher_foreground.png",
 ]) {
   await fs.access(path.join(res, item));
 }
 
-console.log("BANAFSHA owl launcher assets generated and verified.");
+console.log("BANAFSHA owl launcher resources generated and verified.");
 console.log("Source: " + sourceMeta.width + "x" + sourceMeta.height + "; adaptive foreground: " + canvasSize + "x" + canvasSize + ".");
-console.log("AndroidManifest.xml explicitly selects the BANAFSHA launcher icons.");
+console.log("AndroidManifest.xml explicitly selects @mipmap/banafsha_launcher and @mipmap/banafsha_launcher_round.");
