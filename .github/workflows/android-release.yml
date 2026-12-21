@@ -1,6 +1,6 @@
 name: BANAFSHA Android Release
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       version_name:
