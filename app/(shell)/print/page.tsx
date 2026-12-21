@@ -61,7 +61,7 @@ export default function PrintPage() {
   ].sort((p, q) => p.no - q.no);
 
   return (
-    <div className="p-8 max-w-4xl mx-auto mt-8">
+    <div className="mx-auto mt-2 w-full min-w-0 max-w-4xl space-y-6">
       {/* PANEL PENGATURAN (Disembunyikan saat dicetak) */}
       <div className="print:hidden space-y-6">
         <div>
