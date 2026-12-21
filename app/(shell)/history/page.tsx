@@ -260,35 +260,37 @@ export default function HistoryPage() {
             <h2 className="text-xl font-bold text-foreground">Sesi Latihan Terakhir</h2>
           </div>
           
-          <div className="bg-card border rounded-3xl shadow-sm overflow-hidden">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-muted border-b">
-                  <th className="p-4 font-semibold text-muted-foreground text-sm">Tanggal</th>
-                  <th className="p-4 font-semibold text-muted-foreground text-sm">Mapel</th>
-                  <th className="p-4 font-semibold text-muted-foreground text-sm">Skor</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shownHistory.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="p-4 text-center text-muted-foreground">Belum ada riwayat.</td>
-                  </tr>
-                ) : (
-                  shownHistory.map((h, i) => (
-                    <tr key={i} className="border-b last:border-0 hover:bg-muted">
-                      <td className="p-4 text-foreground text-sm">{new Date(h.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td>
-                      <td className="p-4 font-medium text-foreground text-sm">{h.subject}</td>
-                      <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${h.score_pct >= 80 ? 'bg-green-100 text-green-700' : (h.score_pct >= 60 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')}`}>
-                          {h.score_pct}%
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+          <div className="min-w-0 overflow-hidden rounded-3xl border bg-card shadow-sm">
+            <div className="space-y-2 p-3 sm:hidden">
+              {shownHistory.length === 0 ? (
+                <p className="p-4 text-center text-sm text-muted-foreground">Belum ada riwayat.</p>
+              ) : shownHistory.map((h, i) => (
+                <article key={i} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border p-3">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-foreground">{h.subject || "Latihan campuran"}</p>
+                    <p className="text-xs text-muted-foreground">{new Date(h.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${h.score_pct >= 80 ? 'bg-green-100 text-green-700' : (h.score_pct >= 60 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')}`}>{h.score_pct}%</span>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full min-w-[420px] border-collapse text-left">
+                <thead><tr className="border-b bg-muted">
+                  <th className="p-4 text-sm font-semibold text-muted-foreground">Tanggal</th>
+                  <th className="p-4 text-sm font-semibold text-muted-foreground">Mapel</th>
+                  <th className="p-4 text-sm font-semibold text-muted-foreground">Skor</th>
+                </tr></thead>
+                <tbody>
+                  {shownHistory.length === 0 ? <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">Belum ada riwayat.</td></tr> :
+                    shownHistory.map((h, i) => <tr key={i} className="border-b last:border-0 hover:bg-muted">
+                      <td className="p-4 text-sm text-foreground">{new Date(h.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</td>
+                      <td className="p-4 text-sm font-medium text-foreground">{h.subject}</td>
+                      <td className="p-4"><span className={`rounded-full px-3 py-1 text-xs font-bold ${h.score_pct >= 80 ? 'bg-green-100 text-green-700' : (h.score_pct >= 60 ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')}`}>{h.score_pct}%</span></td>
+                    </tr>)}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
 
