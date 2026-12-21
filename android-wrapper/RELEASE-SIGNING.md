@@ -62,9 +62,7 @@ keystore and alias. Never regenerate or replace the key for an existing install.
 
 ## Important
 
-The Android app currently points at `https://banafsha-online.vercel.app`. The Vercel
-connection available to this workspace cannot verify that hostname's project mapping
-or production deployment. The signed package should not be described as fully
-production-validated until that URL is confirmed to serve the intended BANAFSHA
-application without an interactive deployment-protection screen, and the installed
-app is tested on the phone.
+The Android app currently points at `https://banafsha-learning-adventure.vercel.app`. The connected Vercel project has the verified production domain
+`banafsha-learning-adventure.vercel.app`. Before broad distribution, install the signed
+APK on the target phone and test login, navigation, quiz submission, progress history,
+and parent reporting.
