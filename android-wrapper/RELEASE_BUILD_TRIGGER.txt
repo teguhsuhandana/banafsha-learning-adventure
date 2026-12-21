@@ -6,3 +6,4 @@ Release build after verified production URL and workflow lint fixes.
 Release build after SDK apksigner path and certificate verification fix.
 Release verification retry: 2026-12-21 fingerprint parser corrected; production URL restored.
 Release 1.0.1: regenerate owl launcher icon resources and explicitly bind Android manifest icons.
+Release 1.0.1 rebuild after icon-generator script validation correction.
