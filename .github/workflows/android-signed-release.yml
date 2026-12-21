@@ -148,7 +148,7 @@ jobs:
           s, n = re.subn(r"(versionCode\s+)\d+", lambda m: m.group(1)+code, s, count=1)
           if n != 1:
               raise SystemExit("Could not update versionCode")
-          s, n = re.subn(r"(versionName\s+)["'][^"']+["']", lambda m: m.group(1)+'"'+name+'"', s, count=1)
+          s, n = re.subn(r"""(versionName\s+)["'][^"']+["']""", lambda m: m.group(1)+'"'+name+'"', s, count=1)
           if n != 1:
               raise SystemExit("Could not update versionName")
           p.write_text(s)
