@@ -1,1 +1,3 @@
 BANAFSHA Android 1.0.4: rebuild launcher icon using BANAFSHA-specific adaptive and legacy resources; verify manifest points to banafsha_launcher rather than Capacitor default.
+
+Retry Android 1.0.4 signed build after correcting compiled icon resource verification and version code 5.
