@@ -1,10 +1,6 @@
 name: BANAFSHA Signed Android Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "android-wrapper/RELEASE_BUILD_TRIGGER.txt"
   workflow_dispatch:
     inputs:
       version_name:
@@ -27,7 +23,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  build-release:
     name: Build and sign APK + AAB
     runs-on: ubuntu-latest
     defaults:
