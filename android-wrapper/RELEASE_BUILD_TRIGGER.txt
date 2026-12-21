@@ -1,5 +1,1 @@
-BANAFSHA Android 1.0.4: rebuild launcher icon using BANAFSHA-specific adaptive and legacy resources; verify compiled adaptive icon XML and BANAFSHA foreground/background resource entries.
-
-Retry signed release after correcting aapt resource-path verification and Python version-edit regexes; version code 5.
-
-Retry Android 1.0.4 signed release after fixing Python regex quoting in versionName patch; keep version code 5.
+BANAFSHA Android 1.0.5: point Capacitor WebView to the active verified production project banafsha-learning-adventure.vercel.app; keep package id.banafsha.learning, existing signing key, and BANAFSHA owl launcher icon. Build signed APK/AAB with version code 6 after production URL and authentication configuration are checked.
