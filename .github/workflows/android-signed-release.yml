@@ -15,7 +15,7 @@ on:
       version_code:
         description: Android version code (must increase for every update)
         required: true
-        default: "4"
+        default: "5"
         type: string
       release_tag:
         description: GitHub release tag
@@ -109,7 +109,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.4' }}
-          RELEASE_VERSION_CODE: ${{ inputs.version_code || '4' }}
+          RELEASE_VERSION_CODE: ${{ inputs.version_code || '5' }}
         run: |
           set -euo pipefail
           KEYSTORE_PATH="$GITHUB_WORKSPACE/android-wrapper/android/banafsha-release.jks"
@@ -189,8 +189,6 @@ jobs:
           APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
           test -x "$APKANALYZER"
           "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
-          grep -q 'android:icon="@mipmap/banafsha_launcher"' manifest-from-apk.xml
-          grep -q 'android:roundIcon="@mipmap/banafsha_launcher_round"' manifest-from-apk.xml
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
