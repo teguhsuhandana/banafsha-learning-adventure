@@ -53,6 +53,12 @@ export const authClient = {
     return { needsCode: !data.session }
   },
 
+  async signOut(): Promise<void> {
+    ensureConfigured()
+    const { error } = await supabase.auth.signOut()
+    if (error) throw new Error(error.message)
+  },
+
   async requestPasswordReset(email: string): Promise<void> {
     ensureConfigured()
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
