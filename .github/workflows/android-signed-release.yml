@@ -194,14 +194,18 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
-          grep -q "application-icon-" apk-badging.txt
-          "$AAPT" dump resources "$APK" > apk-resources.txt
-          grep -q 'mipmap/ic_launcher' apk-resources.txt
-          grep -q 'mipmap/ic_launcher_round' apk-resources.txt
-          grep -q 'drawable/ic_launcher_foreground' apk-resources.txt
-          unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml'
-          unzip -l "$APK" | grep -q 'res/drawable/ic_launcher_foreground.png'
-          echo "Verified: compiled APK manifest points to launcher icon resources and the adaptive owl artwork is packaged."
+          ICON_XML="$(sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" apk-badging.txt)"
+          if [[ -z "$ICON_XML" ]]; then
+            echo "::error::APK does not expose a launcher icon resource."
+            exit 1
+          fi
+          "$AAPT" dump xmltree "$APK" "$ICON_XML" > launcher-icon-tree.txt
+          grep -q 'adaptive-icon' launcher-icon-tree.txt
+          grep -q 'foreground' launcher-icon-tree.txt
+          grep -q 'background' launcher-icon-tree.txt
+          echo "Verified compiled launcher resource: $ICON_XML"
+          cat launcher-icon-tree.txt
+          echo "Verified: the APK manifest selects a compiled adaptive launcher icon with foreground and background layers."
 
       - name: Verify release signatures
         working-directory: android-wrapper/android
