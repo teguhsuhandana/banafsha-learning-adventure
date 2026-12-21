@@ -406,11 +406,11 @@ function QuizContent() {
     return () => { cancelled = true; };
   }, [isFinished, questions.length, studentName, subjectFilter, totalDikerjakan, score, history, saveRetry, activeStudent, saveStatus]);
 
-  if (loading) return <div className="p-8 text-center mt-10">Menyiapkan soal...</div>;
+  if (loading) return <div className="p-4 text-center mt-6">Menyiapkan soal...</div>;
   
   if (questions.length === 0) {
     return (
-      <div className="p-8 text-center mt-10 space-y-4">
+      <div className="p-4 text-center mt-6 space-y-4">
         <p className="text-muted-foreground">{loadError || "Belum ada soal untuk mapel ini."}</p>
         <button onClick={() => router.push('/adventure')} className="bg-primary text-primary-foreground text-white px-6 py-2 rounded-2xl font-bold hover:opacity-90">
           Kembali ke Menu
@@ -512,7 +512,7 @@ function QuizContent() {
 
   if (isFinished) {
     return (
-      <div className="p-8 max-w-3xl mx-auto space-y-6 mt-4">
+      <div className="mx-auto mt-2 w-full min-w-0 max-w-3xl space-y-6">
         <div className="text-center space-y-2">
           {saveNotice}
           <CheckCircle2 size={64} className="mx-auto text-green-500 mb-4" />
