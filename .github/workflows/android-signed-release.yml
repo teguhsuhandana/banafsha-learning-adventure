@@ -10,7 +10,7 @@ on:
       version_name:
         description: "Android release version (example: 1.0.0)"
         required: true
-        default: "1.0.3"
+        default: "1.0.4"
         type: string
       version_code:
         description: Android version code (must increase for every update)
@@ -20,7 +20,7 @@ on:
       release_tag:
         description: GitHub release tag
         required: true
-        default: "android-v1.0.3"
+        default: "android-v1.0.4"
         type: string
 
 permissions:
@@ -108,7 +108,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.3' }}
+          RELEASE_VERSION_NAME: ${{ inputs.version_name || '1.0.4' }}
           RELEASE_VERSION_CODE: ${{ inputs.version_code || '4' }}
         run: |
           set -euo pipefail
@@ -189,14 +189,14 @@ jobs:
           APKANALYZER="$(find "$ANDROID_HOME" -type f -name apkanalyzer | head -n 1)"
           test -x "$APKANALYZER"
           "$APKANALYZER" manifest print "$APK" > manifest-from-apk.xml
-          grep -q 'android:icon=' manifest-from-apk.xml
-          grep -q 'android:roundIcon=' manifest-from-apk.xml
+          grep -q 'android:icon="@mipmap/banafsha_launcher"' manifest-from-apk.xml
+          grep -q 'android:roundIcon="@mipmap/banafsha_launcher_round"' manifest-from-apk.xml
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           test -x "$AAPT"
           "$AAPT" dump badging "$APK" | tee apk-badging.txt
           ICON_XML="$(sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" apk-badging.txt)"
-          if [[ -z "$ICON_XML" ]]; then
-            echo "::error::APK does not expose a launcher icon resource."
+          if [[ -z "$ICON_XML" || "$ICON_XML" != *banafsha_launcher* ]]; then
+            echo "::error::APK does not select the BANAFSHA-specific launcher icon resource."
             exit 1
           fi
           "$AAPT" dump xmltree "$APK" "$ICON_XML" > launcher-icon-tree.txt
@@ -249,7 +249,7 @@ jobs:
         working-directory: ${{ github.workspace }}
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || 'android-v1.0.3' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'android-v1.0.4' }}
         run: |
           set -euo pipefail
           mkdir -p release-output
@@ -262,7 +262,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_files.outputs.tag }}
-          name: BANAFSHA Android ${{ inputs.version_name || '1.0.3' }}
+          name: BANAFSHA Android ${{ inputs.version_name || '1.0.4' }}
           generate_release_notes: true
           files: |
             release-output/*.apk
