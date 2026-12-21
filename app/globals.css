@@ -263,3 +263,59 @@
     column-gap: min(var(--spacing, 1rem), 0.75rem);
   }
 }
+
+
+/* BANAFSHA Android/WebView: keep the document viewport fixed to device width. */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body,
+#__next,
+main,
+[role="main"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+main * {
+  min-width: 0;
+}
+
+main img,
+main svg,
+main video,
+main canvas {
+  max-width: 100%;
+}
+
+main p,
+main h1,
+main h2,
+main h3,
+main li,
+main dd,
+main dt,
+main summary {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 767px) {
+  main {
+    padding-inline: max(0.75rem, env(safe-area-inset-left));
+  }
+
+  main [class*="grid-cols-"] {
+    min-width: 0;
+  }
+
+  main input,
+  main select,
+  main textarea,
+  main button {
+    max-width: 100%;
+  }
+}
