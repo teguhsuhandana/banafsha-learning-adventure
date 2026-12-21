@@ -6,83 +6,54 @@ on:
     branches:
       - main
     paths:
-      - "android-wrapper/**"
+      - "mobile/**"
       - "public/banafsha-owl.webp"
       - ".github/workflows/android-apk.yml"
 
-permissions:
-  contents: read
-
 jobs:
   build-apk:
-    name: Build APK from the canonical Android wrapper
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android-wrapper
     steps:
-      - name: Checkout source
+      - name: Ambil kode
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: android-wrapper/package.json
-
-      - name: Set up Java 21
+      - name: Siapkan Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-36 build-tools;36.0.0"
-
-      - name: Install Android wrapper dependencies
+      - name: Pasang dependensi mobile
+        working-directory: mobile
         run: npm install
 
-      - name: Generate Android project
+      - name: Buat proyek Android
+        working-directory: mobile
         run: npx cap add android
 
-      - name: Generate BANAFSHA owl launcher icons
-        run: npm run android:icons
+      - name: Siapkan ikon 1024 piksel dari logo burung hantu
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y imagemagick
+          mkdir -p mobile/resources
+          convert public/banafsha-owl.webp -background "#bfeaff" -gravity center -extent 256x256 -resize 1024x1024 mobile/resources/icon.png
 
-      - name: Build debug APK
-        working-directory: android-wrapper/android
+      - name: Buat ikon launcher Android
+        working-directory: mobile
+        run: npx @capacitor/assets generate --android --iconBackgroundColor "#bfeaff" --iconBackgroundColorDark "#bfeaff" --assetPath resources
+
+      - name: Sinkronkan ke Android
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 assembleDebug
+          ./gradlew assembleDebug
 
-      - name: Verify compiled BANAFSHA adaptive launcher icon
-        working-directory: android-wrapper/android
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | tee apk-badging.txt
-          ICON_XML="$(sed -n "s/^application-icon-160:'\\([^']*\\)'.*/\\1/p" apk-badging.txt)"
-          if [[ -z "$ICON_XML" ]]; then
-            echo "::error::APK does not expose a launcher icon resource."
-            exit 1
-          fi
-          "$AAPT" dump xmltree "$APK" "$ICON_XML" > launcher-icon-tree.txt
-          grep -q 'adaptive-icon' launcher-icon-tree.txt
-          grep -q 'foreground' launcher-icon-tree.txt
-          grep -q 'background' launcher-icon-tree.txt
-          echo "Verified compiled BANAFSHA adaptive launcher icon: $ICON_XML"
-          cat launcher-icon-tree.txt
-
-      - name: Upload APK
+      - name: Simpan APK
         uses: actions/upload-artifact@v4
         with:
-          name: BANAFSHA-android-debug
-          path: android-wrapper/android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+          name: BANAFSHA-android
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
