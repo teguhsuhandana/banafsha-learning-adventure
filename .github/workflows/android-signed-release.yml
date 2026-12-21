@@ -181,14 +181,36 @@ jobs:
 
       - name: Verify release signatures
         working-directory: android-wrapper/android
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ github.workspace }}/android-wrapper/android/banafsha-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="app/build/outputs/apk/release/app-release.apk"
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK"
           test -s "$AAB"
-          apksigner verify --verbose --print-certs "$APK"
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          APK_VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
+          printf '%s\\n' "$APK_VERIFY_OUTPUT"
           jarsigner -verify "$AAB"
+
+          APK_CERT="$(printf '%s\\n' "$APK_VERIFY_OUTPUT" | awk -F': ' '/certificate SHA-256 digest:/ {print tolower($2); exit}')"
+          KEY_CERT="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -alias "$ANDROID_KEY_ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+          AAB_CERT="$(keytool -printcert -jarfile "$AAB" -v | awk -F': ' '/SHA256:/ {gsub(":", "", $2); print tolower($2); exit}')"
+
+          if [[ -z "$APK_CERT" || -z "$KEY_CERT" || -z "$AAB_CERT" ]]; then
+            echo "::error::Could not extract SHA-256 signing certificate fingerprints."
+            exit 1
+          fi
+          if [[ "$APK_CERT" != "$KEY_CERT" || "$AAB_CERT" != "$KEY_CERT" ]]; then
+            echo "::error::APK/AAB signing certificate does not match the BANAFSHA release keystore."
+            exit 1
+          fi
+          echo "APK and AAB signatures verified against the configured BANAFSHA release keystore."
 
       - name: Prepare release files
         id: release_files
