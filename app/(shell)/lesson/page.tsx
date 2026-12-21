@@ -216,7 +216,7 @@ function LessonContent() {
   );
 
   return (
-    <main className="mx-auto mt-4 max-w-4xl space-y-6 px-4 pb-12 sm:px-7">
+    <main className="mx-auto mt-4 mx-auto mt-2 w-full min-w-0 max-w-4xl space-y-6 pb-8">
       <Link href="/skills" className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700 hover:text-indigo-900">
         <ArrowLeft className="size-4" /> Kembali ke katalog
       </Link>
