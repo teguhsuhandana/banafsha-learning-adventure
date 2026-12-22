@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
+import Link from "next/link";
 
 export default function DataSiswaPage() {
   const [totalSoal, setTotalSoal] = useState<number | string>("...");
@@ -34,14 +35,20 @@ export default function DataSiswaPage() {
   }, []);
 
   return (
-    <div className="mx-auto mt-2 w-full min-w-0 max-w-4xl space-y-6">
+    <div className="p-8 max-w-4xl mx-auto space-y-8 mt-4">
       <h1 className="text-3xl font-bold">🌟 Profil Siswa</h1>
 
-      <div className="flex min-w-0 flex-col items-center gap-4 rounded-3xl border bg-card p-4 text-center shadow-sm sm:flex-row sm:gap-6 sm:p-6 sm:text-left">
-        <div className="flex size-20 shrink-0 items-center justify-center rounded-full bg-primary/10 text-3xl font-bold text-primary sm:size-24 sm:text-4xl">{student?.full_name?.charAt(0).toUpperCase() ?? "?"}</div>
+      <div className="flex items-center gap-6 p-6 bg-card border rounded-3xl shadow-sm">
+        <div className="w-24 h-24 bg-primary/10 text-primary rounded-full flex items-center justify-center text-4xl font-bold">{student?.full_name?.charAt(0).toUpperCase() ?? "?"}</div>
         <div>
-          <h2 className="break-words text-xl font-bold text-foreground sm:text-2xl">{studentLoaded ? (student?.full_name ?? "Belum ada profil siswa") : "Memuat..."}</h2>
+          <h2 className="text-2xl font-bold text-foreground">{studentLoaded ? (student?.full_name ?? "Belum ada profil siswa") : "Memuat..."}</h2>
           {student && <p className="text-muted-foreground">Kelas {student.grade_level} SD - Kurikulum Merdeka</p>}
+          {studentLoaded && !student && (
+            <div className="mt-3 space-y-2">
+              <p className="text-muted-foreground">Profil anak dibuat di halaman Latihan Interaktif, bagian &quot;1. Pilih profil anak&quot;.</p>
+              <Link href="/analytics" className="inline-block rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground">Buat profil anak di Latihan Interaktif</Link>
+            </div>
+          )}
         </div>
       </div>
 
