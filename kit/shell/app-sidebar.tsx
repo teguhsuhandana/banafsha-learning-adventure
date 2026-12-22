@@ -5,6 +5,7 @@ import { BANAFSHAMark } from "./logo"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -19,6 +20,7 @@ import { Link, usePathname } from "../framework"
 import { useCustomizer } from "../customizer/customizer-provider"
 import { isActive } from "./nav-active"
 import { NavMain } from "./nav-main"
+import { NavUser } from "./nav-user"
 import type { ShellConfig } from "./types"
 
 export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Record<string, number> }) {
@@ -64,6 +66,10 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
         {/* Ruang di bawah menu agar tidak tertutup tombol navigasi Android. */}
         <div className="h-[max(2rem,env(safe-area-inset-bottom))] shrink-0" aria-hidden="true" />
       </SidebarContent>
+      {/* Akun pengguna di paling bawah menu, di atas tombol navigasi Android. */}
+      <SidebarFooter className="pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <NavUser user={config.user} />
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
