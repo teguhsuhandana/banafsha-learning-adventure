@@ -2,14 +2,10 @@ export type CurriculumBand = "inti" | "pengayaan" | "tambahan" | "belum-diklasif
 export type CurriculumPath = "inti" | "pengayaan" | "semua";
 
 const CORE_SKILLS = new Set<string>([
-  // Keluarga tingkat 3 (kalimat lengkap), Bahasa Inggris kelas 2.
-  "CUSTOM-10d1b7b0-4b9c-42c5-8671-fc5bb85beabf",
   // Perkalian tahap 1 (faktor 2 dan 3) dan bangun/pecahan/pola/data kelas 2 masuk jalur inti.
-  "MTH-I05", "MTH-SG-P2-03", "MTH-SG-P2-05",
+  "MTH-I05",
   // Penjumlahan dan pengurangan bersusun sampai 100 (CP Fase A kelas 2).
-  "MTH-05", "MTH-07",
   // Silabus Singapura P2 (Okt 2025): bilangan sampai 1000, bersusun 3 digit, dan membandingkan pecahan.
-  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-04",
   // Legacy Grade 2 skills retained so existing history never loses its identity.
   "MTH-01", "MTH-02", "MTH-03", "MTH-04", "MTH-06",
   "MTH-08", "MTH-09", "MTH-10", "MTH-12",
@@ -36,6 +32,8 @@ const CORE_SKILLS = new Set<string>([
 ]);
 
 const ENRICHMENT_SKILLS = new Set<string>([
+  // Di luar CP Fase A kelas 2 (silabus Singapura P2 dan bagian pengayaan): tidak tampil di jalur utama.
+  "MTH-SG-P2-01", "MTH-SG-P2-02", "MTH-SG-P2-03", "MTH-SG-P2-04", "MTH-SG-P2-05", "MTH-05", "MTH-07",
   // IPAS Grade 2 units are registered as enrichment in curriculum_unit_content.
   ...Array.from({ length: 6 }, (_, i) => `IPAS-0${i + 1}`),
   "ENG-I01", "ENG-I02", "ENG-I03",
