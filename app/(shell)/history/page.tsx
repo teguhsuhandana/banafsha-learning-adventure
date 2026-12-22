@@ -310,7 +310,7 @@ export default function HistoryPage() {
             ) : (
               shownMistakes.map((m, i) => (
                 <div key={i} className="bg-card border-l-4 border-l-red-500 p-4 rounded-r-xl shadow-sm">
-                  <p className="font-medium text-foreground text-sm mb-3">{m.question_prompt}</p>
+                  <p className="font-medium text-foreground text-sm mb-3">{m.question_prompt || "Soal ini sudah tidak tersedia di bank soal."}</p>
                   <div className="flex flex-col gap-1 text-xs">
                     <p className="text-muted-foreground">Mapel: <span className="font-semibold text-foreground">{m.subject}</span></p>
                     <p className="text-red-600">Jawaban Anak: <span className="font-bold">{m.wrong_answer}</span></p>
