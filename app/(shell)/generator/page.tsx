@@ -4,6 +4,7 @@ import type { QuestionRow, SupabaseRow } from "@/lib/supabase-row";
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { resolveActiveStudent, type ActiveStudent } from "@/lib/active-student";
 import { Loader2 } from "lucide-react";
 import { dedupeNearDuplicates, hasEnglishQuestionSentence, isGoodQuestion, normalizeText, questionKey, templateKey } from "@/lib/question-pool";
 import { AUTO_KINDS, makeMixed } from "@/lib/auto-questions";
@@ -74,6 +75,8 @@ export default function GeneratorPage() {
   const [skills, setSkills] = useState<GeneratorSkillRow[]>([]);
   const [loadingSkills, setLoadingSkills] = useState(true);
   const [subject, setSubject] = useState("");
+  const [anak, setAnak] = useState<ActiveStudent | null>(null);
+  const [rekomendasi, setRekomendasi] = useState<{ perlu: { skill_id: string; name: string; subject: string; benar: number; total: number }[]; tipis: { skill_id: string; name: string; subject: string; jumlah: number }[] } | null>(null);
   const [skillCode, setSkillCode] = useState("");
   const [babId, setBabId] = useState("");
   const [difficulty, setDifficulty] = useState("Campuran");
@@ -108,6 +111,36 @@ export default function GeneratorPage() {
     ? "enrichment"
     : chosenSkillForRole?.learning_track === "school_support" ? "school_support" : "school_core";
   const materialRole = materialRoleOverride ?? inferredMaterialRole;
+
+  useEffect(() => {
+    (async () => {
+      const st = await resolveActiveStudent(supabase);
+      setAnak(st);
+      if (!st) { setRekomendasi({ perlu: [], tipis: [] }); return; }
+      const { data: hasil } = await supabase.from("question_results").select("skill_id, is_correct").eq("student_id", st.id).limit(20000);
+      const per: Record<string, { benar: number; total: number }> = {};
+      (hasil ?? []).forEach((r: { skill_id: string | null; is_correct: boolean }) => {
+        if (!r.skill_id) return;
+        per[r.skill_id] ??= { benar: 0, total: 0 };
+        per[r.skill_id].total++;
+        if (r.is_correct) per[r.skill_id].benar++;
+      });
+      const { data: daftar } = await supabase.from("skills").select("skill_id, name, subject");
+      const { data: bank } = await supabase.from("questions").select("skill_id").eq("quality_status", "reviewed_pass").limit(20000);
+      const jumlah: Record<string, number> = {};
+      (bank ?? []).forEach((q: { skill_id: string | null }) => { if (q.skill_id) jumlah[q.skill_id] = (jumlah[q.skill_id] ?? 0) + 1; });
+      const info = (daftar ?? []) as { skill_id: string; name: string; subject: string }[];
+      const perlu = info
+        .filter((k) => per[k.skill_id] && per[k.skill_id].total >= 3 && per[k.skill_id].benar / per[k.skill_id].total < 0.7)
+        .map((k) => ({ skill_id: k.skill_id, name: k.name, subject: k.subject, benar: per[k.skill_id].benar, total: per[k.skill_id].total }))
+        .sort((a, b) => a.benar / a.total - b.benar / b.total);
+      const tipis = info
+        .filter((k) => (jumlah[k.skill_id] ?? 0) < 15 && (jumlah[k.skill_id] ?? 0) > 0 || (jumlah[k.skill_id] ?? 0) === 0 && (k.subject === "Matematika" || k.subject === "English"))
+        .map((k) => ({ skill_id: k.skill_id, name: k.name, subject: k.subject, jumlah: jumlah[k.skill_id] ?? 0 }))
+        .sort((a, b) => a.jumlah - b.jumlah);
+      setRekomendasi({ perlu, tipis });
+    })();
+  }, []);
 
   useEffect(() => {
     async function fetchSkills() {
@@ -749,6 +782,34 @@ export default function GeneratorPage() {
 
       {/* LANGKAH 1 */}
       <div className="space-y-4 rounded-3xl bg-card p-6 shadow-sm">
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
+          <p className="font-bold text-emerald-900">🧭 Rekomendasi otomatis dari riwayat {anak ? anak.full_name : "anak"}</p>
+          {!anak && <p className="text-sm text-emerald-900">Pilih profil anak di Latihan Interaktif dulu, supaya rekomendasi bisa dihitung.</p>}
+          {anak && rekomendasi && rekomendasi.perlu.length === 0 && rekomendasi.tipis.length === 0 && (
+            <p className="text-sm text-emerald-900">Belum ada riwayat yang cukup untuk direkomendasikan. Coba latihan dulu.</p>
+          )}
+          {anak && rekomendasi && rekomendasi.perlu.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-emerald-900">Perlu diperkuat (ketepatan di bawah 70%, minimal 3 jawaban):</p>
+              {rekomendasi.perlu.slice(0, 6).map((r) => (
+                <button key={r.skill_id} type="button" onClick={() => { setSubject(r.subject); setSkillCode(r.skill_id); setSelectedCurriculumUnit(null); }} className="block w-full rounded-xl border bg-white p-3 text-left text-sm hover:bg-emerald-100">
+                  <b>{r.name}</b> · {r.subject} · benar {r.benar} dari {r.total}
+                </button>
+              ))}
+            </div>
+          )}
+          {anak && rekomendasi && rekomendasi.tipis.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-emerald-900">Bank soal masih sedikit (kurang dari 15 soal):</p>
+              {rekomendasi.tipis.slice(0, 6).map((r) => (
+                <button key={r.skill_id} type="button" onClick={() => { setSubject(r.subject); setSkillCode(r.skill_id); setSelectedCurriculumUnit(null); }} className="block w-full rounded-xl border bg-white p-3 text-left text-sm hover:bg-emerald-100">
+                  <b>{r.name}</b> · {r.subject} · baru {r.jumlah} soal
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <h2 className="text-xl font-bold">1️⃣ Pilih materi</h2>
         <div className="space-y-1">
           <label className="text-sm font-bold">Kelas sasaran belajar</label>
@@ -791,7 +852,7 @@ export default function GeneratorPage() {
         </div>
 
         <details className="rounded-2xl border bg-muted/40 p-4">
-          <summary className="cursor-pointer font-bold">＋ Tambah mata pelajaran atau materi baru</summary>
+          <summary className="cursor-pointer font-bold">＋ Menu terpisah: tambah mata pelajaran atau materi baru (hanya jika belum ada)</summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <label className="text-sm font-semibold">Mata pelajaran</label>
