@@ -23,6 +23,15 @@ const nextConfig: NextConfig = {
   // Keep `next dev` from writing its own AGENTS.md; docs/ already covers the project.
   agentRules: false,
   pageExtensions: ["tsx", "ts", ...(isDemoBuild ? ["demo.tsx"] : []), ...(isDemoBuild || isDev ? ["further.tsx"] : [])],
+  // Halaman contoh dari template (pengaturan dan kalender) tidak dipakai BANAFSHA: alihkan ke Dashboard.
+  async redirects() {
+    return [
+      { source: "/settings", destination: "/", permanent: false },
+      { source: "/settings/:path*", destination: "/", permanent: false },
+      { source: "/calendar", destination: "/", permanent: false },
+      { source: "/calendar/:path*", destination: "/", permanent: false },
+    ]
+  },
   ...(isStatic
     ? {
         output: "export",
