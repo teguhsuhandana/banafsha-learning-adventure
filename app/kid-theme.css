@@ -76,6 +76,10 @@ html.dark {
   --sidebar-accent: oklch(0.32 0.08 90) !important;
   --sidebar-accent-foreground: oklch(0.95 0.05 90) !important;
   --sidebar-border: oklch(0.32 0.05 255) !important;
+  --sidebar-foreground: oklch(0.96 0.015 240) !important;
+  --sidebar-primary: oklch(0.72 0.16 250) !important;
+  --sidebar-primary-foreground: oklch(0.2 0.05 255) !important;
+  --sidebar-ring: oklch(0.72 0.16 250) !important;
 }
 
 /* Latar langit halus di belakang semua halaman */
