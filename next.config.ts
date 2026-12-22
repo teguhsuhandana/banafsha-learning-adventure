@@ -30,6 +30,7 @@ const nextConfig: NextConfig = {
       { source: "/settings/:path*", destination: "/", permanent: false },
       { source: "/calendar", destination: "/", permanent: false },
       { source: "/calendar/:path*", destination: "/", permanent: false },
+      { source: "/users/:id", destination: "/users", permanent: false },
     ]
   },
   ...(isStatic
