@@ -1,6 +1,6 @@
 "use client"
 
-import { MenuIcon } from "lucide-react"
+import { ArrowLeftIcon, MenuIcon } from "lucide-react"
 import { useState } from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -11,7 +11,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/co
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 
-import { Link } from "../framework"
+import { Link, usePathname } from "../framework"
 import { useCustomizer } from "../customizer/customizer-provider"
 import { AppSidebar } from "./app-sidebar"
 import { BreadcrumbLabelProvider, Breadcrumbs, titleFor } from "./breadcrumbs"
@@ -42,6 +42,7 @@ export function AppShell({ config, badges, actions, aside, home: homeTitle, chil
   const Brand = config.brand.logo
   const links = [...config.nav.flatMap((group) => group.items), ...config.secondary]
   const home = { title: homeTitle ?? titleFor("/", links) ?? "Overview", href: "/" }
+  const pathname = usePathname()
   // The shell stays mounted across routes, so the mobile menu closes itself when a link is followed.
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -122,8 +123,14 @@ export function AppShell({ config, badges, actions, aside, home: homeTitle, chil
         {/* min-w-0 lets wide tables scroll inside their card instead of widening the page. */}
         <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:rounded-t-xl">
-            <SidebarTrigger className="-ms-1" />
+            <SidebarTrigger className="-ms-1 size-11 [&_svg]:size-6" />
             <Separator orientation="vertical" className="me-1 data-vertical:h-4 data-vertical:self-center" />
+            {pathname !== "/" && (
+              <Button variant="outline" size="sm" className="h-9 gap-1 px-3 font-semibold" nativeButton={false} render={<Link href="/" />}>
+                <ArrowLeftIcon className="size-4" />
+                Dashboard
+              </Button>
+            )}
             <Breadcrumbs links={links} home={home} />
             {toolbar}
           </header>
