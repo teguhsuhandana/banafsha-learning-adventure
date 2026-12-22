@@ -19,7 +19,6 @@ import { Link, usePathname } from "../framework"
 import { useCustomizer } from "../customizer/customizer-provider"
 import { isActive } from "./nav-active"
 import { NavMain } from "./nav-main"
-import { NavUser } from "./nav-user"
 import type { ShellConfig } from "./types"
 
 export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Record<string, number> }) {
@@ -41,6 +40,7 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
         </div>
       </SidebarHeader>
       <SidebarContent>
+        {/* A real box, not display: contents (some screen readers drop those): the nav is the links' landmark. */}
         <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
           <NavMain groups={config.nav} badges={badges} />
           <SidebarGroup className="mt-auto">
@@ -61,11 +61,8 @@ export function AppSidebar({ config, badges }: { config: ShellConfig; badges: Re
             </SidebarGroupContent>
           </SidebarGroup>
         </nav>
-        <SidebarGroup className="mt-auto border-t pt-2">
-          <SidebarGroupContent>
-            <NavUser user={config.user} />
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {/* Ruang di bawah menu agar tidak tertutup tombol navigasi Android. */}
+        <div className="h-[max(2rem,env(safe-area-inset-bottom))] shrink-0" aria-hidden="true" />
       </SidebarContent>
       <SidebarRail />
     </Sidebar>
