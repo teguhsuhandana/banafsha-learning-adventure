@@ -76,7 +76,7 @@ export default function GeneratorPage() {
   const [loadingSkills, setLoadingSkills] = useState(true);
   const [subject, setSubject] = useState("");
   const [anak, setAnak] = useState<ActiveStudent | null>(null);
-  const [rekomendasi, setRekomendasi] = useState<{ perlu: { skill_id: string; name: string; subject: string; benar: number; total: number }[]; tipis: { skill_id: string; name: string; subject: string; jumlah: number }[] } | null>(null);
+  const [rekomendasi, setRekomendasi] = useState<{ perlu: { skill_id: string; name: string; subject: string; benar: number; total: number }[]; tipis: { skill_id: string; name: string; subject: string; jumlah: number }[]; lanjut: { skill_id: string; name: string; subject: string }[] } | null>(null);
   const [skillCode, setSkillCode] = useState("");
   const [babId, setBabId] = useState("");
   const [difficulty, setDifficulty] = useState("Campuran");
@@ -116,7 +116,7 @@ export default function GeneratorPage() {
     (async () => {
       const st = await resolveActiveStudent(supabase);
       setAnak(st);
-      if (!st) { setRekomendasi({ perlu: [], tipis: [] }); return; }
+      if (!st) { setRekomendasi({ perlu: [], tipis: [], lanjut: [] }); return; }
       const { data: hasil } = await supabase.from("question_results").select("skill_id, is_correct").eq("student_id", st.id).limit(20000);
       const per: Record<string, { benar: number; total: number }> = {};
       (hasil ?? []).forEach((r: { skill_id: string | null; is_correct: boolean }) => {
@@ -138,7 +138,17 @@ export default function GeneratorPage() {
         .filter((k) => (jumlah[k.skill_id] ?? 0) < 15 && (jumlah[k.skill_id] ?? 0) > 0 || (jumlah[k.skill_id] ?? 0) === 0 && (k.subject === "Matematika" || k.subject === "English"))
         .map((k) => ({ skill_id: k.skill_id, name: k.name, subject: k.subject, jumlah: jumlah[k.skill_id] ?? 0 }))
         .sort((a, b) => a.jumlah - b.jumlah);
-      setRekomendasi({ perlu, tipis });
+      const sudahKuasai = (id: string) => !!per[id] && per[id].total >= 3 && per[id].benar / per[id].total >= 0.7;
+      const lanjut: { skill_id: string; name: string; subject: string }[] = [];
+      const mapel = Array.from(new Set(info.map((k) => k.subject)));
+      mapel.forEach((m) => {
+        const urut = info.filter((k) => k.subject === m).sort((a, b) => a.skill_id.localeCompare(b.skill_id));
+        let terakhirKuasai = -1;
+        urut.forEach((k, i) => { if (sudahKuasai(k.skill_id)) terakhirKuasai = i; });
+        const berikut = urut.slice(terakhirKuasai + 1).find((k) => !sudahKuasai(k.skill_id));
+        if (berikut) lanjut.push({ skill_id: berikut.skill_id, name: berikut.name, subject: berikut.subject });
+      });
+      setRekomendasi({ perlu, tipis, lanjut });
     })();
   }, []);
 
@@ -785,7 +795,17 @@ export default function GeneratorPage() {
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 space-y-3">
           <p className="font-bold text-emerald-900">🧭 Rekomendasi otomatis dari riwayat {anak ? anak.full_name : "anak"}</p>
           {!anak && <p className="text-sm text-emerald-900">Pilih profil anak di Latihan Interaktif dulu, supaya rekomendasi bisa dihitung.</p>}
-          {anak && rekomendasi && rekomendasi.perlu.length === 0 && rekomendasi.tipis.length === 0 && (
+          {anak && rekomendasi && rekomendasi.lanjut.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-emerald-900">Lanjut ke materi berikutnya (urutan kurikulum, per mapel):</p>
+              {rekomendasi.lanjut.slice(0, 8).map((r) => (
+                <button key={r.skill_id} type="button" onClick={() => { setSubject(r.subject); setSkillCode(r.skill_id); setSelectedCurriculumUnit(null); }} className="block w-full rounded-xl border bg-white p-3 text-left text-sm hover:bg-emerald-100">
+                  <b>{r.name}</b> · {r.subject}
+                </button>
+              ))}
+            </div>
+          )}
+          {anak && rekomendasi && rekomendasi.perlu.length === 0 && rekomendasi.tipis.length === 0 && rekomendasi.lanjut.length === 0 && (
             <p className="text-sm text-emerald-900">Belum ada riwayat yang cukup untuk direkomendasikan. Coba latihan dulu.</p>
           )}
           {anak && rekomendasi && rekomendasi.perlu.length > 0 && (
