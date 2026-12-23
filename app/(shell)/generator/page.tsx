@@ -119,7 +119,9 @@ export default function GeneratorPage() {
       const { data } = await supabase.from("curriculum_unit_content").select("*")
         .contains("skill_ids", [skillCode]).eq("content_status", "ready").order("id", { ascending: true }).limit(1);
       if (batal) return;
-      setSelectedCurriculumUnit(data && data.length > 0 ? (data[0] as SupabaseRow) : null);
+      const unit = data && data.length > 0 ? (data[0] as SupabaseRow) : null;
+      setSelectedCurriculumUnit(unit);
+      setSelectedOutcomeId(unit?.outcome_id ? String(unit.outcome_id) : "");
     })();
     return () => { batal = true; };
   }, [skillCode]);
@@ -940,7 +942,12 @@ export default function GeneratorPage() {
           {selectedCurriculumUnit
             ? <p className="text-indigo-900">{String(selectedCurriculumUnit.unit_title ?? "")}</p>
             : <p className="text-indigo-900">Materi ini belum terhubung ke bab kurikulum. Soal tetap dibuat dan ditandai sebagai pengayaan.</p>}
-          {selectedOutcomeId && <p className="text-xs leading-5 text-indigo-900">{String(curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_summary ?? "")}</p>}
+          {selectedOutcomeId && (
+            <p className="text-xs leading-5 text-indigo-900">
+              <b>Kompetensi:</b> {String(curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_title ?? "Kompetensi terkait")}
+              {" — "}{String(curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_summary ?? "")}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2 rounded-2xl bg-muted p-4 text-sm">
