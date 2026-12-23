@@ -113,6 +113,18 @@ export default function GeneratorPage() {
   const materialRole = materialRoleOverride ?? inferredMaterialRole;
 
   useEffect(() => {
+    if (!skillCode) return;
+    let batal = false;
+    (async () => {
+      const { data } = await supabase.from("curriculum_unit_content").select("*")
+        .contains("skill_ids", [skillCode]).eq("content_status", "ready").order("id", { ascending: true }).limit(1);
+      if (batal) return;
+      setSelectedCurriculumUnit(data && data.length > 0 ? (data[0] as SupabaseRow) : null);
+    })();
+    return () => { batal = true; };
+  }, [skillCode]);
+
+  useEffect(() => {
     (async () => {
       const st = await resolveActiveStudent(supabase);
       setAnak(st);
@@ -303,8 +315,7 @@ export default function GeneratorPage() {
       }
     }
 
-    if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
-    setBusy(true);
+        setBusy(true);
     setLogs(["⏳ Memeriksa soal yang sudah ada..."]);
     try {
       const existing = await existingKeys(subject);
@@ -352,8 +363,7 @@ export default function GeneratorPage() {
         return;
       }
     }
-    if (curriculumOutcomes.length > 0 && !selectedOutcomeId) { alert("Pilih kompetensi kurikulum terlebih dahulu agar soal dapat ditelusuri."); return; }
-    if (needsText && !extraText.trim()) {
+        if (needsText && !extraText.trim()) {
       alert("Materi ini belum punya cakupan buku. Tulis materinya di 'Pengaturan lanjutan'.");
       return;
     }
@@ -890,6 +900,23 @@ export default function GeneratorPage() {
           <p className="mt-2 text-xs text-muted-foreground">Materi tambahan ini khusus akun orang tua. Setelah dibuat, pilih atau unggah sumber materi untuk mengisi cakupan belajar dan membuat soal.</p>
         </details>
 
+        <div className="rounded-2xl border border-violet-200 bg-violet-50 p-4 text-sm">
+          <p className="font-bold text-violet-950">🔗 Alur materi {subject}</p>
+          {(() => {
+            const seri = skills.filter((k) => k.subject === subject).sort((a, b) => a.skill_id.localeCompare(b.skill_id));
+            const idx = seri.findIndex((k) => k.skill_id === skillCode);
+            if (idx < 0) return <p className="text-violet-900">Pilih materi untuk melihat alurnya.</p>;
+            const prev = seri[idx - 1];
+            const next = seri[idx + 1];
+            return (
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                <button type="button" disabled={!prev} onClick={() => prev && setSkillCode(prev.skill_id)} className="rounded-xl border bg-white p-2 text-left disabled:opacity-40">← {prev ? prev.name : "Awal alur"}</button>
+                <div className="rounded-xl bg-violet-600 p-2 font-semibold text-white">● {seri[idx].name}</div>
+                <button type="button" disabled={!next} onClick={() => next && setSkillCode(next.skill_id)} className="rounded-xl border bg-white p-2 text-left disabled:opacity-40">{next ? next.name : "Akhir alur"} →</button>
+              </div>
+            );
+          })()}
+        </div>
         {needsBab && (
           <div className="space-y-1">
             <label className="text-sm font-bold">Bab di buku</label>
@@ -909,12 +936,11 @@ export default function GeneratorPage() {
         </div>}
 
         <div className="space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm">
-          <label className="block font-bold text-indigo-950">🎯 Kompetensi kurikulum yang dituju</label>
-          <select value={selectedOutcomeId} onChange={(e) => setSelectedOutcomeId(e.target.value)} className="w-full rounded-xl border bg-background p-3">
-            <option value="">-- Belum dipetakan / pengayaan --</option>
-            {curriculumOutcomes.map((item: SupabaseRow) => <option key={item.id} value={item.id}>{item.is_official ? "CP resmi" : "Peta BANAFSHA"} · {item.outcome_title}</option>)}
-          </select>
-          {selectedOutcomeId ? <p className="text-xs leading-5 text-indigo-900">{curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_summary}</p> : <p className="text-xs leading-5 text-amber-800">Belum ada kompetensi yang dipilih. Soal akan ditandai belum terpetakan. Untuk English kelas 1–2 dan IPAS kelas 1–2, jangan menyebutnya CP inti nasional.</p>}
+          <p className="font-bold text-indigo-950">🎯 Kompetensi kurikulum (otomatis dari materi)</p>
+          {selectedCurriculumUnit
+            ? <p className="text-indigo-900">{String(selectedCurriculumUnit.unit_title ?? "")}</p>
+            : <p className="text-indigo-900">Materi ini belum terhubung ke bab kurikulum. Soal tetap dibuat dan ditandai sebagai pengayaan.</p>}
+          {selectedOutcomeId && <p className="text-xs leading-5 text-indigo-900">{String(curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_summary ?? "")}</p>}
         </div>
 
         <div className="space-y-2 rounded-2xl bg-muted p-4 text-sm">
