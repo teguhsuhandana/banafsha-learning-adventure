@@ -104,6 +104,7 @@ export default function GeneratorPage() {
   const [curriculumOutcomes, setCurriculumOutcomes] = useState<SupabaseRow[]>([]);
   const [selectedOutcomeId, setSelectedOutcomeId] = useState("");
   const [selectedCurriculumUnit, setSelectedCurriculumUnit] = useState<SupabaseRow | null>(null);
+  const [kompetensiFase, setKompetensiFase] = useState<{ id: string; title: string; summary: string }[]>([]);
   const [materialRoleOverride, setMaterialRoleOverride] = useState<string | null>(null);
   const [targetGrade, setTargetGrade] = useState(2);
   const chosenSkillForRole = skills.find((item) => item.skill_id === skillCode);
@@ -119,6 +120,15 @@ export default function GeneratorPage() {
       const { data } = await supabase.from("curriculum_unit_content").select("*")
         .contains("skill_ids", [skillCode]).eq("content_status", "ready").order("id", { ascending: true }).limit(1);
       if (batal) return;
+      const { data: tautan } = await supabase.from("skill_outcome_link").select("outcome_id").eq("skill_id", skillCode);
+      const idFase = (tautan ?? []).map((t: { outcome_id: string }) => t.outcome_id);
+      if (batal) return;
+      if (idFase.length > 0) {
+        const { data: fase } = await supabase.from("curriculum_outcomes").select("id, outcome_title, outcome_summary").in("id", idFase);
+        setKompetensiFase((fase ?? []).map((f: { id: string; outcome_title: string; outcome_summary: string }) => ({ id: f.id, title: f.outcome_title, summary: f.outcome_summary })));
+      } else {
+        setKompetensiFase([]);
+      }
       const unit = data && data.length > 0 ? (data[0] as SupabaseRow) : null;
       setSelectedCurriculumUnit(unit);
       setSelectedOutcomeId(unit?.outcome_id ? String(unit.outcome_id) : "");
@@ -942,6 +952,14 @@ export default function GeneratorPage() {
           {selectedCurriculumUnit
             ? <p className="text-indigo-900">{String(selectedCurriculumUnit.unit_title ?? "")}</p>
             : <p className="text-indigo-900">Materi ini belum terhubung ke bab kurikulum. Soal tetap dibuat dan ditandai sebagai pengayaan.</p>}
+          {kompetensiFase.length > 0 && (
+            <div className="space-y-1 rounded-xl bg-white/70 p-2 text-xs leading-5 text-indigo-900">
+              <p className="font-semibold">Standar fase yang terkait:</p>
+              {kompetensiFase.map((k) => (
+                <p key={k.id}><b>{k.title}</b> — {k.summary}</p>
+              ))}
+            </div>
+          )}
           {selectedOutcomeId && (
             <p className="text-xs leading-5 text-indigo-900">
               <b>Kompetensi:</b> {String(curriculumOutcomes.find((item: SupabaseRow) => item.id === selectedOutcomeId)?.outcome_title ?? "Kompetensi terkait")}
