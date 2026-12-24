@@ -8,6 +8,7 @@ on:
     paths:
       - "mobile/**"
       - "public/banafsha-owl.webp"
+      - "mobile/overlay/**"
       - ".github/workflows/android-apk.yml"
 
 jobs:
@@ -45,6 +46,29 @@ jobs:
       - name: Sinkronkan ke Android
         working-directory: mobile
         run: npx cap sync android
+
+      - name: Pasang kode overlay dan izin Android
+        run: |
+          set -e
+          DIR=mobile/android/app/src/main/java/id/banafsha/learning
+          mkdir -p "$DIR"
+          cp mobile/overlay/*.java "$DIR/"
+          python3 - << 'PY'
+          import re
+          p = "mobile/android/app/src/main/AndroidManifest.xml"
+          s = open(p, encoding="utf-8").read()
+          izin = ''.join(f'    <uses-permission android:name="{x}" />\n' for x in [
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.PACKAGE_USAGE_STATS",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.POST_NOTIFICATIONS"])
+          if "PACKAGE_USAGE_STATS" not in s:
+              s = s.replace("<application", izin + "    <application", 1)
+          if "PengingatService" not in s:
+              s = s.replace("</application>", '    <service android:name=".PengingatService" android:exported="false" />\n    </application>', 1)
+          open(p, "w", encoding="utf-8").write(s)
+          print("manifest diperbarui")
+          PY
 
       - name: Build APK
         working-directory: mobile/android
