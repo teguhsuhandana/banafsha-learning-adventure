@@ -30,6 +30,7 @@ const missions = {
   math: [
     { icon: Calculator, title: "Hutan Angka", detail: "Pilih keterampilan dari katalog, lalu langsung mulai latihan.", level: "PILIH KETERAMPILAN", href: "/skills?subject=Matematika" },
     { icon: Plus, title: "Jembatan Penjumlahan", detail: "Mainkan 10 soal penjumlahan sampai 20 yang sudah tersedia di bank soal.", level: "MISI SIAP DIMAINKAN", href: "/analytics/quiz?subject=Matematika&skill=MTH-04&count=10&level=inti&mode=pintar" },
+    { icon: Sparkles, title: "Teka-Teki Hitung", detail: "Pohon angka, rantai hitung, dan hitung kotak. Jawaban dihitung otomatis dan tidak masuk riwayat.", level: "5 SOAL SEKALI MAIN", href: "/teka-teki" },
     { icon: Puzzle, title: "Gua Teka-Teki", detail: "Pilih keterampilan pola, bentuk, dan logika dari katalog.", level: "PILIH KETERAMPILAN", href: "/skills?subject=Matematika" },
   ],
   english: [
