@@ -4,10 +4,53 @@
 
 import { useEffect, useState } from "react";
 
-async function hashPin(pin: string): Promise<string> {
-  const data = new TextEncoder().encode("banafsha:" + pin);
-  const digest = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+const PIN_KEY = "banafsha-parent-pin";
+const SESI_KEY = "banafsha-parent-ok";
+const GAGAL_KEY = "banafsha-parent-gagal";
+const SESI_MENIT = 10;
+const MAKS_GAGAL = 5;
+const JEDA_MENIT = 1;
+
+function hex(buf: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Format baru: "v2:<salt>:<hash>" dengan PBKDF2-SHA256 dan salt acak. */
+async function buatHash(pin: string, salt: string): Promise<string> {
+  const kunci = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 200000, hash: "SHA-256" },
+    kunci,
+    256,
+  );
+  return hex(bits);
+}
+
+async function buatPinTersimpan(pin: string): Promise<string> {
+  const salt = hex(crypto.getRandomValues(new Uint8Array(16)).buffer);
+  return "v2:" + salt + ":" + (await buatHash(pin, salt));
+}
+
+/** Cocokkan PIN dengan format baru; format lama (SHA-256 tanpa salt) tetap diterima lalu dinaikkan. */
+async function cocokPin(pin: string, tersimpan: string): Promise<boolean> {
+  if (tersimpan.startsWith("v2:")) {
+    const [, salt, hash] = tersimpan.split(":");
+    return (await buatHash(pin, salt)) === hash;
+  }
+  const lama = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("banafsha:" + pin)));
+  if (lama !== tersimpan) return false;
+  localStorage.setItem(PIN_KEY, await buatPinTersimpan(pin));
+  return true;
+}
+
+type Gagal = { jumlah: number; sampai: number };
+
+function bacaGagal(): Gagal {
+  try {
+    return JSON.parse(localStorage.getItem(GAGAL_KEY) ?? "") as Gagal;
+  } catch {
+    return { jumlah: 0, sampai: 0 };
+  }
 }
 
 /** Pintu PIN untuk halaman orang tua. PIN dibuat saat pertama kali dibuka dan disimpan di perangkat ini. */
@@ -17,11 +60,14 @@ export function ParentGate({ children }: { children: React.ReactNode }) {
   const [pin2, setPin2] = useState("");
   const [error, setError] = useState("");
 
-  // Read persisted browser-only gate state after hydration.
   useEffect(() => {
     try {
-      if (sessionStorage.getItem("banafsha-parent-ok") === "1") setMode("open");
-      else setMode(localStorage.getItem("banafsha-parent-pin") ? "ask" : "create");
+      const sesi = sessionStorage.getItem(SESI_KEY);
+      if (sesi && Date.now() - Number(sesi) < SESI_MENIT * 60_000) setMode("open");
+      else {
+        sessionStorage.removeItem(SESI_KEY);
+        setMode(localStorage.getItem(PIN_KEY) ? "ask" : "create");
+      }
     } catch {
       setMode("open");
     }
@@ -38,12 +84,26 @@ export function ParentGate({ children }: { children: React.ReactNode }) {
         setError("Kedua PIN harus sama.");
         return;
       }
-      localStorage.setItem("banafsha-parent-pin", await hashPin(pin));
-    } else if ((await hashPin(pin)) !== localStorage.getItem("banafsha-parent-pin")) {
-      setError("PIN salah. Coba lagi.");
-      return;
+      localStorage.setItem(PIN_KEY, await buatPinTersimpan(pin));
+      localStorage.removeItem(GAGAL_KEY);
+    } else {
+      const gagal = bacaGagal();
+      if (gagal.sampai > Date.now()) {
+        const sisa = Math.ceil((gagal.sampai - Date.now()) / 1000);
+        setError(`Terlalu sering salah. Coba lagi dalam ${sisa} detik.`);
+        return;
+      }
+      const tersimpan = localStorage.getItem(PIN_KEY) ?? "";
+      if (!(await cocokPin(pin, tersimpan))) {
+        const jumlah = gagal.jumlah + 1;
+        const sampai = jumlah >= MAKS_GAGAL ? Date.now() + JEDA_MENIT * 60_000 : 0;
+        localStorage.setItem(GAGAL_KEY, JSON.stringify({ jumlah: jumlah >= MAKS_GAGAL ? 0 : jumlah, sampai }));
+        setError(sampai ? `Terlalu sering salah. Tunggu ${JEDA_MENIT} menit.` : "PIN salah. Coba lagi.");
+        return;
+      }
+      localStorage.removeItem(GAGAL_KEY);
     }
-    sessionStorage.setItem("banafsha-parent-ok", "1");
+    sessionStorage.setItem(SESI_KEY, String(Date.now()));
     setMode("open");
   }
 
