@@ -52,6 +52,8 @@ export default function DataSiswaPage() {
         </div>
       </div>
 
+      {/* Batas waktu pakai per hari (hanya berlaku di aplikasi Android BANAFSHA). */}
+      <BatasWaktuPakai />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="p-6 bg-card border rounded-3xl shadow-sm text-center">
           <h3 className="text-lg font-semibold text-muted-foreground mb-2">Total Soal Tersedia</h3>
@@ -62,6 +64,44 @@ export default function DataSiswaPage() {
           <h3 className="text-lg font-semibold text-muted-foreground mb-2">Status Belajar</h3>
           <p className="text-2xl font-bold text-green-600 mt-2">{student ? "Aktif" : "-"}</p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function BatasWaktuPakai() {
+  const pilihan = [15, 30, 60, 120, 0];
+  const [batas, setBatas] = useState<number | null>(null);
+  const native = (typeof window !== "undefined" ? (window as unknown as { BanafshaNative?: { getBatas?: () => number; setBatas?: (m: number) => void } }).BanafshaNative : undefined);
+
+  useEffect(() => {
+    // Membaca nilai dari aplikasi Android setelah komponen dipasang.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBatas(native?.getBatas?.() ?? 30);
+  }, [native]);
+
+  if (!native?.setBatas) {
+    return (
+      <div className="rounded-3xl border bg-white p-5 text-sm text-muted-foreground">
+        Batas waktu pakai hanya bisa diatur dari aplikasi BANAFSHA di Android.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-3xl border bg-white p-5">
+      <p className="font-bold">⏱️ Batas waktu main per hari</p>
+      <p className="text-sm text-muted-foreground">Setelah batas habis, layar penutup muncul. Jawaban benar memberi bonus 10 menit.</p>
+      <div className="flex flex-wrap gap-2">
+        {pilihan.map((m) => (
+          <button
+            key={m}
+            onClick={() => { native.setBatas?.(m); setBatas(m); }}
+            className={"rounded-2xl px-4 py-2 font-semibold " + (batas === m ? "bg-primary text-primary-foreground" : "border bg-white")}
+          >
+            {m === 0 ? "Tanpa batas" : m >= 60 ? `${m / 60} jam` : `${m} menit`}
+          </button>
+        ))}
       </div>
     </div>
   );
