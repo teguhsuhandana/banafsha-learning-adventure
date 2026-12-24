@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, RotateCcw, Star, X } from "lucide-react";
 
-type Jenis = "pohon" | "rantai" | "hitung";
+type Jenis = "pohon" | "rantai" | "hitung" | "warna" | "jalur";
 type Soal = { prompt: string; visual: React.ReactNode; options: number[]; answer: number; penjelasan: string };
 
 /** Generator deterministik: jawaban selalu dihitung program, tidak ditulis manual. */
@@ -87,6 +87,28 @@ function buatSoal(jenis: Jenis, seed: number): Soal {
       penjelasan: `Dari ${nilai[hilangIdx - 1] ?? mulai}, langkah ${langkah[hilangIdx - 1]?.op ?? "+"}${langkah[hilangIdx - 1]?.k ?? 0} menghasilkan ${jawaban}. Akhir rantai: ${hasil}.`,
     };
   }
+  if (jenis === "jalur") {
+    const urut = [1, 2, 3, 4, 5].sort(() => r() - 0.5);
+    const i = Math.floor(r() * 4);
+    const sekarang = urut[i];
+    const berikut = urut[i + 1];
+    return {
+      prompt: `Tarik garis mengikuti urutan. Setelah angka ${sekarang}, garis menuju angka berapa?`,
+      visual: (
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {urut.map((v, k) => (
+            <span key={k} className="flex items-center gap-2">
+              <span className={(v === sekarang ? "ring-4 ring-violet-500 " : "") + "flex size-12 items-center justify-center rounded-full text-lg font-bold text-white " + WARNA[v - 1]}>{v}</span>
+              {k < urut.length - 1 && <span className="text-slate-500">→</span>}
+            </span>
+          ))}
+        </div>
+      ),
+      options: pilihan(berikut, r),
+      answer: berikut,
+      penjelasan: `Urutannya ${urut.join(" → ")}, jadi setelah ${sekarang} adalah ${berikut}.`,
+    };
+  }
   // hitung: berapa kotak yang berisi angka tertentu
   const target = 1 + Math.floor(r() * 5);
   const kotak = Array.from({ length: 12 }, () => 1 + Math.floor(r() * 5));
@@ -104,6 +126,55 @@ function buatSoal(jenis: Jenis, seed: number): Soal {
   };
 }
 
+function Warnai({ onSelesai }: { onSelesai: (benar: number) => void }) {
+  const [round, setRound] = useState(0);
+  const [pilihSel, setPilihSel] = useState<Set<number>>(new Set());
+  const [periksa, setPeriksa] = useState(false);
+  const r = useMemo(() => acak(4242 + round * 31), [round]);
+  const target = 1 + Math.floor(r() * 5);
+  const kotak = useMemo(() => Array.from({ length: 12 }, () => 1 + Math.floor(r() * 5)), [r]);
+  const benarSet = new Set(kotak.map((v, i) => (v === target ? i : -1)).filter((i) => i >= 0));
+  const skor = Array.from(pilihSel).filter((i) => benarSet.has(i)).length - Array.from(pilihSel).filter((i) => !benarSet.has(i)).length;
+
+  function lanjut() {
+    onSelesai(Math.max(0, skor) === benarSet.size && pilihSel.size === benarSet.size ? 1 : 0);
+    setRound((x) => x + 1);
+    setPilihSel(new Set());
+    setPeriksa(false);
+  }
+
+  return (
+    <div className="space-y-5 rounded-3xl bg-white p-6 shadow">
+      <div className="flex items-center justify-between text-sm font-semibold text-muted-foreground">
+        <span>Soal {round + 1} dari 5</span>
+      </div>
+      <p className="text-lg font-bold">Ketuk semua kotak yang berisi angka {target}, lalu periksa.</p>
+      <div className="grid grid-cols-4 gap-2">
+        {kotak.map((v, i) => (
+          <button
+            key={i}
+            disabled={periksa}
+            onClick={() => setPilihSel((prev) => { const n = new Set(prev); if (n.has(i)) n.delete(i); else n.add(i); return n; })}
+            className={"flex size-14 items-center justify-center rounded-2xl border-2 text-xl font-bold " + (pilihSel.has(i) ? WARNA[v - 1] + " border-slate-700" : "border-slate-300 bg-white")}
+          >
+            {v}
+          </button>
+        ))}
+      </div>
+      {!periksa ? (
+        <button onClick={() => setPeriksa(true)} className="rounded-2xl bg-primary px-5 py-3 font-bold text-primary-foreground">Periksa</button>
+      ) : (
+        <div className="space-y-3">
+          <p className={"font-semibold " + (skor === benarSet.size && pilihSel.size === benarSet.size ? "text-green-700" : "text-red-700")}>
+            {skor === benarSet.size && pilihSel.size === benarSet.size ? "Benar semua!" : `Ada yang belum tepat. Kotak angka ${target} ada ${benarSet.size}.`}
+          </p>
+          <button onClick={lanjut} className="rounded-2xl bg-primary px-5 py-3 font-bold text-primary-foreground">Soal berikutnya</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Kotak({ angka, kosong, kecil }: { angka: number | string; kosong?: boolean; kecil?: boolean }) {
   return (
     <div
@@ -118,7 +189,8 @@ function Kotak({ angka, kosong, kecil }: { angka: number | string; kosong?: bool
   );
 }
 
-const NAMA: Record<Jenis, string> = { pohon: "Pohon Angka", rantai: "Rantai Hitung", hitung: "Hitung Kotak" };
+const NAMA: Record<Jenis, string> = { pohon: "Pohon Angka", rantai: "Rantai Hitung", hitung: "Hitung Kotak", warna: "Warnai Sesuai Angka", jalur: "Jalur Angka" };
+const WARNA = ["bg-red-400", "bg-yellow-300", "bg-green-400", "bg-sky-400", "bg-violet-400"];
 
 export default function TekaTekiPage() {
   const [jenis, setJenis] = useState<Jenis>("pohon");
@@ -156,7 +228,17 @@ export default function TekaTekiPage() {
         ))}
       </div>
 
-      {selesai ? (
+      {jenis === "warna" ? (
+        nomor >= 5 ? (
+          <div className="space-y-4 rounded-3xl bg-white p-8 text-center shadow">
+            <p className="text-5xl">🎨</p>
+            <p className="text-2xl font-bold">Selesai! Kamu dapat {bintang} dari 5 bintang.</p>
+            <button onClick={() => ulang(jenis)} className="inline-flex items-center gap-2 rounded-2xl bg-primary px-5 py-3 font-bold text-primary-foreground"><RotateCcw size={18} /> Main lagi</button>
+          </div>
+        ) : (
+          <Warnai key={nomor} onSelesai={(b) => { setBintang((x) => x + b); setNomor((n) => n + 1); }} />
+        )
+      ) : selesai ? (
         <div className="space-y-4 rounded-3xl bg-white p-8 text-center shadow">
           <p className="text-5xl">🎉</p>
           <p className="text-2xl font-bold">Hebat! Kamu dapat {bintang} dari 5 bintang.</p>
