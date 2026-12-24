@@ -451,6 +451,8 @@ function QuizContent() {
       : option === currentQ.answer;
     if (isCorrect) {
       setScore(score + 1);
+      // Jembatan ke aplikasi Android: jawaban benar memberi waktu bonus (hanya di APK).
+      (window as unknown as { BanafshaNative?: { jawabBenar?: () => void } }).BanafshaNative?.jawabBenar?.();
     } else {
     }
 
