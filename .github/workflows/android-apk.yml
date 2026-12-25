@@ -54,18 +54,25 @@ jobs:
           mkdir -p "$DIR"
           cp mobile/overlay/*.java "$DIR/"
           python3 - << 'PY'
-          import re
           p = "mobile/android/app/src/main/AndroidManifest.xml"
           s = open(p, encoding="utf-8").read()
           izin = ''.join(f'    <uses-permission android:name="{x}" />\n' for x in [
               "android.permission.SYSTEM_ALERT_WINDOW",
               "android.permission.PACKAGE_USAGE_STATS",
               "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
               "android.permission.POST_NOTIFICATIONS"])
           if "PACKAGE_USAGE_STATS" not in s:
               s = s.replace("<application", izin + "    <application", 1)
           if "PengingatService" not in s:
-              s = s.replace("</application>", '    <service android:name=".PengingatService" android:exported="false" />\n    </application>', 1)
+              svc = (
+                  '    <service android:name=".PengingatService" android:exported="false" '
+                  'android:foregroundServiceType="specialUse">\n'
+                  '        <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" '
+                  'android:value="Layanan overlay pengingat waktu belajar" />\n'
+                  '    </service>\n'
+              )
+              s = s.replace("</application>", svc + "    </application>", 1)
           open(p, "w", encoding="utf-8").write(s)
           print("manifest diperbarui")
           PY
