@@ -23,10 +23,10 @@ public class BanafshaNative {
     return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
   }
 
-  /** Tambahan menit pakai hari ini (dari misi yang sudah selesai). Otomatis nol di hari baru. */
-  static int bonusHariIni(SharedPreferences p) {
-    if (!hariIni().equals(p.getString("bonus_tgl", ""))) return 0;
-    return p.getInt("bonus_menit", 0);
+  /** Titik awal hitungan jatah hari ini (total pemakaian saat misi selesai). Nol jika belum ada atau hari baru. */
+  static long dasarHariIni(SharedPreferences p) {
+    if (!hariIni().equals(p.getString("dasar_tgl", ""))) return 0L;
+    return p.getLong("dasar_ms", 0L);
   }
 
   /** Jawaban benar: mengurangi misi. Saat misi selesai, beri jatah baru sebesar batas waktu. */
@@ -38,9 +38,9 @@ public class BanafshaNative {
     misi--;
     SharedPreferences.Editor ed = p.edit().putInt("misi", misi);
     if (misi == 0) {
-      int batas = p.getInt("batas", 30);
-      int bonus = bonusHariIni(p) + batas;
-      ed.putString("bonus_tgl", hariIni()).putInt("bonus_menit", bonus);
+      // Misi selesai: jatah baru dihitung dari sekarang, sebesar batas di pengaturan.
+      long sekarang = PengingatService.pakaiHariIni(context);
+      ed.putString("dasar_tgl", hariIni()).putLong("dasar_ms", sekarang);
     }
     ed.apply();
   }
