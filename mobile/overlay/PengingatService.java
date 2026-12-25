@@ -88,32 +88,27 @@ public class PengingatService extends Service {
     SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
     int misi = p.getInt("misi", 0);
     int batas = p.getInt("batas", 30);
-    long bonusSampai = p.getLong("bonus_sampai", 0L);
-    long sekarang = System.currentTimeMillis();
 
     if (!punyaAksesPenggunaan(this) || !bolehOverlay()) {
       sembunyikan();
       return;
     }
+    // Di dalam BANAFSHA sendiri, layar penutup tidak tampil.
     if (banafshaDidepan()) {
       sembunyikan();
       return;
     }
-    // Misi harian aktif: layar penutup tampil sampai soal selesai, tanpa menunggu batas waktu.
+    // Misi 5 soal belum selesai: layar penutup tampil di luar BANAFSHA.
     if (misi > 0) {
       tampilkan();
       return;
     }
-    if (batas == 0 || sekarang < bonusSampai) {
+    if (batas == 0) {
       sembunyikan();
       return;
     }
-    String depan = aplikasiDepan();
-    if (depan == null || depan.equals(getPackageName())) {
-      sembunyikan();
-      return;
-    }
-    if (pakaiHariIni() >= batas * 60_000L) tampilkan();
+    long jatahMenit = batas + BanafshaNative.bonusHariIni(p);
+    if (pakaiHariIni() >= jatahMenit * 60_000L) tampilkan();
     else sembunyikan();
   }
 
@@ -149,37 +144,23 @@ public class PengingatService extends Service {
     return total;
   }
 
-  /** Aplikasi lain yang terakhir tampil di depan, dari kejadian satu menit terakhir. */
-  private String aplikasiDepan() {
-    UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
-    long now = System.currentTimeMillis();
-    UsageEvents ev = usm.queryEvents(now - 60_000, now);
-    UsageEvents.Event e = new UsageEvents.Event();
-    String terakhir = null;
-    while (ev.hasNextEvent()) {
-      ev.getNextEvent(e);
-      if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) terakhir = e.getPackageName();
-    }
-    return terakhir;
-  }
-
   private void tampilkan() {
     if (penutup != null || wm == null) return;
     TextView t = new TextView(this);
-    t.setText("Waktunya belajar dulu!\n\nKerjakan 5 soal di BANAFSHA, lalu kamu boleh main lagi.\n\nKetuk di sini untuk mulai.");
-    t.setTextSize(22);
+    t.setText("🚫\n\nWAKTUNYA BELAJAR!\n\nKerjakan 5 soal di BANAFSHA.\nSoal yang salah diulang sampai benar.\n\nKetuk di sini untuk mulai.");
+    t.setTextSize(24);
+    t.setTypeface(null, android.graphics.Typeface.BOLD);
     t.setGravity(Gravity.CENTER);
-    t.setTextColor(Color.WHITE);
-    t.setBackgroundColor(Color.parseColor("#E6192B4D"));
+    t.setTextColor(Color.parseColor("#D32F2F"));
+    t.setBackgroundColor(Color.WHITE);
     t.setPadding(60, 60, 60, 60);
     t.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) {
         try {
-          Intent buka = getPackageManager().getLaunchIntentForPackage(getPackageName());
-          // Tandai misi 5 soal, lalu buka BANAFSHA.
           SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
           if (p.getInt("misi", 0) == 0) p.edit().putInt("misi", 5).apply();
+          Intent buka = getPackageManager().getLaunchIntentForPackage(getPackageName());
           if (buka != null) {
             buka.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(buka);
