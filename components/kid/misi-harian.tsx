@@ -38,7 +38,7 @@ export function MisiHarian() {
       const belum = info.find((k) => !per[k.skill_id]);
       const pilih = perlu ?? belum ?? info[0];
       if (!pilih || batal) return;
-      router.replace(`/analytics/quiz?subject=${encodeURIComponent(pilih.subject)}&skill=${encodeURIComponent(pilih.skill_id)}&count=5`);
+      router.replace(`/analytics/quiz?subject=${encodeURIComponent(pilih.subject)}&skill=${encodeURIComponent(pilih.skill_id)}&count=5&misi=1`);
     })();
     return () => { batal = true; };
   }, [pathname, router]);
