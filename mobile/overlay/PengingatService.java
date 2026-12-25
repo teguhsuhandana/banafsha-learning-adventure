@@ -11,6 +11,7 @@ import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
@@ -67,7 +68,11 @@ public class PengingatService extends Service {
           .setContentText("Mengatur waktu belajar")
           .setSmallIcon(android.R.drawable.ic_popup_reminder)
           .build();
-      startForeground(1, n);
+      if (Build.VERSION.SDK_INT >= 34) {
+        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+      } else {
+        startForeground(1, n);
+      }
     }
     handler.post(cek);
   }
