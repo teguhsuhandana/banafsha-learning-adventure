@@ -16,10 +16,26 @@ public class BanafshaNative {
     return context.getSharedPreferences(PengingatService.PREFS, Context.MODE_PRIVATE);
   }
 
-  /** Dipanggil saat anak menjawab soal dengan benar: beri waktu bonus 10 menit. */
+  /** Jawaban benar: mengurangi misi harian. Setelah misi selesai, beri bonus 10 menit. */
   @JavascriptInterface
   public void jawabBenar() {
-    prefs().edit().putLong("bonus_sampai", System.currentTimeMillis() + 10L * 60_000L).apply();
+    SharedPreferences p = prefs();
+    int misi = p.getInt("misi", 0);
+    SharedPreferences.Editor ed = p.edit();
+    if (misi > 0) {
+      misi--;
+      ed.putInt("misi", misi);
+      if (misi == 0) ed.putLong("bonus_sampai", System.currentTimeMillis() + 10L * 60_000L);
+    } else {
+      ed.putLong("bonus_sampai", System.currentTimeMillis() + 10L * 60_000L);
+    }
+    ed.apply();
+  }
+
+  /** Jumlah soal yang masih harus dikerjakan (0 berarti tidak ada misi). */
+  @JavascriptInterface
+  public int getMisi() {
+    return prefs().getInt("misi", 0);
   }
 
   /** Batas waktu pakai per hari dalam menit. 0 berarti tanpa batas. */
