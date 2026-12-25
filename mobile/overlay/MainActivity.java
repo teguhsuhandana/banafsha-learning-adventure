@@ -10,21 +10,32 @@ public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    // Minta izin tampil di atas aplikasi lain jika belum diberikan.
-    if (!Settings.canDrawOverlays(this)) {
-      Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-      startActivity(i);
+    try {
+      if (!Settings.canDrawOverlays(this)) {
+        startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+      }
+      if (!PengingatService.punyaAksesPenggunaan(this)) {
+        startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+      }
+    } catch (Throwable ignored) {
+      // Jangan sampai membuat aplikasi berhenti.
     }
-    // Minta izin akses penggunaan aplikasi (untuk menghitung waktu pakai).
-    if (!PengingatService.punyaAksesPenggunaan(this)) {
-      startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+    try {
+      PengingatService.mulai(this);
+    } catch (Throwable ignored) {
+      // Layanan pengingat boleh gagal; aplikasi utama tetap jalan.
     }
-    PengingatService.mulai(this);
   }
 
   @Override
   public void onStart() {
     super.onStart();
-    getBridge().getWebView().addJavascriptInterface(new BanafshaNative(this), "BanafshaNative");
+    try {
+      if (getBridge() != null && getBridge().getWebView() != null) {
+        getBridge().getWebView().addJavascriptInterface(new BanafshaNative(this), "BanafshaNative");
+      }
+    } catch (Throwable ignored) {
+      // Jembatan opsional.
+    }
   }
 }
