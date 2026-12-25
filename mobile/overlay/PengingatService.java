@@ -1,17 +1,14 @@
 package id.banafsha.learning;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
 import android.app.Service;
 import android.app.usage.UsageEvents;
 import android.app.usage.UsageStats;
 import android.app.usage.UsageStatsManager;
 import android.app.AppOpsManager;
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.ServiceInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Build;
@@ -19,16 +16,16 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Process;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 import java.util.Calendar;
 
-/** Menghitung waktu pakai hari ini dan menampilkan layar penutup saat batas habis. */
+/** Menghitung waktu pakai hari ini dan menampilkan layar penutup saat batas habis. Tidak memakai foreground service. */
 public class PengingatService extends Service {
   static final String PREFS = "banafsha_batas";
-  private static final String KANAL = "banafsha_pengingat";
   private final Handler handler = new Handler(Looper.getMainLooper());
   private View penutup;
   private WindowManager wm;
@@ -38,6 +35,8 @@ public class PengingatService extends Service {
     public void run() {
       try {
         periksa();
+      } catch (Throwable ignored) {
+        // Error di sini tidak boleh menutup aplikasi.
       } finally {
         handler.postDelayed(this, 3000);
       }
@@ -45,36 +44,27 @@ public class PengingatService extends Service {
   };
 
   static void mulai(Context c) {
-    Intent i = new Intent(c, PengingatService.class);
-    if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
-    else c.startService(i);
+    c.startService(new Intent(c, PengingatService.class));
   }
 
   static boolean punyaAksesPenggunaan(Context c) {
-    AppOpsManager ops = (AppOpsManager) c.getSystemService(Context.APP_OPS_SERVICE);
-    int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName());
-    return mode == AppOpsManager.MODE_ALLOWED;
+    try {
+      AppOpsManager ops = (AppOpsManager) c.getSystemService(Context.APP_OPS_SERVICE);
+      int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName());
+      return mode == AppOpsManager.MODE_ALLOWED;
+    } catch (Throwable e) {
+      return false;
+    }
   }
 
   @Override
   public void onCreate() {
     super.onCreate();
-    wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-    if (Build.VERSION.SDK_INT >= 26) {
-      NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-      nm.createNotificationChannel(new NotificationChannel(KANAL, "Pengingat BANAFSHA", NotificationManager.IMPORTANCE_MIN));
-      Notification n = new Notification.Builder(this, KANAL)
-          .setContentTitle("BANAFSHA aktif")
-          .setContentText("Mengatur waktu belajar")
-          .setSmallIcon(android.R.drawable.ic_popup_reminder)
-          .build();
-      if (Build.VERSION.SDK_INT >= 34) {
-        startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-      } else {
-        startForeground(1, n);
-      }
+    try {
+      wm = (WindowManager) getSystemService(WINDOW_SERVICE);
+      handler.post(cek);
+    } catch (Throwable ignored) {
     }
-    handler.post(cek);
   }
 
   @Override
@@ -104,7 +94,6 @@ public class PengingatService extends Service {
       sembunyikan();
       return;
     }
-    // Kalau BANAFSHA sendiri sedang di depan, jangan tampilkan penutup.
     if (banafshaDidepan()) {
       sembunyikan();
       return;
@@ -119,10 +108,21 @@ public class PengingatService extends Service {
   }
 
   private boolean bolehOverlay() {
-    return Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this);
+    return Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this);
   }
 
-  /** Total waktu di aplikasi lain sejak tengah malam, tidak termasuk BANAFSHA sendiri. */
+  /** True jika proses BANAFSHA sendiri sedang tampil di depan. */
+  private boolean banafshaDidepan() {
+    ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+    for (ActivityManager.RunningAppProcessInfo info : am.getRunningAppProcesses()) {
+      if (info.pid == Process.myPid()) {
+        return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+      }
+    }
+    return false;
+  }
+
+  /** Total waktu di aplikasi lain sejak tengah malam, tidak termasuk BANAFSHA dan sistem. */
   private long pakaiHariIni() {
     UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
     Calendar awal = Calendar.getInstance();
@@ -137,17 +137,6 @@ public class PengingatService extends Service {
       total += s.getTotalTimeInForeground();
     }
     return total;
-  }
-
-  /** True jika proses BANAFSHA sendiri sedang tampil di depan. */
-  private boolean banafshaDidepan() {
-    android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
-    for (android.app.ActivityManager.RunningAppProcessInfo info : am.getRunningAppProcesses()) {
-      if (info.pid == Process.myPid()) {
-        return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
-      }
-    }
-    return false;
   }
 
   /** Aplikasi lain yang terakhir tampil di depan, dari kejadian satu menit terakhir. */
@@ -165,7 +154,7 @@ public class PengingatService extends Service {
   }
 
   private void tampilkan() {
-    if (penutup != null) return;
+    if (penutup != null || wm == null) return;
     TextView t = new TextView(this);
     t.setText("Waktu main hari ini sudah habis.\n\nKetuk di sini untuk belajar di BANAFSHA.");
     t.setTextSize(22);
@@ -176,10 +165,13 @@ public class PengingatService extends Service {
     t.setOnClickListener(new View.OnClickListener() {
       @Override
       public void onClick(View v) {
-        Intent buka = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        if (buka != null) {
-          buka.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
-          startActivity(buka);
+        try {
+          Intent buka = getPackageManager().getLaunchIntentForPackage(getPackageName());
+          if (buka != null) {
+            buka.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(buka);
+          }
+        } catch (Throwable ignored) {
         }
       }
     });
@@ -190,15 +182,19 @@ public class PengingatService extends Service {
         tipe,
         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT);
-    penutup = t;
-    wm.addView(penutup, lp);
+    try {
+      wm.addView(t, lp);
+      penutup = t;
+    } catch (Throwable ignored) {
+      penutup = null;
+    }
   }
 
   private void sembunyikan() {
-    if (penutup != null) {
+    if (penutup != null && wm != null) {
       try {
         wm.removeView(penutup);
-      } catch (IllegalArgumentException ignored) {
+      } catch (Throwable ignored) {
       }
       penutup = null;
     }
