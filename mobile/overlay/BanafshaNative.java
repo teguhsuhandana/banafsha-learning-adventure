@@ -3,6 +3,9 @@ package id.banafsha.learning;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.webkit.JavascriptInterface;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 /** Jembatan dari halaman BANAFSHA ke aplikasi Android. */
 public class BanafshaNative {
@@ -16,23 +19,33 @@ public class BanafshaNative {
     return context.getSharedPreferences(PengingatService.PREFS, Context.MODE_PRIVATE);
   }
 
-  /** Jawaban benar: mengurangi misi harian. Setelah misi selesai, beri bonus 10 menit. */
+  static String hariIni() {
+    return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+  }
+
+  /** Tambahan menit pakai hari ini (dari misi yang sudah selesai). Otomatis nol di hari baru. */
+  static int bonusHariIni(SharedPreferences p) {
+    if (!hariIni().equals(p.getString("bonus_tgl", ""))) return 0;
+    return p.getInt("bonus_menit", 0);
+  }
+
+  /** Jawaban benar: mengurangi misi. Saat misi selesai, beri jatah baru sebesar batas waktu. */
   @JavascriptInterface
   public void jawabBenar() {
     SharedPreferences p = prefs();
     int misi = p.getInt("misi", 0);
-    SharedPreferences.Editor ed = p.edit();
-    if (misi > 0) {
-      misi--;
-      ed.putInt("misi", misi);
-      if (misi == 0) ed.putLong("bonus_sampai", System.currentTimeMillis() + 10L * 60_000L);
-    } else {
-      ed.putLong("bonus_sampai", System.currentTimeMillis() + 10L * 60_000L);
+    if (misi <= 0) return;
+    misi--;
+    SharedPreferences.Editor ed = p.edit().putInt("misi", misi);
+    if (misi == 0) {
+      int batas = p.getInt("batas", 30);
+      int bonus = bonusHariIni(p) + batas;
+      ed.putString("bonus_tgl", hariIni()).putInt("bonus_menit", bonus);
     }
     ed.apply();
   }
 
-  /** Jumlah soal yang masih harus dikerjakan (0 berarti tidak ada misi). */
+  /** Jumlah soal benar yang masih harus dikerjakan (0 berarti tidak ada misi). */
   @JavascriptInterface
   public int getMisi() {
     return prefs().getInt("misi", 0);
