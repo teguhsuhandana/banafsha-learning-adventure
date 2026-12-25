@@ -99,6 +99,11 @@ public class PengingatService extends Service {
       sembunyikan();
       return;
     }
+    // Kalau BANAFSHA sendiri sedang di depan, jangan tampilkan penutup.
+    if (banafshaDidepan()) {
+      sembunyikan();
+      return;
+    }
     String depan = aplikasiDepan();
     if (depan == null || depan.equals(getPackageName())) {
       sembunyikan();
@@ -129,11 +134,22 @@ public class PengingatService extends Service {
     return total;
   }
 
-  /** Aplikasi yang sedang di depan, dari kejadian lima detik terakhir. */
+  /** True jika proses BANAFSHA sendiri sedang tampil di depan. */
+  private boolean banafshaDidepan() {
+    android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+    for (android.app.ActivityManager.RunningAppProcessInfo info : am.getRunningAppProcesses()) {
+      if (info.pid == Process.myPid()) {
+        return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+      }
+    }
+    return false;
+  }
+
+  /** Aplikasi lain yang terakhir tampil di depan, dari kejadian satu menit terakhir. */
   private String aplikasiDepan() {
     UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
     long now = System.currentTimeMillis();
-    UsageEvents ev = usm.queryEvents(now - 5000, now);
+    UsageEvents ev = usm.queryEvents(now - 60_000, now);
     UsageEvents.Event e = new UsageEvents.Event();
     String terakhir = null;
     while (ev.hasNextEvent()) {
