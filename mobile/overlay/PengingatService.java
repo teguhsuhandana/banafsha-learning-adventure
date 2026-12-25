@@ -107,8 +107,10 @@ public class PengingatService extends Service {
       sembunyikan();
       return;
     }
-    long jatahMenit = batas + BanafshaNative.bonusHariIni(p);
-    if (pakaiHariIni() >= jatahMenit * 60_000L) tampilkan();
+    // Jatah dihitung sejak titik awal (baseline) yang dicatat saat misi selesai.
+    long dasar = BanafshaNative.dasarHariIni(p);
+    long terpakaiSejakDasar = pakaiHariIni(this) - dasar;
+    if (terpakaiSejakDasar >= batas * 60_000L) tampilkan();
     else sembunyikan();
   }
 
@@ -128,8 +130,8 @@ public class PengingatService extends Service {
   }
 
   /** Total waktu di aplikasi lain sejak tengah malam, tidak termasuk BANAFSHA dan sistem. */
-  private long pakaiHariIni() {
-    UsageStatsManager usm = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+  static long pakaiHariIni(Context c) {
+    UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
     Calendar awal = Calendar.getInstance();
     awal.set(Calendar.HOUR_OF_DAY, 0);
     awal.set(Calendar.MINUTE, 0);
@@ -137,7 +139,7 @@ public class PengingatService extends Service {
     awal.set(Calendar.MILLISECOND, 0);
     long total = 0;
     for (UsageStats s : usm.queryAndAggregateUsageStats(awal.getTimeInMillis(), System.currentTimeMillis()).values()) {
-      if (s.getPackageName().equals(getPackageName())) continue;
+      if (s.getPackageName().equals(c.getPackageName())) continue;
       if (s.getPackageName().startsWith("com.android.systemui")) continue;
       total += s.getTotalTimeInForeground();
     }
