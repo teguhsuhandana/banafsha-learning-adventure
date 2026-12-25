@@ -36,6 +36,8 @@ function QuizContent() {
   const [loadError, setLoadError] = useState("");
   const level = searchParams.get("level") || "inti";
   const mode = searchParams.get("mode") || "pintar";
+  // Mode misi harian: soal yang salah diulang sampai benar.
+  const misiMode = searchParams.get("misi") === "1";
 
   const [questions, setQuestions] = useState<QuestionRow[]>([]);
 
@@ -453,7 +455,9 @@ function QuizContent() {
       setScore(score + 1);
       // Jembatan ke aplikasi Android: jawaban benar memberi waktu bonus (hanya di APK).
       (window as unknown as { BanafshaNative?: { jawabBenar?: () => void } }).BanafshaNative?.jawabBenar?.();
-    } else {
+    } else if (misiMode) {
+      // Soal salah dalam misi harian diulang di akhir daftar sampai benar.
+      setQuestions((prev) => [...prev, currentQ]);
     }
 
     const answeredResult = {
